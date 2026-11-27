@@ -1,6 +1,6 @@
 /** Tests for settings.ts. */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, ROLE_DEFAULTS, chatOptionsFor, formatSize, newEndpointId, parseSettings, suggestModel } from "./settings";
+import { DEFAULT_SETTINGS, ROLE_DEFAULTS, chatOptionsFor, formatSize, isOtherDevice, newEndpointId, offlineHint, parseSettings, suggestModel } from "./settings";
 
 describe("parseSettings", () => {
   it("uses the defaults when nothing is saved", () => {
@@ -58,6 +58,13 @@ describe("helpers", () => {
   it("makes a readable endpoint id that is not taken", () => {
     expect(newEndpointId("LM Studio · PC", [])).toBe("lm-studio-pc");
     expect(newEndpointId("Ollama", [{ id: "ollama", name: "", baseUrl: "", apiKey: "" }])).toBe("ollama-2");
+  });
+
+  it("tells this Mac from other devices, for the Local Network hint", () => {
+    expect(isOtherDevice("http://localhost:11434/v1")).toBe(false);
+    expect(isOtherDevice("http://192.168.50.1:1234/v1")).toBe(true);
+    expect(offlineHint("http://192.168.50.1:1234")).toContain("Local Network");
+    expect(offlineHint("http://localhost:11434")).not.toContain("Local Network");
   });
 
   it("formats model sizes", () => {

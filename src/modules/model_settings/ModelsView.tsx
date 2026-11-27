@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import { ProgressBar } from "../ui_kit";
 import { ChatMessage, ModelReply, completeCode, chat } from "./api";
-import { Endpoint, ROLES, Role, THINKING_LEVELS, Thinking, formatSize, newEndpointId } from "./settings";
+import { Endpoint, ROLES, Role, THINKING_LEVELS, Thinking, formatSize, newEndpointId, offlineHint } from "./settings";
 import { describeProgress, isActive, progressOf } from "./streamProgress";
 import { useStreamedAnswer } from "./useStreamedAnswer";
 import { EndpointStatus, ModelSettingsHandle, RoleCall, jobKey } from "./useModelSettings";
@@ -74,11 +74,28 @@ function dotClass(status: EndpointStatus | undefined): string {
   return status.state === "online" ? "dot" : "dot idle";
 }
 
-/** Lists endpoints with their models, and lets the person add or remove endpoints. */
+/** The fields of an endpoint the person can type. */
+type EndpointDraft = { name: string; baseUrl: string; apiKey: string };
+
+/** Lists endpoints with their models, and lets the person add, edit or remove endpoints. */
 function EndpointsSection({ handle }: { handle: ModelSettingsHandle }) {
   const { settings, statuses, update, recheck } = handle;
-  const [draft, setDraft] = useState({ name: "", baseUrl: "", apiKey: "" });
+  const [draft, setDraft] = useState<EndpointDraft>({ name: "", baseUrl: "", apiKey: "" });
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  // The endpoint being edited, and its fields while editing.
+  const [editing, setEditing] = useState<{ id: string; fields: EndpointDraft } | null>(null);
+
+  /** Saves the edited fields and checks the endpoint again at its (maybe new) address. */
+  function saveEdit() {
+    if (!editing || !editing.fields.baseUrl.trim()) return;
+    const endpoints = settings.endpoints.map((e) =>
+      e.id === editing.id ? { ...e, name: editing.fields.name.trim() || e.name, baseUrl: editing.fields.baseUrl.trim(), apiKey: editing.fields.apiKey } : e,
+    );
+    update({ ...settings, endpoints });
+    const changed = endpoints.find((e) => e.id === editing.id);
+    if (changed) recheck(changed);
+    setEditing(null);
+  }
 
   function addEndpoint() {
     if (!draft.baseUrl.trim()) return;
@@ -96,6 +113,19 @@ function EndpointsSection({ handle }: { handle: ModelSettingsHandle }) {
         {settings.endpoints.map((endpoint) => {
           const status = statuses[endpoint.id];
           const isOpen = open[endpoint.id] ?? status?.state === "online";
+          if (editing?.id === endpoint.id) {
+            const set = (changes: Partial<EndpointDraft>) => setEditing({ ...editing, fields: { ...editing.fields, ...changes } });
+            return (
+              <div className="list-row add-row" key={endpoint.id}>
+                <span className={dotClass(status)} />
+                <input aria-label="Name" value={editing.fields.name} onChange={(e) => set({ name: e.target.value })} />
+                <input aria-label="Address" value={editing.fields.baseUrl} onChange={(e) => set({ baseUrl: e.target.value })} />
+                <input aria-label="API key" placeholder="API key (optional)" value={editing.fields.apiKey} onChange={(e) => set({ apiKey: e.target.value })} />
+                <button className="btn sm pri" onClick={saveEdit}>Save</button>
+                <button className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
+              </div>
+            );
+          }
           return (
             <div key={endpoint.id}>
               <div className="list-row">
@@ -103,12 +133,16 @@ function EndpointsSection({ handle }: { handle: ModelSettingsHandle }) {
                 <div className="grow">
                   <b>{endpoint.name}</b>
                   <small>{statusText(endpoint, status)}</small>
+                  {status?.state === "offline" && <small className="hint">{offlineHint(endpoint.baseUrl)}</small>}
                 </div>
                 {status?.state === "online" && (
                   <button className="btn sm" onClick={() => setOpen({ ...open, [endpoint.id]: !isOpen })}>
                     {isOpen ? "Hide models" : "Models"}
                   </button>
                 )}
+                <button className="btn sm" onClick={() => setEditing({ id: endpoint.id, fields: { name: endpoint.name, baseUrl: endpoint.baseUrl, apiKey: endpoint.apiKey } })}>
+                  Edit
+                </button>
                 <button className="btn sm" onClick={() => recheck(endpoint)}>Check</button>
                 <button className="btn sm" onClick={() => update({ ...settings, endpoints: settings.endpoints.filter((e) => e.id !== endpoint.id) })}>
                   Remove

@@ -127,6 +127,18 @@ export function useModelSettings(): ModelSettingsHandle {
       });
   }, [recheck]);
 
+  // When the window comes back into focus, check offline endpoints again: the person may have
+  // started the server, or allowed Local Network access in System Settings, in the meantime.
+  useEffect(() => {
+    const onFocus = () => {
+      for (const endpoint of latest.current.endpoints) {
+        if (statuses[endpoint.id]?.state === "offline") recheck(endpoint);
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [statuses, recheck]);
+
   const choiceFor = useCallback(
     (role: Role): RoleCall | null => {
       const choice = settings.roles[role];

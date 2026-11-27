@@ -11,5 +11,5 @@ export { describeProgress, isActive, progressOf, tokensSoFar } from "./streamPro
 export type { StreamPhase, StreamState } from "./streamProgress";
 export { chat, completeCode, streamChat, serverInfo, loadModel, unloadModel } from "./api";
 export type { ChatMessage, ChatStream, ModelReply, ServerInfo, ServerModel } from "./api";
-export { DEFAULT_SETTINGS, ROLES, ROLE_DEFAULTS, THINKING_LEVELS, chatOptionsFor, formatSize, parseSettings, suggestModel } from "./settings";
+export { DEFAULT_SETTINGS, ROLES, ROLE_DEFAULTS, THINKING_LEVELS, chatOptionsFor, formatSize, isOtherDevice, offlineHint, parseSettings, suggestModel } from "./settings";
 export type { ChatOptions, Endpoint, HelpLevel, ModelSettings, Role, RoleChoice, Thinking } from "./settings";

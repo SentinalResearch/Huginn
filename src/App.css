@@ -1104,3 +1104,8 @@ code {
     display: none;
   }
 }
+
+.list-row small.hint {
+  color: var(--clay);
+  margin-top: 2px;
+}

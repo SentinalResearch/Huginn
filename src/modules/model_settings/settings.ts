@@ -146,6 +146,29 @@ export function newEndpointId(name: string, existing: Endpoint[]): string {
   return id;
 }
 
+/**
+ * True when `baseUrl` points at another device on the network, not this Mac.
+ * macOS asks permission ("Local Network") before an app may reach such addresses.
+ */
+export function isOtherDevice(baseUrl: string): boolean {
+  try {
+    const host = new URL(baseUrl.trim()).hostname;
+    return !["localhost", "127.0.0.1", "::1", "[::1]"].includes(host);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A plain next step for an endpoint that can't be reached. Most often, for another computer,
+ * macOS has not yet allowed the app on the local network.
+ */
+export function offlineHint(baseUrl: string): string {
+  return isOtherDevice(baseUrl)
+    ? "Check the server is running there. If it is, open System Settings › Privacy & Security › Local Network and turn on Learn Editor, then press Check."
+    : "Check the server is running on this Mac, then press Check.";
+}
+
 /** A size in bytes as a short label: "17.7 GB", "986 MB". Empty for unknown sizes. */
 export function formatSize(bytes: number | null | undefined): string {
   if (!bytes) return "";
