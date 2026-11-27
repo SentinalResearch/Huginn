@@ -1,5 +1,5 @@
 /**
- * `git` module: the call into the Rust half (src-tauri/src/git.rs).
+ * `git` module: the calls into the Rust half (src-tauri/src/git.rs).
  * The only file in this module that talks to Tauri.
  */
 import { invoke } from "@tauri-apps/api/core";
@@ -20,4 +20,9 @@ export interface FileStatus {
  */
 export function gitStatus(root: string): Promise<FileStatus[]> {
   return invoke<FileStatus[]>("git_status", { root });
+}
+
+/** The current branch name, or null when there is none (no repo, no commits, or detached). */
+export function gitBranch(root: string): Promise<string | null> {
+  return invoke<string | null>("git_branch", { root });
 }

@@ -21,13 +21,18 @@ export interface MentorPanelProps {
   getContext: () => CodeContext | null;
   /** Increases each time ⌘K is pressed; the panel then focuses its input. */
   focusSignal: number;
+  /** Told what the panel is doing ("Mentor writing…"), or null when idle, for the toolbar. */
+  onActivity?: (activity: string | null) => void;
 }
+
+/** Short words for each answer phase, for the toolbar's activity box. */
+const PHASE_WORD: Partial<Record<string, string>> = { waiting: "loading", thinking: "thinking", writing: "writing" };
 
 type ChatRole = "mentor" | "planner";
 
 const ROLE_TITLE: Record<ChatRole, string> = { mentor: "Mentor", planner: "Planner" };
 
-export function MentorPanel({ models, getContext, focusSignal }: MentorPanelProps) {
+export function MentorPanel({ models, getContext, focusSignal, onActivity }: MentorPanelProps) {
   const [role, setRole] = useState<ChatRole>("mentor");
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [draft, setDraft] = useState("");
@@ -41,6 +46,13 @@ export function MentorPanel({ models, getContext, focusSignal }: MentorPanelProp
   useEffect(() => {
     if (focusSignal > 0) inputRef.current?.focus();
   }, [focusSignal]);
+
+  // Report what we're doing to the toolbar, e.g. "Mentor thinking…".
+  const phase = answer.state.phase;
+  useEffect(() => {
+    const word = PHASE_WORD[phase];
+    onActivity?.(word ? `${ROLE_TITLE[role]} ${word}…` : null);
+  }, [phase, role, onActivity]);
 
   // Keep the newest words in view while an answer streams.
   useEffect(() => {
@@ -60,6 +72,8 @@ export function MentorPanel({ models, getContext, focusSignal }: MentorPanelProp
     const context = getContext();
     const system = role === "mentor" ? mentorSystemPrompt(context) : plannerSystemPrompt(context);
     const reply = await answer.start(call.endpoint, call.model, buildMessages(system, history), call.options);
+    // Servers load a model on first use, so its "loaded" state may have changed: check again.
+    models.recheck(call.endpoint);
     if (!reply) return; // The error shows under the progress bar.
 
     const meta = [call.model, formatDuration(reply.millis), reply.finish === "cancelled" ? "stopped" : reply.finish === "length" ? "hit the length limit" : ""]
@@ -82,7 +96,8 @@ export function MentorPanel({ models, getContext, focusSignal }: MentorPanelProp
 
   return (
     <section className="mentor">
-      <header>
+      <header className="mhd">
+        <span className="spark" aria-hidden>✦</span>
         <h3>{ROLE_TITLE[role]}</h3>
         <div className="seg">
           {(["mentor", "planner"] as ChatRole[]).map((r) => (

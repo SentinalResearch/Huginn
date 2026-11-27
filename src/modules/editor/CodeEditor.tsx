@@ -52,19 +52,22 @@ export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme
       path={path}
       value={text}
       language={languageFor(path)}
-      theme={theme === "dark" ? "calm-dark" : "calm-light"}
+      theme={theme === "dark" ? "xcode-dark" : "xcode-light"}
       onChange={(value) => onChange(value ?? "")}
       onMount={handleMount}
       options={{
-        fontFamily: "'JetBrains Mono', Menlo, monospace",
-        fontSize: 13.5,
-        lineHeight: 24, // Airy lines, as in the mockup.
+        fontFamily: "'SF Mono', ui-monospace, Menlo, 'JetBrains Mono', monospace",
+        fontSize: 13,
+        lineHeight: 23, // Airy lines, as in the mockup (1.8 × 13 px).
         minimap: { enabled: false }, // Less clutter for learners.
         scrollBeyondLastLine: false,
         automaticLayout: true, // Resize with the window.
         tabSize: 4, // The Python standard (PEP 8).
         insertSpaces: true,
         renderLineHighlight: "line",
+        // No boxes around every copy of the word under the cursor: calmer, as in the mockup.
+        occurrencesHighlight: "off",
+        selectionHighlight: false,
         padding: { top: 14 },
         inlineSuggest: { enabled: true }, // Shows ghost text from the ghost_text module.
         quickSuggestions: false, // Monaco's own word popup would compete with ghost text.

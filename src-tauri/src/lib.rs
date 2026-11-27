@@ -36,6 +36,7 @@ pub fn run() {
             files::read_file,
             files::write_file,
             git::git_status,
+            git::git_branch,
             model_client::model_list,
             model_client::model_chat,
             model_client::model_complete_code,

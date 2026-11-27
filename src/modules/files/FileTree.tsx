@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { DirEntry, listDir } from "./api";
+import { fileBadge } from "./paths";
 
 /** What the tree needs from its parent. */
 export interface FileTreeProps {
@@ -86,7 +87,11 @@ function TreeItem(props: LevelProps & { entry: DirEntry }) {
         onClick={onClick}
         title={entry.path}
       >
-        <span className="tree-icon">{entry.isDir ? (expanded ? "▾" : "▸") : ""}</span>
+        {entry.isDir ? (
+          <span className="tree-icon">{expanded ? "▾" : "▸"}</span>
+        ) : (
+          <span className={`tree-ic ${fileBadge(entry.name).kind}`}>{fileBadge(entry.name).label}</span>
+        )}
         <span className="tree-name">{entry.name}</span>
         {marker && <span className="tree-marker">{marker}</span>}
       </div>

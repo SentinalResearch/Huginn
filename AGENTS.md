@@ -12,19 +12,19 @@ Python is the first supported language, macOS (Apple Silicon) the first platform
 locally. Keep it simple. Full design: "Learning-first code editor: product and architecture
 design" (the "Build vs reuse" section is the source for the stack and modules below).
 
-Built so far: the editor shell (milestone 1), styled after the "Calm editor mockup", plus the
-LLM layer: `model_settings` (servers, per-role thinking and options, streaming, load and
-unload), `ghost_text` (help levels), `mentor_chat` (the Mentor and Planner chat panel),
-`prompts`, and `ui_kit`. The other modules in "Our modules" are the agreed plan and are not
-built yet. A new visual design (light, Xcode-like, Swiss minimal) is being drawn up separately;
-don't restyle until the person approves it.
+Built so far: the editor shell (milestone 1) and the LLM layer: `model_settings` (servers,
+per-role thinking and options, streaming, load and unload), `ghost_text` (help levels),
+`mentor_chat` (the Mentor and Planner inspector), `prompts`, and `ui_kit`. The other modules in
+"Our modules" are the agreed plan and are not built yet.
 
-**Visual design:** follow the Calm editor mockup. Ivory paper and warm ink by day, warm
-charcoal at night, one clay accent for models and the mentor, sage only for "done" and
-"ready". Source Serif 4 for headings, Inter for the interface, JetBrains Mono for code, all
-bundled from npm (never loaded from the internet). Motion only to guide attention. Colors live
-in `src/App.css`, `modules/editor/monacoSetup.ts` and `modules/terminal/TerminalPanel.tsx`;
-keep the three in sync.
+**Visual design:** follow the "Mentor editor mockup": Xcode's window anatomy (toolbar with an
+activity view, icon rail, translucent navigator, editor with a docked terminal, inspector) set
+in a minimal Swiss style (strong type scale, ink rules over lists, lots of air). White editor,
+soft grey chrome, ink text, one blue for actions, the mentor and progress, green only for
+"ready" and "done". Xcode's syntax colours. Light, Dark and Auto appearance. SF Pro and SF Mono,
+with Inter and JetBrains Mono bundled from npm as fallbacks (never loaded from the internet).
+Motion is short and soft. Colours live in `src/App.css`, `modules/editor/monacoSetup.ts` and
+`modules/terminal/TerminalPanel.tsx`; keep the three in sync.
 
 ### Project layout
 
@@ -33,7 +33,7 @@ src-tauri/          Rust core (Tauri). One file or folder per module under src/.
   src/lib.rs        Wiring only: registers each module's commands.
 src/                UI (React + TypeScript).
   App.tsx           Window layout; passes state between modules. No feature logic.
-  shell/            Layout pieces of the window (title bar, status bar, welcome screen).
+  shell/            Layout pieces of the window (toolbar, rail, status bar, welcome, appearance).
                     No feature logic either; they only display what App.tsx gives them.
   modules/<name>/   One folder per module, with README.md, index.ts and tests.
 ```

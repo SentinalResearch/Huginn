@@ -45,7 +45,7 @@ function useClock(on: boolean): number {
 export function ModelsView({ handle, onDone }: { handle: ModelSettingsHandle; onDone: () => void }) {
   return (
     <div className="page">
-      <h2 className="st">Models</h2>
+      <h2 className="st rule">Models</h2>
       <p className="muted st" style={{ "--i": 1 } as React.CSSProperties}>
         Load the models you want, pick one for each role, and tune how they answer. Everything stays on your machines.
       </p>

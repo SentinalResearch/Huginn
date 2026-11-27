@@ -17,7 +17,7 @@ From `src/modules/files` (index.ts):
 | `pickFolder()` | Shows the Open Folder dialog. Returns a path or `null`. |
 | `listDir(path)` | One level of a folder, folders first. |
 | `readFile(path)` / `writeFile(path, text)` | Read or save a text file. |
-| `baseName(path)`, `isInside(path, folder)` | Path helpers. |
+| `baseName(path)`, `isInside(path, folder)`, `fileBadge(name)` | Path helpers; `fileBadge` gives the tree's colored file icon. |
 
 ## The two halves
 

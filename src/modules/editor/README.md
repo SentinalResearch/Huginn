@@ -25,7 +25,7 @@ From `src/modules/editor` (index.ts):
 - `openFiles.ts`: tab state as a pure reducer. Start here to learn how tabs behave.
 - `CodeEditor.tsx`: the Monaco component.
 - `monacoSetup.ts`: loads Monaco from node_modules (no CDN) and its background worker, and
-  defines the `calm-light` and `calm-dark` themes from the Calm editor mockup.
+  defines the `xcode-light` and `xcode-dark` themes from the Mentor editor mockup.
 - `EditorTabs.tsx`: draws the tabs.
 - `languages.ts`: file extension to highlighting language.
 

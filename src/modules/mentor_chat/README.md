@@ -27,7 +27,7 @@ From `src/modules/mentor_chat` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `MentorPanel` | Props: `models` (from `useModelSettings`), `getContext()` (the open file or null), `focusSignal` (a number that increases on ⌘K). |
+| `MentorPanel` | Props: `models` (from `useModelSettings`), `getContext()` (the open file or null), `focusSignal` (a number that increases on ⌘K), optional `onActivity(text \| null)` (for example "Mentor writing…", for the toolbar). |
 
 ## Files
 

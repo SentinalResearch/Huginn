@@ -1,17 +1,20 @@
 /**
- * App shell: lays out the window and connects the modules, following the Calm editor mockup.
+ * App shell: lays out the window and connects the modules, following the Mentor editor mockup
+ * (Xcode's window anatomy in a minimal Swiss style).
  *
- *   ┌─────────────────────────────────────────────────────────────┐
- *   │ title bar: project name · model status (TitleBar)            │
- *   ├────────────┬─────────────────────────────────────┬──────────┤
- *   │ files      │ tabs + code editor (+ ghost text)    │ Mentor   │
- *   │ (tree with ├─────────────────────────────────────┤ chat     │
- *   │  git marks)│ terminal: Run file, Hide             │ (⌘K)     │
- *   │            ├─────────────────────────────────────┤          │
- *   │            │ status bar: Help, Ln/Col, Mentor, Focus         │
- *   └────────────┴─────────────────────────────────────┴──────────┘
+ *   ┌──────────────────────────────────────────────────────────────────┐
+ *   │ toolbar: ▶ ■  project ⎇ branch  [ activity view ⌘K ]  ● models    │
+ *   ├──┬───────────┬──────────────────────────────────┬────────────────┤
+ *   │  │ files     │ tabs                              │ ✦ Mentor       │
+ *   │r │ (tree,    │ breadcrumb                        │ (inspector:    │
+ *   │a │  git      │ code editor (+ ghost text)        │  chat, ⌘K)     │
+ *   │i │  marks)   ├──────────────────────────────────┤                │
+ *   │l │           │ dock: terminal, Run file, Hide    │                │
+ *   │  │           ├──────────────────────────────────┤                │
+ *   │  │           │ status: ⎇ Help Line/Hint/Off … Mentor Focus        │
+ *   └──┴───────────┴──────────────────────────────────┴────────────────┘
  *
- * With no folder open, the Welcome screen shows instead; the Models screen replaces either.
+ * With no folder open, the Welcome screen shows; Settings (appearance and models) replaces either.
  * This file holds no feature logic of its own. It owns the top-level state (open folder, tabs,
  * git status, model settings) and passes it between modules, so modules never import each other.
  */
@@ -19,17 +22,19 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { FileTree, DirEntry, baseName, listDir, pickFolder, readFile, writeFile } from "./modules/files";
 import { CodeEditor, EditorTabs, EMPTY_OPEN_FILES, activeFile, isDirty, languageFor, monaco, openFilesReducer } from "./modules/editor";
-import { FileStatus, gitStatus, markerFor } from "./modules/git";
-import { TerminalCommand, TerminalPanel, runCommandFor } from "./modules/terminal";
+import { FileStatus, gitBranch, gitStatus, markerFor } from "./modules/git";
+import { STOP_KEY, TerminalCommand, TerminalPanel, runCommandFor } from "./modules/terminal";
 import { ModelsView, Role, chat, completeCode, useModelSettings } from "./modules/model_settings";
 import { registerGhostText } from "./modules/ghost_text";
 import { MentorPanel } from "./modules/mentor_chat";
 import type { CodeContext } from "./modules/prompts";
-import { TitleBar, ModelBadge } from "./shell/TitleBar";
+import { ModelBadge, Toolbar } from "./shell/Toolbar";
+import { Rail, RailPage } from "./shell/Rail";
 import { StatusBar } from "./shell/StatusBar";
 import { Welcome } from "./shell/Welcome";
+import { AppearanceSection } from "./shell/AppearanceSection";
 import { RecentProject, addRecent, loadRecent, saveRecent } from "./shell/recentProjects";
-import { useSystemTheme } from "./useSystemTheme";
+import { useAppearance } from "./shell/useAppearance";
 import "./App.css";
 
 /** Token limit for a line of code from ghost text. */
@@ -37,14 +42,15 @@ const COMPLETION_TOKENS = 64;
 /** Options for ghost-text hints: one short line, and never any thinking (it must be quick). */
 const HINT_OPTIONS = { maxTokens: 60, temperature: 0.2, reasoningEffort: "none" };
 
-/** Names shown for Monaco language ids in the status bar. */
+/** Names shown for Monaco language ids in the toolbar and status bar. */
 const LANGUAGE_NAMES: Record<string, string> = { python: "Python", markdown: "Markdown", json: "JSON", plaintext: "Plain text" };
 
 export default function App() {
-  const theme = useSystemTheme();
+  const { mode, setMode, theme } = useAppearance();
   const models = useModelSettings();
-  const [showModels, setShowModels] = useState(false);
+  const [page, setPage] = useState<RailPage>("code");
   const [rootPath, setRootPath] = useState<string | null>(null);
+  const [branch, setBranch] = useState<string | null>(null);
   const [hasVenv, setHasVenv] = useState(false);
   const [tabs, dispatch] = useReducer(openFilesReducer, EMPTY_OPEN_FILES);
   const [statuses, setStatuses] = useState<FileStatus[]>([]);
@@ -56,6 +62,7 @@ export default function App() {
   const [recent, setRecent] = useState<RecentProject[]>(loadRecent);
   const [ghostBusy, setGhostBusy] = useState(false);
   const [mentorOpen, setMentorOpen] = useState(true);
+  const [mentorActivity, setMentorActivity] = useState<string | null>(null);
   // Increases on each ⌘K, telling the Mentor panel to focus its question box.
   const [mentorFocus, setMentorFocus] = useState(0);
 
@@ -63,21 +70,29 @@ export default function App() {
   const modelsRef = useRef(models);
   modelsRef.current = models;
 
-  // ⌘K opens the Mentor and puts the cursor in its question box. Listening in the capture phase
-  // lets this run before Monaco, which otherwise treats ⌘K as the start of a two-key shortcut.
+  /** Opens the Mentor and puts the cursor in its question box. */
+  const askMentor = useCallback(() => {
+    setPage("code");
+    setMentorOpen(true);
+    setFocus(false);
+    setMentorFocus((n) => n + 1);
+  }, []);
+
+  // Keyboard shortcuts: ⌘K asks the Mentor, ⌘. toggles Focus mode. Listening in the capture phase
+  // lets these run before Monaco, which otherwise treats ⌘K as the start of a two-key shortcut.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        event.stopPropagation();
-        setMentorOpen(true);
-        setFocus(false);
-        setMentorFocus((n) => n + 1);
-      }
+      if (!event.metaKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "k") askMentor();
+      else if (key === ".") setFocus((on) => !on);
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  }, [askMentor]);
 
   useEffect(() => {
     /** The endpoint and model for Completions, or an error the provider quietly ignores. */
@@ -101,14 +116,15 @@ export default function App() {
     return () => registration.dispose();
   }, []);
 
-  /** Re-reads git status for the open folder. Errors are shown, not thrown. */
+  /** Re-reads git status and branch for the open folder. Errors are shown, not thrown. */
   const refreshGit = useCallback(() => {
     if (!rootPath) return;
     gitStatus(rootPath).then(setStatuses).catch((error) => setMessage(String(error)));
+    gitBranch(rootPath).then(setBranch).catch(() => setBranch(null));
   }, [rootPath]);
 
-  // Refresh markers when a folder opens and whenever the window comes back into focus,
-  // because the person may have changed files in another app or in the terminal.
+  // Refresh git when a folder opens and whenever the window comes back into focus,
+  // because the person may have changed files or branches in another app or the terminal.
   useEffect(() => {
     refreshGit();
     window.addEventListener("focus", refreshGit);
@@ -119,8 +135,9 @@ export default function App() {
   function openProject(folder: string) {
     dispatch({ type: "closedAll" });
     setStatuses([]);
+    setBranch(null);
     setRootPath(folder);
-    setShowModels(false);
+    setPage("code");
     const updated = addRecent(recent, folder, Date.now());
     setRecent(updated);
     saveRecent(updated);
@@ -188,120 +205,148 @@ export default function App() {
     setCommand({ id: Date.now(), text: runCommand });
   }
 
-  /** The model badge for a role, for the title bar. Ready means loaded and answering. */
+  /** Stops whatever runs in the terminal, as Ctrl+C would. */
+  function stopRun() {
+    setCommand({ id: Date.now(), text: STOP_KEY, raw: true });
+  }
+
+  /** The model badge for a role, for the toolbar. Ready means loaded and answering. */
   function badge(role: Role, label: string): ModelBadge {
     const choice = models.choiceFor(role);
-    if (!choice) return { label: `${label} · not set`, state: "missing" };
-    const busy = role === "completions" && ghostBusy;
+    if (!choice) return { label: `${label} not set`, state: "missing" };
+    const busy = (role === "completions" && ghostBusy) || (role === "mentor" && !!mentorActivity);
     return { label: `${label} · ${choice.model}`, state: busy ? "busy" : models.isLoaded(role) ? "ready" : "missing" };
   }
+  const badges = [badge("completions", "coder"), badge("mentor", "mentor")];
 
   // The Mentor reads the open file through a ref, so it always gets the latest text.
   const contextRef = useRef<CodeContext | null>(null);
-  const badges = [badge("completions", "Coder"), badge("mentor", "Mentor")];
-  const modelsReady = badges.every((b) => b.state !== "missing");
-
   const statusOf = (entry: DirEntry) => markerFor(entry.path, entry.isDir, statuses);
   const language = current ? (LANGUAGE_NAMES[languageFor(current.path)] ?? languageFor(current.path)) : "";
   contextRef.current = current ? { fileName: baseName(current.path), language, code: current.text } : null;
 
+  const activity = mentorActivity ?? (ghostBusy ? "Coder suggesting…" : null);
+  const projectName = rootPath ? baseName(rootPath) : "Learn Editor";
+
   return (
     <div className="win">
-      <TitleBar
-        title={showModels ? "Settings" : rootPath ? baseName(rootPath) : "Welcome"}
-        subtitle={showModels ? "Models" : undefined}
+      <Toolbar
+        title={page === "settings" ? "Settings" : projectName}
+        branch={page === "code" ? branch : null}
+        context={page === "code" ? language : ""}
+        activity={activity}
         models={badges}
-        onOpenModels={() => setShowModels(true)}
+        canRun={!!runCommand}
+        onRun={runFile}
+        onStop={stopRun}
+        onAsk={askMentor}
+        onOpenModels={() => setPage("settings")}
       />
 
-      <div className="views">
-        {showModels ? (
-          <div className="view scroll">
-            <ModelsView handle={models} onDone={() => setShowModels(false)} />
-          </div>
-        ) : !rootPath ? (
-          <div className="view scroll">
-            <Welcome
-              recent={recent}
-              onOpenFolder={openFolder}
-              onOpenRecent={openProject}
-              modelsReady={modelsReady}
-              modelLine={modelsReady ? "Models ready on your machines. Nothing leaves your network." : "Some models are not connected yet."}
-              onOpenModels={() => setShowModels(true)}
-            />
-          </div>
-        ) : null}
+      <div className="body">
+        <Rail page={page} onPage={setPage} mentorOpen={mentorOpen} onMentor={setMentorOpen} projectOpen={!!rootPath} />
 
-        {/* The build view stays mounted under the Models screen, so the shell and tabs survive a visit. */}
-        {rootPath && (
-          <div className={`view build${focus ? " focus" : ""}`} hidden={showModels}>
-            <aside className="side">
-              <div className="side-head">
-                <p className="lab">Files</p>
-                <button className="btn sm" onClick={openFolder}>Open…</button>
-              </div>
-              <FileTree rootPath={rootPath} activePath={tabs.activePath} onOpenFile={openFile} statusOf={statusOf} />
-            </aside>
+        <div className="views">
+          {page === "settings" && (
+            <div className="view scroll">
+              <AppearanceSection mode={mode} onMode={setMode} />
+              <ModelsView handle={models} onDone={() => setPage("code")} />
+            </div>
+          )}
 
-            <div className="ed">
-              <EditorTabs
-                files={tabs.files}
-                activePath={tabs.activePath}
-                onSelect={(path) => dispatch({ type: "selected", path })}
-                onClose={closeTab}
+          {page === "code" && !rootPath && (
+            <div className="view scroll">
+              <Welcome
+                recent={recent}
+                onOpenFolder={openFolder}
+                onOpenRecent={openProject}
+                models={(["completions", "mentor", "planner"] as Role[]).map((role) => {
+                  const choice = models.choiceFor(role);
+                  return { label: role === "completions" ? "coder" : role, where: choice ? `${choice.model} · ${choice.endpoint.name}` : "not set", ready: models.isLoaded(role) };
+                })}
+                onOpenModels={() => setPage("settings")}
               />
-              <div className="editor-area">
-                {current ? (
-                  <CodeEditor
-                    path={current.path}
-                    text={current.text}
-                    theme={theme}
-                    onChange={(text) => dispatch({ type: "edited", path: current.path, text })}
-                    onSave={(text) => saveFile(current.path, text)}
-                    onCursorChange={(line, column) => setCursor({ line, column })}
-                  />
-                ) : (
-                  <div className="empty-hint">Pick a file on the left to start.</div>
+            </div>
+          )}
+
+          {/* The editor stays mounted under Settings, so the shell, tabs and chat survive a visit. */}
+          {rootPath && (
+            <div className={`view build${focus ? " focus" : ""}`} hidden={page !== "code"}>
+              <aside className="side">
+                <div className="hd">
+                  <span>{projectName.toUpperCase()}</span>
+                  <button className="btn sm" onClick={openFolder} title="Open another folder">Open…</button>
+                </div>
+                <FileTree rootPath={rootPath} activePath={tabs.activePath} onOpenFile={openFile} statusOf={statusOf} />
+              </aside>
+
+              <div className="ed">
+                <EditorTabs
+                  files={tabs.files}
+                  activePath={tabs.activePath}
+                  onSelect={(path) => dispatch({ type: "selected", path })}
+                  onClose={closeTab}
+                />
+                {current && (
+                  <div className="bc">
+                    {projectName} <span>›</span> <b>{baseName(current.path)}</b>
+                  </div>
                 )}
+                <div className="editor-area">
+                  {current ? (
+                    <CodeEditor
+                      path={current.path}
+                      text={current.text}
+                      theme={theme}
+                      onChange={(text) => dispatch({ type: "edited", path: current.path, text })}
+                      onSave={(text) => saveFile(current.path, text)}
+                      onCursorChange={(line, column) => setCursor({ line, column })}
+                    />
+                  ) : (
+                    <div className="empty-hint">
+                      <b>No file open</b>
+                      <span>Pick a file on the left, or press ⌘K to ask the mentor.</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className={`dock${terminalOpen ? "" : " shut"}`}>
+                  <div className="dtabs">
+                    <span className="on">Terminal</span>
+                    <span className="r">
+                      <button className="btn sm" disabled={!runCommand} onClick={runFile} title={runCommand ?? "Open a Python file to run it"}>
+                        ▶ Run file
+                      </button>
+                      <button className="btn sm" onClick={() => setTerminalOpen(!terminalOpen)}>{terminalOpen ? "Hide" : "Show"}</button>
+                    </span>
+                  </div>
+                  <div className="term-body">
+                    <TerminalPanel cwd={rootPath} theme={theme} command={command} />
+                  </div>
+                </div>
+
+                <StatusBar
+                  branch={branch}
+                  helpLevel={models.settings.helpLevel}
+                  onHelpLevel={(helpLevel) => models.update({ ...models.settings, helpLevel })}
+                  language={language}
+                  line={cursor.line}
+                  column={cursor.column}
+                  focus={focus}
+                  onFocus={setFocus}
+                  mentorOpen={mentorOpen}
+                  onMentor={setMentorOpen}
+                  message={message}
+                />
               </div>
 
-              <div className={`term${terminalOpen ? "" : " shut"}`}>
-                <div className="ttabs">
-                  <span className="on">Terminal</span>
-                  <span className="r">
-                    <button className="btn sm" disabled={!runCommand} onClick={runFile} title={runCommand ?? "Open a Python file to run it"}>
-                      Run file
-                    </button>
-                    <button className="btn sm" onClick={() => setTerminalOpen(!terminalOpen)}>
-                      {terminalOpen ? "Hide" : "Show"}
-                    </button>
-                  </span>
-                </div>
-                <div className="term-body">
-                  <TerminalPanel cwd={rootPath} theme={theme} command={command} />
-                </div>
+              {/* Hidden rather than removed when closed, so the conversation is kept. A new project starts a new chat. */}
+              <div className="mentor-slot" hidden={!mentorOpen}>
+                <MentorPanel key={rootPath} models={models} getContext={() => contextRef.current} focusSignal={mentorFocus} onActivity={setMentorActivity} />
               </div>
-
-              <StatusBar
-                helpLevel={models.settings.helpLevel}
-                onHelpLevel={(helpLevel) => models.update({ ...models.settings, helpLevel })}
-                language={language}
-                line={cursor.line}
-                column={cursor.column}
-                focus={focus}
-                onFocus={setFocus}
-                mentorOpen={mentorOpen}
-                onMentor={setMentorOpen}
-                message={message}
-              />
             </div>
-
-            {/* Hidden rather than removed when closed, so the conversation is kept. A new project starts a new chat. */}
-            <div className="mentor-slot" hidden={!mentorOpen}>
-              <MentorPanel key={rootPath} models={models} getContext={() => contextRef.current} focusSignal={mentorFocus} />
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

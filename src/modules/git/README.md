@@ -14,6 +14,7 @@ From `src/modules/git` (index.ts):
 | Name | What it does |
 | --- | --- |
 | `gitStatus(root)` | Changed files in the repo at `root`. Empty list if `root` is not a repo. |
+| `gitBranch(root)` | The current branch name for the toolbar, or null. |
 | `markerFor(path, isDir, statuses)` | The tree marker: `M`, `U`, `D`, `R`, `!`, `•` for a folder with changes, or `""`. |
 
 ## The two halves
@@ -24,6 +25,7 @@ From `src/modules/git` (index.ts):
 
 | Command | Input | Output |
 | --- | --- | --- |
+| `git_branch` | `{ root }` | branch name or null |
 | `git_status` | `{ root }` | `FileStatus[]` = `{ path, status }`, where `status` is `new`, `modified`, `deleted`, `renamed` or `conflicted` |
 
 ## Depends on

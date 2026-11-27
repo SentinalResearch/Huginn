@@ -15,7 +15,12 @@ import { closeTerminal, onTerminalOutput, openTerminal, resizeTerminal, writeToT
 export interface TerminalCommand {
   id: number;
   text: string;
+  /** Send `text` exactly, without pressing Return. Used for Stop, which sends Ctrl+C ("\x03"). */
+  raw?: boolean;
 }
+
+/** The key Ctrl+C sends to a terminal: it asks the running program to stop. */
+export const STOP_KEY = "\x03";
 
 /** What the panel needs from its parent. */
 export interface TerminalPanelProps {
@@ -26,10 +31,10 @@ export interface TerminalPanelProps {
   command: TerminalCommand | null;
 }
 
-/** Colors for xterm.js, matching the panel background (--side) in App.css. */
+/** Colors for xterm.js, matching the dock background (--dock) in App.css. */
 const THEMES = {
-  light: { background: "#f4f2eb", foreground: "#1f1e1d", cursor: "#c96442", selectionBackground: "#f2e3da" },
-  dark: { background: "#211f1e", foreground: "#ecebe6", cursor: "#d97757", selectionBackground: "#3a2a23" },
+  light: { background: "#fbfbfc", foreground: "#1d1d1f", cursor: "#2a44e0", selectionBackground: "#d6dcfa" },
+  dark: { background: "#232327", foreground: "#ececf0", cursor: "#4f68ff", selectionBackground: "#3a3f66" },
 };
 
 /** Below this height (in pixels) the panel is collapsed, and we must not shrink the shell to 0 rows. */
@@ -48,7 +53,7 @@ export function TerminalPanel({ cwd, theme, command }: TerminalPanelProps) {
     if (!container) return;
 
     const terminal = new Terminal({
-      fontFamily: "'JetBrains Mono', Menlo, monospace",
+      fontFamily: "'SF Mono', ui-monospace, Menlo, 'JetBrains Mono', monospace",
       fontSize: 12.5,
       cursorBlink: true,
       theme: THEMES[theme],
@@ -115,7 +120,7 @@ export function TerminalPanel({ cwd, theme, command }: TerminalPanelProps) {
   // Type the latest command and press Return. "\r" is what the Return key sends to a shell.
   useEffect(() => {
     if (command && shellIdRef.current !== null) {
-      writeToTerminal(shellIdRef.current, command.text + "\r");
+      writeToTerminal(shellIdRef.current, command.raw ? command.text : command.text + "\r");
       terminalRef.current?.focus();
     }
   }, [command]);

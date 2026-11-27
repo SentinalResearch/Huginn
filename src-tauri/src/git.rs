@@ -54,6 +54,20 @@ pub fn git_status(root: String) -> Result<Vec<FileStatus>, String> {
     Ok(changed)
 }
 
+/// Returns the name of the current branch in the repository at `root`, for the toolbar.
+///
+/// Returns `None` when `root` is not a repository, or has no commits yet, or is on a detached
+/// commit rather than a branch. None of these are errors: the toolbar simply shows no branch.
+#[tauri::command]
+pub fn git_branch(root: String) -> Option<String> {
+    let repo = Repository::open(&root).ok()?;
+    let head = repo.head().ok()?;
+    if !head.is_branch() {
+        return None;
+    }
+    head.shorthand().map(str::to_string)
+}
+
 /// Turns git's bit flags into one simple word, or `None` for files git ignores or that are unchanged.
 ///
 /// Git can set several flags at once (for example staged and then edited again). We show
@@ -97,6 +111,22 @@ mod tests {
         assert_eq!(result.len(), 1);
         assert!(result[0].path.ends_with("main.py"));
         assert_eq!(result[0].status, "new");
+    }
+
+    #[test]
+    fn branch_is_known_only_after_the_first_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_string_lossy().into_owned();
+        assert_eq!(git_branch(root.clone()), None); // Not a repository.
+
+        let repo = Repository::init(dir.path()).unwrap();
+        assert_eq!(git_branch(root.clone()), None); // No commits yet.
+
+        let signature = git2::Signature::now("Test", "test@example.com").unwrap();
+        let tree_id = repo.index().unwrap().write_tree().unwrap();
+        let tree = repo.find_tree(tree_id).unwrap();
+        repo.commit(Some("HEAD"), &signature, &signature, "first", &tree, &[]).unwrap();
+        assert!(git_branch(root).is_some());
     }
 
     #[test]
