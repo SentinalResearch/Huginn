@@ -8,13 +8,52 @@ This is the single source of truth. `CLAUDE.md` only points here, so edit this f
 A learning-first local code editor for macOS. Instead of writing code for the person and leaving
 them blind to it, the editor teaches and speeds up their own writing and understanding of code.
 
-Planned stack (from the design doc, not built yet): Tauri 2 shell, Monaco editor, Pyright and Ruff
-for Python, xterm.js terminal, libgit2, SQLite for local data, and local models over
-OpenAI-compatible endpoints (Ollama, LM Studio). Python is the first supported language.
-All models run locally. Keep it simple.
+Python is the first supported language, macOS (Apple Silicon) the first platform. All models run
+locally. Keep it simple. Full design: "Learning-first code editor: product and architecture
+design" (the "Build vs reuse" section is the source for the stack and modules below).
 
-Planned parts: orchestrator, model settings, suggestions, proactive mentor, terminal run records,
-project space, learner profile.
+Nothing below is built yet. It is the agreed plan.
+
+### Build vs reuse
+
+We reuse proven parts for everything a normal editor already does, and write our own code only
+for what makes this product different: the models, the mentor, and the project space.
+**Never hand-build something a reused component below already does.** If a reused part falls
+short, say so and propose a change here first.
+
+| Need | Reused component |
+| --- | --- |
+| App shell, windows, menus, file access | Tauri 2 (Rust) |
+| UI framework | React + TypeScript + Vite, plain CSS |
+| Code editor, ghost text, diff view, inline comments | Monaco Editor |
+| Python language features | basedpyright through monaco-languageclient |
+| Formatting and linting | Ruff |
+| Terminal | xterm.js in the UI, portable-pty in Rust |
+| Git | git2 (libgit2 for Rust) |
+| Local storage | SQLite via rusqlite |
+| Model calls | OpenAI-compatible HTTP API via reqwest (Ollama, LM Studio, llama.cpp, vLLM) |
+| Python environments and tests | the person's own Python, venv or uv, and pytest |
+
+Model calls use only the OpenAI-compatible API. Do not add a vendor-specific SDK.
+
+### Our modules
+
+These are the only parts we write ourselves. Each one is a self-contained module (see section 3).
+
+| Module | What it does |
+| --- | --- |
+| `orchestrator` (Rust) | Routes each event to the right model tier, builds context (code, diff, terminal run records, plan, learner profile), detects checkpoints and milestones. |
+| `model_settings` | Endpoints, the model list per endpoint, a model per role (Completions, Mentor, Planner), and a speed test. |
+| `ghost_text` | Small-model inline completions with the Full line, Hint and Off help levels. |
+| `mentor` | Reviews, hint ladder, proactive "another way" and milestone cards, explain-my-code. |
+| `run_records` | Captures each terminal run: command, exit code, trimmed output, and the code version it ran against. |
+| `project_space` | Kickoff wizard, plan file (`project.plan.json` and `PLAN.md`), to-do board, milestones, notes, session log. |
+| `learner_profile` | Concepts seen, used and explained; drives help levels. |
+| `prompts` | Versioned prompt files, one per role, tuned for small local models. |
+
+Where each module lives (Rust core under `src-tauri/`, UI under `src/`, or split across both)
+is decided when it is first scaffolded. A module split across Rust and UI still has one README
+that covers both halves and the commands between them.
 
 ## The core rule
 
@@ -57,9 +96,8 @@ serves that goal. When a rule and cleverness conflict, the rule wins.
 
 ## 3. Self-contained modules
 
-The app is organized as modules, one per feature or concern (for example `orchestrator`,
-`model_settings`, `suggestions`, `mentor`, `run_records`, `project_space`, `learner_profile`).
-Each module must be understandable on its own.
+The app is organized as the modules listed above, one per feature or concern. Each module must
+be understandable on its own.
 
 - **One folder per module**, holding its code, its tests, and a `README.md`.
 - **Each module `README.md`** explains, in plain language:
@@ -76,7 +114,11 @@ Each module must be understandable on its own.
 - **Pass dependencies in, don't reach out.** A module receives what it needs (config, storage,
   model client) as arguments, so it can be read, tested, and reused alone.
 - **Shared types and contracts** live in a dedicated shared module with their own docs, not
-  scattered across features.
+  scattered across features. This includes the Tauri commands and events between the Rust core
+  and the UI: each one is documented once, with its payload, on both sides.
+- **Wrap reused libraries at the edge.** Code that talks to Monaco, xterm.js, git2, rusqlite or
+  a model endpoint sits in one clearly named file per module, so the rest of the module reads in
+  our own terms and a reader can see exactly where the library is used.
 - **Tests sit next to the module** and double as usage examples. A reader should be able to learn
   the module from its tests.
 
