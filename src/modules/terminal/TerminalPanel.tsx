@@ -2,8 +2,8 @@
  * `terminal` module: the terminal panel at the bottom of the window.
  *
  * Draws a real shell with xterm.js. When the panel appears it starts a shell in the project
- * folder; when it goes away (or the folder changes) it stops that shell. All xterm.js code in
- * the module is in this file.
+ * folder; when it goes away (or the folder changes) it stops that shell. The Run file button
+ * (in App.tsx) sends commands here through `command`. All xterm.js code is in this file.
  */
 import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
@@ -11,36 +11,55 @@ import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { closeTerminal, onTerminalOutput, openTerminal, resizeTerminal, writeToTerminal } from "./api";
 
+/** A command to type into the shell. A new `id` means "run it", even if the text is the same. */
+export interface TerminalCommand {
+  id: number;
+  text: string;
+}
+
 /** What the panel needs from its parent. */
 export interface TerminalPanelProps {
   /** Folder the shell starts in, normally the open project. */
   cwd: string;
   theme: "light" | "dark";
+  /** The latest command to run, or null. */
+  command: TerminalCommand | null;
 }
 
-/** Colors for xterm.js, matching the app's light and dark styles in App.css. */
+/** Colors for xterm.js, matching the panel background (--side) in App.css. */
 const THEMES = {
-  light: { background: "#fbfbfa", foreground: "#2b2b2b", cursor: "#2b2b2b", selectionBackground: "#c9d7ef" },
-  dark: { background: "#1e1f22", foreground: "#d8d8d8", cursor: "#d8d8d8", selectionBackground: "#3a4a66" },
+  light: { background: "#f4f2eb", foreground: "#1f1e1d", cursor: "#c96442", selectionBackground: "#f2e3da" },
+  dark: { background: "#211f1e", foreground: "#ecebe6", cursor: "#d97757", selectionBackground: "#3a2a23" },
 };
 
-/** One terminal with a live shell. */
-export function TerminalPanel({ cwd, theme }: TerminalPanelProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+/** Below this height (in pixels) the panel is collapsed, and we must not shrink the shell to 0 rows. */
+const MIN_FIT_HEIGHT = 30;
 
+/** One terminal with a live shell. */
+export function TerminalPanel({ cwd, theme, command }: TerminalPanelProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const terminalRef = useRef<Terminal | null>(null);
+  // The shell's id once it has started. Until then, typing and resizing have nowhere to go.
+  const shellIdRef = useRef<number | null>(null);
+
+  // Start a shell for `cwd`, and stop it when the folder changes or the panel goes away.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const terminal = new Terminal({ fontSize: 13, cursorBlink: true, theme: THEMES[theme] });
+    const terminal = new Terminal({
+      fontFamily: "'JetBrains Mono', Menlo, monospace",
+      fontSize: 12.5,
+      cursorBlink: true,
+      theme: THEMES[theme],
+    });
     // FitAddon works out how many columns and rows fit in the panel.
     const fit = new FitAddon();
     terminal.loadAddon(fit);
     terminal.open(container);
     fit.fit();
+    terminalRef.current = terminal;
 
-    // Set once the shell has started. Until then, typing and resizing have nowhere to go.
-    let shellId: number | null = null;
     // Set when this effect is cleaned up, possibly before the shell even finished starting.
     let disposed = false;
     let stopListening: (() => void) | null = null;
@@ -52,7 +71,7 @@ export function TerminalPanel({ cwd, theme }: TerminalPanelProps) {
           await closeTerminal(id);
           return;
         }
-        shellId = id;
+        shellIdRef.current = id;
         stopListening = await onTerminalOutput(
           id,
           (data) => terminal.write(data),
@@ -63,13 +82,14 @@ export function TerminalPanel({ cwd, theme }: TerminalPanelProps) {
 
     // Keys the person types go to the shell. The shell echoes them back, which is what we see.
     const typing = terminal.onData((data) => {
-      if (shellId !== null) writeToTerminal(shellId, data);
+      if (shellIdRef.current !== null) writeToTerminal(shellIdRef.current, data);
     });
 
     // Re-fit when the panel changes size, then tell the shell the new size.
     const resizeObserver = new ResizeObserver(() => {
+      if (container.clientHeight < MIN_FIT_HEIGHT) return;
       fit.fit();
-      if (shellId !== null) resizeTerminal(shellId, terminal.cols, terminal.rows);
+      if (shellIdRef.current !== null) resizeTerminal(shellIdRef.current, terminal.cols, terminal.rows);
     });
     resizeObserver.observe(container);
 
@@ -78,12 +98,27 @@ export function TerminalPanel({ cwd, theme }: TerminalPanelProps) {
       resizeObserver.disconnect();
       typing.dispose();
       stopListening?.();
-      if (shellId !== null) closeTerminal(shellId);
+      if (shellIdRef.current !== null) closeTerminal(shellIdRef.current);
+      shellIdRef.current = null;
       terminal.dispose();
+      terminalRef.current = null;
     };
-    // A new folder means a new shell there. The theme is read once; changing it restarts the shell,
-    // which is acceptable because the system theme rarely changes mid-session.
-  }, [cwd, theme]);
+    // `theme` is left out on purpose: the next effect recolors the terminal without restarting the shell.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cwd]);
 
-  return <div className="terminal-panel" ref={containerRef} />;
+  // Follow light and dark mode without restarting the shell.
+  useEffect(() => {
+    if (terminalRef.current) terminalRef.current.options.theme = THEMES[theme];
+  }, [theme]);
+
+  // Type the latest command and press Return. "\r" is what the Return key sends to a shell.
+  useEffect(() => {
+    if (command && shellIdRef.current !== null) {
+      writeToTerminal(shellIdRef.current, command.text + "\r");
+      terminalRef.current?.focus();
+    }
+  }, [command]);
+
+  return <div className="terminal-view" ref={containerRef} />;
 }

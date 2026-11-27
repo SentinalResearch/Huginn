@@ -12,9 +12,16 @@ Python is the first supported language, macOS (Apple Silicon) the first platform
 locally. Keep it simple. Full design: "Learning-first code editor: product and architecture
 design" (the "Build vs reuse" section is the source for the stack and modules below).
 
-Milestone 1 (the editor shell) is built: open a folder, file tree with git markers, Monaco
-editor with tabs, and a terminal. The modules in "Our modules" below are the agreed plan and
-are not built yet.
+Built so far: the editor shell (milestone 1), styled after the "Calm editor mockup", plus the
+`model_settings` and `ghost_text` modules (milestone 2: local models, ghost text with help
+levels). The other modules in "Our modules" are the agreed plan and are not built yet.
+
+**Visual design:** follow the Calm editor mockup. Ivory paper and warm ink by day, warm
+charcoal at night, one clay accent for models and the mentor, sage only for "done" and
+"ready". Source Serif 4 for headings, Inter for the interface, JetBrains Mono for code, all
+bundled from npm (never loaded from the internet). Motion only to guide attention. Colors live
+in `src/App.css`, `modules/editor/monacoSetup.ts` and `modules/terminal/TerminalPanel.tsx`;
+keep the three in sync.
 
 ### Project layout
 
@@ -23,6 +30,8 @@ src-tauri/          Rust core (Tauri). One file or folder per module under src/.
   src/lib.rs        Wiring only: registers each module's commands.
 src/                UI (React + TypeScript).
   App.tsx           Window layout; passes state between modules. No feature logic.
+  shell/            Layout pieces of the window (title bar, status bar, welcome screen).
+                    No feature logic either; they only display what App.tsx gives them.
   modules/<name>/   One folder per module, with README.md, index.ts and tests.
 ```
 
@@ -39,6 +48,7 @@ both halves and lists the commands between them.
 | UI tests | `npm test` |
 | UI type-check | `npm run typecheck` |
 | Rust tests | `cd src-tauri && cargo test` |
+| Live model checks (optional, needs a model server) | `cd src-tauri && MODEL_URL=http://localhost:11434 cargo test --test live_models -- --ignored --nocapture` |
 
 Run all tests and the type-check before calling a change done.
 
@@ -80,8 +90,8 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | Module | What it does |
 | --- | --- |
 | `orchestrator` (Rust) | Routes each event to the right model tier, builds context (code, diff, terminal run records, plan, learner profile), detects checkpoints and milestones. |
-| `model_settings` | Endpoints, the model list per endpoint, a model per role (Completions, Mentor, Planner), and a speed test. |
-| `ghost_text` | Small-model inline completions with the Full line, Hint and Off help levels. |
+| `model_settings` (built) | Endpoints, the model list per endpoint, a model per role (Completions, Mentor, Planner), and a speed test. Holds the model client (`model_client.rs`). |
+| `ghost_text` (built) | Small-model inline completions with the Full line, Hint and Off help levels. |
 | `mentor` | Reviews, hint ladder, proactive "another way" and milestone cards, explain-my-code. |
 | `run_records` | Captures each terminal run: command, exit code, trimmed output, and the code version it ran against. |
 | `project_space` | Kickoff wizard, plan file (`project.plan.json` and `PLAN.md`), to-do board, milestones, notes, session log. |

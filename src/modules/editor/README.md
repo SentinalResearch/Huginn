@@ -13,7 +13,8 @@ From `src/modules/editor` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `CodeEditor` | Monaco for one file. Props: `path`, `text`, `onChange(text)`, `onSave(text)`, `theme`. ⌘S calls `onSave` with the editor's exact text. |
+| `CodeEditor` | Monaco for one file. Props: `path`, `text`, `onChange(text)`, `onSave(text)`, `onCursorChange(line, column)`, `theme`. ⌘S calls `onSave` with the editor's exact text. Shows ghost text when the ghost_text module is registered. |
+| `monaco` | The Monaco instance (from `monacoSetup.ts`), for modules that register providers. |
 | `EditorTabs` | Tab row. Props: `files`, `activePath`, `onSelect(path)`, `onClose(path)`. |
 | `openFilesReducer`, `EMPTY_OPEN_FILES` | The tab state and every change it allows: `opened`, `selected`, `edited`, `saved`, `closed`, `closedAll`. |
 | `activeFile(state)`, `isDirty(file)` | Read helpers for that state. |
@@ -23,7 +24,8 @@ From `src/modules/editor` (index.ts):
 
 - `openFiles.ts`: tab state as a pure reducer. Start here to learn how tabs behave.
 - `CodeEditor.tsx`: the Monaco component.
-- `monacoSetup.ts`: loads Monaco from node_modules (no CDN) and its background worker.
+- `monacoSetup.ts`: loads Monaco from node_modules (no CDN) and its background worker, and
+  defines the `calm-light` and `calm-dark` themes from the Calm editor mockup.
 - `EditorTabs.tsx`: draws the tabs.
 - `languages.ts`: file extension to highlighting language.
 

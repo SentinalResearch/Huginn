@@ -4,12 +4,16 @@
 //! - `files`    - list folders, read and save files (README: src/modules/files/README.md)
 //! - `git`      - git status for the file tree   (README: src/modules/git/README.md)
 //! - `terminal` - real shell sessions             (README: src/modules/terminal/README.md)
+//! - `model_client`, `model_settings` - local models and their settings
+//!                                                (README: src/modules/model_settings/README.md)
 //!
 //! Every function marked `#[tauri::command]` in those modules is callable from the UI with
 //! `invoke("<name>", {...})`. A command only works if it is listed in `generate_handler!` below.
 
 pub mod files;
 pub mod git;
+pub mod model_client;
+pub mod model_settings;
 pub mod terminal;
 
 /// Builds and starts the desktop app. Blocks until the last window closes.
@@ -27,6 +31,11 @@ pub fn run() {
             files::read_file,
             files::write_file,
             git::git_status,
+            model_client::model_list,
+            model_client::model_chat,
+            model_client::model_complete_code,
+            model_settings::model_settings_load,
+            model_settings::model_settings_save,
             terminal::terminal_open,
             terminal::terminal_write,
             terminal::terminal_resize,

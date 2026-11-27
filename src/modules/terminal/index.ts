@@ -3,4 +3,5 @@
  * See README.md in this folder.
  */
 export { TerminalPanel } from "./TerminalPanel";
-export type { TerminalPanelProps } from "./TerminalPanel";
+export type { TerminalCommand, TerminalPanelProps } from "./TerminalPanel";
+export { runCommandFor, shellQuote } from "./shellQuote";

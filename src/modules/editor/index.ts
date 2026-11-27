@@ -8,3 +8,4 @@ export { EditorTabs } from "./EditorTabs";
 export { EMPTY_OPEN_FILES, activeFile, isDirty, openFilesReducer } from "./openFiles";
 export type { OpenFile, OpenFilesAction, OpenFilesState } from "./openFiles";
 export { languageFor } from "./languages";
+export { monaco } from "./monacoSetup";

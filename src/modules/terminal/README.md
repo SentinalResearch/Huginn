@@ -14,7 +14,9 @@ From `src/modules/terminal` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `TerminalPanel` | Props: `cwd` (folder to start in), `theme`. Starts a shell on mount, stops it on unmount or when `cwd` changes. |
+| `TerminalPanel` | Props: `cwd` (folder to start in), `theme`, `command` (`{ id, text }` to type and run; a new `id` runs it). Starts a shell on mount, stops it on unmount or when `cwd` changes. Theme changes recolor without restarting the shell. |
+| `runCommandFor(path, hasVenv)` | The Run file command: `python3 '<path>'`, or `.venv/bin/python` when the project has a `.venv`. Null for files it can't run. |
+| `shellQuote(text)` | Quotes a path so the shell sees it as one word. |
 
 ## The two halves
 
@@ -48,10 +50,10 @@ The running shell processes, in memory only. Models never run commands here; onl
 ```tsx
 import { TerminalPanel } from "../terminal";
 
-<TerminalPanel cwd="/Users/me/project" theme="dark" />;
+<TerminalPanel cwd="/Users/me/project" theme="dark" command={{ id: 1, text: "python3 main.py" }} />;
 ```
 
 ## Tests
 
-The `tests` block in `terminal.rs` covers the text splitting. The panel itself is checked by
-running the app.
+`shellQuote.test.ts` (UI) and the `tests` block in `terminal.rs` (text splitting). The panel
+itself is checked by running the app.

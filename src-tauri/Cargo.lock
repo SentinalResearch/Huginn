@@ -1839,6 +1839,7 @@ version = "0.1.0"
 dependencies = [
  "git2",
  "portable-pty",
+ "reqwest",
  "serde",
  "serde_json",
  "tauri",

@@ -3,13 +3,16 @@
 A learning-first code editor for macOS. You write the code; local AI models help you go faster
 and make sure you understand what you wrote.
 
-**Status:** milestone 1, the editor shell. You can open a folder, browse files (with git change
-markers), edit Python and other files in Monaco with tabs, save with ⌘S, and use a real terminal.
-The AI features (ghost text, mentor, project space) come in later milestones.
+**Status:** the editor shell and local models. You can open a folder, browse files (with git
+change markers), edit Python in Monaco with tabs, save with ⌘S, run a file in the built-in
+terminal, and get ghost text from a local model at three help levels (Full line, Hint, Off).
+The Models screen connects Ollama, LM Studio or any OpenAI-compatible server, picks a model for
+each role, and tests them. The mentor and project space come in later milestones.
 
 ## Run it
 
-Needs Rust, Node.js and the Xcode command line tools.
+Needs Rust, Node.js and the Xcode command line tools. For the AI features, a local model server:
+Ollama (`http://localhost:11434`) or LM Studio with its server on (`http://<pc>:1234`).
 
 ```bash
 npm install

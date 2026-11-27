@@ -28,6 +28,9 @@ serde_json = "1"
 portable-pty = "0.9"
 # Git status for the file tree (libgit2). Network features are off: we only read local repos.
 git2 = { version = "0.20", default-features = false }
+# HTTP calls to local model servers (Ollama, LM Studio). TLS is left out on purpose: models run
+# on this Mac or the local network over plain http, and nothing goes to the internet.
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 
 [dev-dependencies]
 # Throwaway folders for unit tests.
