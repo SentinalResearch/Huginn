@@ -12,7 +12,44 @@ Python is the first supported language, macOS (Apple Silicon) the first platform
 locally. Keep it simple. Full design: "Learning-first code editor: product and architecture
 design" (the "Build vs reuse" section is the source for the stack and modules below).
 
-Nothing below is built yet. It is the agreed plan.
+Milestone 1 (the editor shell) is built: open a folder, file tree with git markers, Monaco
+editor with tabs, and a terminal. The modules in "Our modules" below are the agreed plan and
+are not built yet.
+
+### Project layout
+
+```
+src-tauri/          Rust core (Tauri). One file or folder per module under src/.
+  src/lib.rs        Wiring only: registers each module's commands.
+src/                UI (React + TypeScript).
+  App.tsx           Window layout; passes state between modules. No feature logic.
+  modules/<name>/   One folder per module, with README.md, index.ts and tests.
+```
+
+A module with a Rust half and a UI half keeps one README, in `src/modules/<name>/`, that covers
+both halves and lists the commands between them.
+
+### Commands
+
+| What | Command |
+| --- | --- |
+| Install packages | `npm install` |
+| Run the app in development (hot reload) | `npm run tauri dev` |
+| Build the macOS app | `npm run tauri build` (output: `src-tauri/target/release/bundle/macos/`) |
+| UI tests | `npm test` |
+| UI type-check | `npm run typecheck` |
+| Rust tests | `cd src-tauri && cargo test` |
+
+Run all tests and the type-check before calling a change done.
+
+### Editor shell modules (milestone 1, built)
+
+| Module | What it does |
+| --- | --- |
+| `files` | Open Folder dialog, the file tree, reading and saving files. |
+| `editor` | Monaco, the tab row, and the open-files state. |
+| `terminal` | A real login shell in a panel (xterm.js + portable-pty). |
+| `git` | Read-only git status, shown as markers in the file tree. |
 
 ### Build vs reuse
 
@@ -51,9 +88,8 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | `learner_profile` | Concepts seen, used and explained; drives help levels. |
 | `prompts` | Versioned prompt files, one per role, tuned for small local models. |
 
-Where each module lives (Rust core under `src-tauri/`, UI under `src/`, or split across both)
-is decided when it is first scaffolded. A module split across Rust and UI still has one README
-that covers both halves and the commands between them.
+Whether each of these needs a Rust half, a UI half, or both is decided when it is first built,
+following the project layout above.
 
 ## The core rule
 
@@ -130,7 +166,7 @@ be understandable on its own.
 
 ## 5. How agents work here
 
-- **Do not scaffold app code until the person asks.** Right now the repo holds only these rules.
+- **Build one milestone at a time**, in the order of the design doc, and only when the person asks.
 - **Ask before pushing, creating a remote, or publishing anything.** Local commits are fine.
 - Keep each change small and focused on one thing, with a clear commit message that says what
   changed and why.

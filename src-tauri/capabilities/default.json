@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the main window may do: core app features, the Open Folder dialog, and the 'unsaved changes' question. Our own commands (files, git, terminal) are allowed by being registered in lib.rs.",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:allow-open", "dialog:allow-ask"]
+}

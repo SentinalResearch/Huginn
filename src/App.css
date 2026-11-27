@@ -1,0 +1,220 @@
+/*
+ * App shell styles: a calm, minimal layout (see the sketch at the top of App.tsx).
+ *
+ * Colors are CSS variables so light and dark mode only swap values, never rules.
+ * The terminal colors in modules/terminal/TerminalPanel.tsx match --panel below.
+ */
+
+:root {
+  --bg: #ffffff;
+  --panel: #fbfbfa;
+  --border: #e6e6e3;
+  --text: #2b2b2b;
+  --muted: #8a8a86;
+  --accent: #345ca0;
+  --active: #e9eef7;
+  --changed: #b5761b;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1e1e1e;
+    --panel: #1e1f22;
+    --border: #333437;
+    --text: #d8d8d8;
+    --muted: #8b8b8b;
+    --accent: #7aa2e3;
+    --active: #2c3443;
+    --changed: #e0a54a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+/* Whole window: top bar, workspace, status bar stacked vertically. */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.project-name {
+  font-weight: 600;
+}
+
+/* Sidebar on the left, editor and terminal on the right. */
+.workspace {
+  flex: 1;
+  display: flex;
+  min-height: 0; /* lets children scroll instead of growing the window */
+}
+
+.sidebar {
+  width: 240px;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+  padding: 4px 0;
+}
+
+.tree-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  padding-right: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tree-item:hover {
+  background: var(--active);
+}
+
+.tree-item.active {
+  background: var(--active);
+  color: var(--accent);
+}
+
+.tree-item.changed .tree-name,
+.tree-marker {
+  color: var(--changed);
+}
+
+.tree-icon {
+  width: 12px;
+  color: var(--muted);
+}
+
+.tree-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-error {
+  padding: 4px 8px;
+  color: var(--changed);
+}
+
+.main-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.editor-tabs {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  min-height: 32px;
+}
+
+.editor-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 12px;
+  border-right: 1px solid var(--border);
+  cursor: pointer;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.editor-tab.active {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.tab-dirty {
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.tab-close {
+  border: none;
+  background: none;
+  padding: 0 4px;
+  color: var(--muted);
+}
+
+.editor-area {
+  flex: 1;
+  min-height: 0;
+}
+
+.empty-hint,
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--muted);
+}
+
+.welcome {
+  flex: 1;
+  gap: 4px;
+}
+
+.welcome h1 {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Fixed-height terminal at the bottom. A drag handle to resize it can come later. */
+.terminal-panel {
+  height: 220px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  padding: 4px 0 0 8px;
+}
+
+.status-bar {
+  min-height: 22px;
+  padding: 3px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+}

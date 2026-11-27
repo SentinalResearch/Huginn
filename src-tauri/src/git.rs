@@ -1,0 +1,108 @@
+//! `git` module, Rust half: reads git status so the file tree can mark changed files.
+//!
+//! Read-only for now: it never commits, stages or touches the network.
+//! Full module docs (both halves): src/modules/git/README.md.
+//! All libgit2 calls (the `git2` crate) are in this one file.
+
+use git2::{Repository, Status, StatusOptions};
+use serde::Serialize;
+
+/// The status of one changed file, as the UI receives it.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FileStatus {
+    /// Absolute path of the file, matching the paths `files::list_dir` returns.
+    pub path: String,
+    /// One of `"new"`, `"modified"`, `"deleted"`, `"renamed"` or `"conflicted"`.
+    pub status: &'static str,
+}
+
+/// Lists the files that differ from the last commit in the git repository at `root`.
+///
+/// Returns an empty list when `root` is not a git repository, because a project without
+/// git is normal and the tree simply shows no markers.
+/// Errors: `root` is a repository but git cannot read its status.
+#[tauri::command]
+pub fn git_status(root: String) -> Result<Vec<FileStatus>, String> {
+    let repo = match Repository::open(&root) {
+        Ok(repo) => repo,
+        Err(_) => return Ok(Vec::new()),
+    };
+
+    let mut options = StatusOptions::new();
+    // Show brand-new files too, and list each file inside a new folder rather than just the folder.
+    options.include_untracked(true).recurse_untracked_dirs(true);
+
+    let statuses = repo
+        .statuses(Some(&mut options))
+        .map_err(|e| format!("Cannot read git status in {root}: {e}"))?;
+
+    // `workdir` is the project folder; git reports paths relative to it.
+    let workdir = repo.workdir().unwrap_or(repo.path()).to_path_buf();
+
+    let changed = statuses
+        .iter()
+        .filter_map(|entry| {
+            let label = status_label(entry.status())?;
+            let relative = entry.path()?;
+            Some(FileStatus {
+                path: workdir.join(relative).to_string_lossy().into_owned(),
+                status: label,
+            })
+        })
+        .collect();
+    Ok(changed)
+}
+
+/// Turns git's bit flags into one simple word, or `None` for files git ignores or that are unchanged.
+///
+/// Git can set several flags at once (for example staged and then edited again). We show
+/// the one that matters most to a learner, checked in this order.
+fn status_label(status: Status) -> Option<&'static str> {
+    if status.is_conflicted() {
+        Some("conflicted")
+    } else if status.intersects(Status::WT_NEW | Status::INDEX_NEW) {
+        Some("new")
+    } else if status.intersects(Status::WT_DELETED | Status::INDEX_DELETED) {
+        Some("deleted")
+    } else if status.intersects(Status::WT_RENAMED | Status::INDEX_RENAMED) {
+        Some("renamed")
+    } else if status.intersects(Status::WT_MODIFIED | Status::INDEX_MODIFIED | Status::WT_TYPECHANGE | Status::INDEX_TYPECHANGE) {
+        Some("modified")
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn a_folder_without_git_has_no_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let result = git_status(dir.path().to_string_lossy().into_owned()).unwrap();
+        assert!(result.is_empty());
+    }
+
+    #[test]
+    fn a_new_file_is_reported_as_new() {
+        let dir = tempfile::tempdir().unwrap();
+        Repository::init(dir.path()).unwrap();
+        fs::write(dir.path().join("main.py"), "print(1)\n").unwrap();
+
+        let result = git_status(dir.path().to_string_lossy().into_owned()).unwrap();
+
+        assert_eq!(result.len(), 1);
+        assert!(result[0].path.ends_with("main.py"));
+        assert_eq!(result[0].status, "new");
+    }
+
+    #[test]
+    fn labels_prefer_conflicts_over_edits() {
+        assert_eq!(status_label(Status::CONFLICTED | Status::WT_MODIFIED), Some("conflicted"));
+        assert_eq!(status_label(Status::WT_MODIFIED), Some("modified"));
+        assert_eq!(status_label(Status::IGNORED), None);
+    }
+}
