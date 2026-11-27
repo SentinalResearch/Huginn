@@ -19,18 +19,34 @@ export interface Endpoint {
 /**
  * The three jobs a model can do (see the design doc):
  * - completions: ghost text while typing. Must be fast, so a small model.
- * - mentor: reviews, hints and explanations. A larger model.
- * - planner: Kickoff planning and project management. Can share the mentor's model.
+ * - mentor: reviews, hints and explanations. A larger model, answering quickly.
+ * - planner: Kickoff planning and project management. Can take time to think.
  */
 export type Role = "completions" | "mentor" | "planner";
 
 /** All roles, in the order they are shown. */
 export const ROLES: Role[] = ["completions", "mentor", "planner"];
 
-/** Which model on which endpoint does a role. An empty `model` means "not chosen yet". */
+/**
+ * How much a thinking model (Qwen 3, Gemma 4, ...) thinks before it answers.
+ * Thinking gives better answers to hard questions but can take many times longer.
+ * "auto" lets the model decide; models without thinking ignore this.
+ */
+export type Thinking = "off" | "low" | "medium" | "high" | "auto";
+
+/** All thinking levels, in the order they are shown. */
+export const THINKING_LEVELS: Thinking[] = ["off", "low", "medium", "high", "auto"];
+
+/** Which model does a role, and how it answers. */
 export interface RoleChoice {
   endpointId: string;
+  /** Empty means "not chosen yet". */
   model: string;
+  thinking: Thinking;
+  /** Longest answer, in tokens (about ¾ of a word each). Thinking counts toward it. */
+  maxTokens: number;
+  /** 0 = same careful answer each time, 1 = more varied. */
+  temperature: number;
 }
 
 /**
@@ -48,36 +64,61 @@ export interface ModelSettings {
   helpLevel: HelpLevel;
 }
 
+/**
+ * Starting options per role. The Mentor answers without thinking so it feels quick; the
+ * Planner thinks, because a plan is worth waiting a little for.
+ */
+export const ROLE_DEFAULTS: Record<Role, RoleChoice> = {
+  completions: { endpointId: "", model: "", thinking: "off", maxTokens: 64, temperature: 0.1 },
+  mentor: { endpointId: "", model: "", thinking: "off", maxTokens: 1500, temperature: 0.3 },
+  planner: { endpointId: "", model: "", thinking: "medium", maxTokens: 6000, temperature: 0.4 },
+};
+
 /** What the app starts with: Ollama on this Mac and LM Studio on the PC, no models chosen yet. */
 export const DEFAULT_SETTINGS: ModelSettings = {
   endpoints: [
     { id: "ollama", name: "Ollama · this Mac", baseUrl: "http://localhost:11434/v1", apiKey: "" },
     { id: "lmstudio", name: "LM Studio · PC", baseUrl: "http://192.168.50.1:1234/v1", apiKey: "" },
   ],
-  roles: {
-    completions: { endpointId: "", model: "" },
-    mentor: { endpointId: "", model: "" },
-    planner: { endpointId: "", model: "" },
-  },
+  roles: ROLE_DEFAULTS,
   helpLevel: "hint",
 };
 
 /**
  * Reads saved settings text into a full ModelSettings, filling in anything missing from the
- * defaults. Bad or old files fall back to defaults instead of breaking the app.
+ * defaults (including options added in newer versions). Bad files fall back to defaults.
  */
 export function parseSettings(json: string | null): ModelSettings {
   if (!json) return DEFAULT_SETTINGS;
   try {
     const saved = JSON.parse(json) as Partial<ModelSettings>;
+    const savedRoles = (saved.roles ?? {}) as Partial<Record<Role, Partial<RoleChoice>>>;
+    const roles = Object.fromEntries(ROLES.map((role) => [role, { ...ROLE_DEFAULTS[role], ...(savedRoles[role] ?? {}) }])) as Record<Role, RoleChoice>;
     return {
       endpoints: Array.isArray(saved.endpoints) ? saved.endpoints : DEFAULT_SETTINGS.endpoints,
-      roles: { ...DEFAULT_SETTINGS.roles, ...(saved.roles ?? {}) },
+      roles,
       helpLevel: saved.helpLevel ?? DEFAULT_SETTINGS.helpLevel,
     };
   } catch {
     return DEFAULT_SETTINGS;
   }
+}
+
+/** The options sent with a chat request, as Rust's `ChatOptions` expects them. */
+export interface ChatOptions {
+  maxTokens: number;
+  temperature: number | null;
+  /** "none" turns thinking off; null lets the model decide. */
+  reasoningEffort: string | null;
+}
+
+/**
+ * Turns a role's choices into request options. Both Ollama and LM Studio accept
+ * `reasoning_effort`; "none" is the value that switches thinking off.
+ */
+export function chatOptionsFor(choice: RoleChoice): ChatOptions {
+  const effort = choice.thinking === "auto" ? null : choice.thinking === "off" ? "none" : choice.thinking;
+  return { maxTokens: choice.maxTokens, temperature: choice.temperature, reasoningEffort: effort };
 }
 
 /** Names that suggest a model is not for chat or code (embeddings, speech, images). */
@@ -87,6 +128,7 @@ const NOT_A_CHAT_MODEL = /embed|whisper|tts|rerank|vision-only/i;
  * Suggests a model for a role from what an endpoint offers, so the app works on first launch.
  * Completions prefers a model with "coder" in its name; mentor and planner prefer any other
  * chat model (usually bigger), falling back to a coder model. Returns "" if nothing fits.
+ * Pass loaded models first: they answer right away.
  */
 export function suggestModel(role: Role, models: string[]): string {
   const usable = models.filter((m) => !NOT_A_CHAT_MODEL.test(m));
@@ -102,4 +144,11 @@ export function newEndpointId(name: string, existing: Endpoint[]): string {
   let id = base;
   for (let n = 2; existing.some((e) => e.id === id); n++) id = `${base}-${n}`;
   return id;
+}
+
+/** A size in bytes as a short label: "17.7 GB", "986 MB". Empty for unknown sizes. */
+export function formatSize(bytes: number | null | undefined): string {
+  if (!bytes) return "";
+  const gb = bytes / 1e9;
+  return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
 }

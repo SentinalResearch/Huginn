@@ -3,23 +3,25 @@
 //! Works with any server that speaks that API: Ollama, LM Studio, llama.cpp server, vLLM.
 //! Three calls, each a Tauri command:
 //! - `model_list`: which models an endpoint offers (`GET /v1/models`).
-//! - `model_chat`: a chat answer, for the mentor and planner (`POST /v1/chat/completions`).
+//! - `model_chat`: a whole chat answer at once, for short jobs like hints and role tests
+//!   (`POST /v1/chat/completions`). Long answers stream instead: see `model_stream.rs`.
 //! - `model_complete_code`: fill in code between a prefix and a suffix, for ghost text
 //!   (`POST /v1/completions` with a `suffix`, known as fill-in-the-middle).
 //!
-//! The UI says which endpoint and model to use on every call, so this file holds no state.
-//! Full module docs: src/modules/model_settings/README.md. All reqwest calls are in this file.
+//! It also holds the small HTTP helpers the other model files share (`send`, `endpoint_url`,
+//! `server_root`). The UI says which endpoint and model to use on every call, so nothing here
+//! keeps state. Full module docs: src/modules/model_settings/README.md.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
 /// How long a chat answer may take. Large models on a GPU box can need a while to load.
-const CHAT_TIMEOUT: Duration = Duration::from_secs(180);
+pub(crate) const CHAT_TIMEOUT: Duration = Duration::from_secs(300);
 /// How long a code completion may take. Ghost text that arrives later than this is useless.
 const COMPLETION_TIMEOUT: Duration = Duration::from_secs(20);
 /// How long listing models may take before we call the endpoint offline.
-const LIST_TIMEOUT: Duration = Duration::from_secs(4);
+pub(crate) const LIST_TIMEOUT: Duration = Duration::from_secs(4);
 
 /// One message in a chat, as the OpenAI-compatible API expects it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -27,6 +29,19 @@ pub struct ChatMessage {
     /// "system", "user" or "assistant".
     pub role: String,
     pub content: String,
+}
+
+/// How a chat answer should be produced. Set per role on the Models screen.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatOptions {
+    /// Longest answer allowed, in tokens (roughly ¾ of a word each). Thinking counts too.
+    pub max_tokens: u32,
+    /// 0 gives the same, safest answer each time; higher values vary more. None: server default.
+    pub temperature: Option<f32>,
+    /// How hard a thinking model thinks: "none" turns thinking off, then "low", "medium",
+    /// "high". None leaves it to the model. Ollama and LM Studio both accept this field.
+    pub reasoning_effort: Option<String>,
 }
 
 /// What a model call returns to the UI.
@@ -39,6 +54,8 @@ pub struct ModelReply {
     pub reasoning: String,
     /// How long the call took, in milliseconds. Shown as the speed of the model.
     pub millis: u64,
+    /// Why the answer ended: "stop" (finished), "length" (hit max tokens), "cancelled", or "".
+    pub finish: String,
 }
 
 /// Lists the model ids an endpoint offers, for example `["qwen2.5-coder:1.5b"]`.
@@ -52,7 +69,7 @@ pub async fn model_list(base_url: String, api_key: Option<String>) -> Result<Vec
     parse_model_list(&body)
 }
 
-/// Asks `model` for a chat answer to `messages`, using at most `max_tokens` tokens.
+/// Asks `model` for a whole chat answer to `messages`, shaped by `options`.
 ///
 /// Errors: the server is unreachable, times out, or reports an error (such as an unknown model).
 #[tauri::command]
@@ -61,21 +78,22 @@ pub async fn model_chat(
     api_key: Option<String>,
     model: String,
     messages: Vec<ChatMessage>,
-    max_tokens: u32,
+    options: ChatOptions,
 ) -> Result<ModelReply, String> {
     let url = endpoint_url(&base_url, "chat/completions");
-    let request = json!({ "model": model, "messages": messages, "max_tokens": max_tokens, "temperature": 0.3 });
+    let request = chat_request_body(&model, &messages, &options, false);
     let started = Instant::now();
     let body = send(reqwest::Client::new().post(&url).json(&request), api_key, CHAT_TIMEOUT).await?;
-    let (text, reasoning) = parse_chat_reply(&body)?;
-    Ok(ModelReply { text, reasoning, millis: elapsed_millis(started) })
+    let (text, reasoning, finish) = parse_chat_reply(&body)?;
+    Ok(ModelReply { text, reasoning, millis: elapsed_millis(started), finish })
 }
 
 /// Asks `model` for the code that belongs between `prefix` (code before the cursor) and
 /// `suffix` (code after it). Used for ghost text.
 ///
 /// Low temperature keeps suggestions predictable, which matters more than variety here.
-/// Errors: as for `model_chat`; also when the model does not support fill-in-the-middle.
+/// Note: LM Studio ignores `suffix` and just continues the prefix; Ollama supports it.
+/// Errors: as for `model_chat`.
 #[tauri::command]
 pub async fn model_complete_code(
     base_url: String,
@@ -93,23 +111,49 @@ pub async fn model_complete_code(
     let started = Instant::now();
     let body = send(reqwest::Client::new().post(&url).json(&request), api_key, COMPLETION_TIMEOUT).await?;
     let text = parse_completion_reply(&body)?;
-    Ok(ModelReply { text, reasoning: String::new(), millis: elapsed_millis(started) })
+    let finish = body["choices"][0]["finish_reason"].as_str().unwrap_or("").to_string();
+    Ok(ModelReply { text, reasoning: String::new(), millis: elapsed_millis(started), finish })
 }
 
-/// Sends a request and returns the response body as JSON, turning every failure into a
-/// readable message. Adds the API key as a Bearer token when one is set.
-async fn send(request: reqwest::RequestBuilder, api_key: Option<String>, timeout: Duration) -> Result<Value, String> {
+/// Builds the JSON body for a chat request. Shared with streaming (`model_stream.rs`).
+/// Optional settings are only sent when set, so servers use their own defaults otherwise.
+pub(crate) fn chat_request_body(model: &str, messages: &[ChatMessage], options: &ChatOptions, stream: bool) -> Value {
+    let mut body = json!({ "model": model, "messages": messages, "max_tokens": options.max_tokens, "stream": stream });
+    if let Some(temperature) = options.temperature {
+        body["temperature"] = json!(temperature);
+    }
+    if let Some(effort) = options.reasoning_effort.as_deref().filter(|e| !e.is_empty()) {
+        body["reasoning_effort"] = json!(effort);
+    }
+    body
+}
+
+/// Adds the API key (when set) and a timeout to a request, then sends it.
+/// Every failure becomes a readable message.
+pub(crate) async fn send_raw(
+    request: reqwest::RequestBuilder,
+    api_key: Option<String>,
+    timeout: Duration,
+) -> Result<reqwest::Response, String> {
     let request = match api_key.filter(|key| !key.trim().is_empty()) {
         Some(key) => request.bearer_auth(key.trim()),
         None => request,
     };
     let response = request.timeout(timeout).send().await.map_err(describe_network_error)?;
     let status = response.status();
-    let body: Value = response.json().await.map_err(|e| format!("The server sent something that is not JSON: {e}"))?;
-    if !status.is_success() {
-        return Err(format!("The server said {status}: {}", error_message(&body)));
+    if status.is_success() {
+        return Ok(response);
     }
-    Ok(body)
+    // Read the error body for a useful message; it may or may not be JSON.
+    let text = response.text().await.unwrap_or_default();
+    let message = serde_json::from_str::<Value>(&text).map(|v| error_message(&v)).unwrap_or(text);
+    Err(format!("The server said {status}: {message}"))
+}
+
+/// Sends a request and returns the response body as JSON.
+pub(crate) async fn send(request: reqwest::RequestBuilder, api_key: Option<String>, timeout: Duration) -> Result<Value, String> {
+    let response = send_raw(request, api_key, timeout).await?;
+    response.json().await.map_err(|e| format!("The server sent something that is not JSON: {e}"))
 }
 
 /// Turns a low-level network error into a sentence a learner can act on.
@@ -123,12 +167,17 @@ fn describe_network_error(error: reqwest::Error) -> String {
     }
 }
 
-/// Builds the full URL for an API path. Accepts a base with or without `/v1` and a trailing `/`,
-/// because people type it all three ways.
-fn endpoint_url(base_url: &str, path: &str) -> String {
+/// The server's address without any trailing `/` or `/v1`, for example `http://localhost:11434`.
+/// Native (non-OpenAI) APIs, like loading models, hang off this root.
+pub(crate) fn server_root(base_url: &str) -> String {
     let base = base_url.trim().trim_end_matches('/');
-    let base = base.strip_suffix("/v1").unwrap_or(base);
-    format!("{base}/v1/{path}")
+    base.strip_suffix("/v1").unwrap_or(base).to_string()
+}
+
+/// Builds the full URL for an OpenAI-compatible API path. Accepts a base with or without `/v1`
+/// and a trailing `/`, because people type it all three ways.
+pub(crate) fn endpoint_url(base_url: &str, path: &str) -> String {
+    format!("{}/v1/{path}", server_root(base_url))
 }
 
 /// Reads the model ids out of a `/v1/models` answer: `{"data": [{"id": "..."}, ...]}`.
@@ -139,20 +188,22 @@ fn parse_model_list(body: &Value) -> Result<Vec<String>, String> {
     Ok(ids)
 }
 
-/// Reads the answer and any separate thinking text out of a chat answer.
-/// Ollama calls the thinking field `reasoning`; LM Studio and others call it `reasoning_content`.
-fn parse_chat_reply(body: &Value) -> Result<(String, String), String> {
-    let message = &body["choices"][0]["message"];
+/// Reads the thinking text from a message or a streamed delta.
+/// Ollama calls the field `reasoning`; LM Studio and others call it `reasoning_content`.
+pub(crate) fn reasoning_of(message: &Value) -> &str {
+    message["reasoning"].as_str().or_else(|| message["reasoning_content"].as_str()).unwrap_or("")
+}
+
+/// Reads the answer, the thinking, and the finish reason out of a chat answer.
+fn parse_chat_reply(body: &Value) -> Result<(String, String, String), String> {
+    let choice = &body["choices"][0];
+    let message = &choice["message"];
     if message.is_null() {
         return Err("The model's answer was not in the expected format.".to_string());
     }
     let text = message["content"].as_str().unwrap_or("").to_string();
-    let reasoning = message["reasoning"]
-        .as_str()
-        .or_else(|| message["reasoning_content"].as_str())
-        .unwrap_or("")
-        .to_string();
-    Ok((text, reasoning))
+    let finish = choice["finish_reason"].as_str().unwrap_or("").to_string();
+    Ok((text, reasoning_of(message).to_string(), finish))
 }
 
 /// Reads the generated text out of a `/v1/completions` answer.
@@ -164,7 +215,7 @@ fn parse_completion_reply(body: &Value) -> Result<String, String> {
 }
 
 /// Finds the most useful error text in an error response. Servers put it in different places.
-fn error_message(body: &Value) -> String {
+pub(crate) fn error_message(body: &Value) -> String {
     body["error"]["message"]
         .as_str()
         .or_else(|| body["error"].as_str())
@@ -173,7 +224,7 @@ fn error_message(body: &Value) -> String {
 }
 
 /// Milliseconds since `started`, for showing how fast a model is.
-fn elapsed_millis(started: Instant) -> u64 {
+pub(crate) fn elapsed_millis(started: Instant) -> u64 {
     started.elapsed().as_millis() as u64
 }
 
@@ -198,10 +249,23 @@ mod tests {
 
     #[test]
     fn chat_reply_reads_thinking_from_either_field_name() {
-        let ollama = json!({ "choices": [{ "message": { "content": "Hi", "reasoning": "think" } }] });
+        let ollama = json!({ "choices": [{ "message": { "content": "Hi", "reasoning": "think" }, "finish_reason": "stop" }] });
         let lm_studio = json!({ "choices": [{ "message": { "content": "Hi", "reasoning_content": "think" } }] });
-        assert_eq!(parse_chat_reply(&ollama).unwrap(), ("Hi".to_string(), "think".to_string()));
-        assert_eq!(parse_chat_reply(&lm_studio).unwrap(), ("Hi".to_string(), "think".to_string()));
+        assert_eq!(parse_chat_reply(&ollama).unwrap(), ("Hi".into(), "think".into(), "stop".into()));
+        assert_eq!(parse_chat_reply(&lm_studio).unwrap(), ("Hi".into(), "think".into(), "".into()));
+    }
+
+    #[test]
+    fn request_body_only_sends_options_that_are_set() {
+        let messages = vec![ChatMessage { role: "user".into(), content: "hi".into() }];
+        let plain = ChatOptions { max_tokens: 10, temperature: None, reasoning_effort: None };
+        let body = chat_request_body("m", &messages, &plain, false);
+        assert!(body.get("temperature").is_none() && body.get("reasoning_effort").is_none());
+
+        let no_thinking = ChatOptions { max_tokens: 10, temperature: Some(0.2), reasoning_effort: Some("none".into()) };
+        let body = chat_request_body("m", &messages, &no_thinking, true);
+        assert_eq!(body["reasoning_effort"], "none");
+        assert_eq!(body["stream"], true);
     }
 
     #[test]

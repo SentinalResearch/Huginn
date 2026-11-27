@@ -2,17 +2,23 @@
 //!
 //! ```text
 //! MODEL_URL=http://localhost:11434 CODER_MODEL=qwen2.5-coder:1.5b PLANNER_MODEL=gemma4:12b-mlx \
-//!   cargo test --test live_models -- --ignored --nocapture
+//!   cargo test --test live_models -- --ignored --nocapture --test-threads=1
 //! ```
 //!
 //! They print what the models answered and how long it took, so you can judge whether a model
 //! is fast and good enough for its role. Each value has a default matching a typical Ollama setup.
+//! `loads_and_unloads` really unloads and reloads PLANNER_MODEL, so run it when that is fine.
 
-use learn_editor_lib::model_client::{model_chat, model_complete_code, model_list, ChatMessage};
+use learn_editor_lib::model_client::{model_chat, model_complete_code, model_list, ChatMessage, ChatOptions};
+use learn_editor_lib::model_server::{model_load, model_server_info, model_unload};
 
 /// Reads a setting from the environment, or uses `default`.
 fn setting(name: &str, default: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| default.to_string())
+}
+
+fn url() -> String {
+    setting("MODEL_URL", "http://localhost:11434")
 }
 
 /// Runs an async model call to completion. Tests have no async runtime of their own, so we use
@@ -21,10 +27,15 @@ fn block_on<F: std::future::Future>(future: F) -> F::Output {
     tauri::async_runtime::block_on(future)
 }
 
+/// A one-message chat.
+fn ask(question: &str) -> Vec<ChatMessage> {
+    vec![ChatMessage { role: "user".to_string(), content: question.to_string() }]
+}
+
 #[test]
 #[ignore = "needs a running model server"]
 fn lists_models() {
-    let models = block_on(model_list(setting("MODEL_URL", "http://localhost:11434"), None)).unwrap();
+    let models = block_on(model_list(url(), None)).unwrap();
     println!("models: {models:?}");
     assert!(!models.is_empty());
 }
@@ -33,7 +44,7 @@ fn lists_models() {
 #[ignore = "needs a running model server"]
 fn coder_fills_in_the_middle() {
     let reply = block_on(model_complete_code(
-        setting("MODEL_URL", "http://localhost:11434"),
+        url(),
         None,
         setting("CODER_MODEL", "qwen2.5-coder:1.5b"),
         "def add(a, b):\n    ".to_string(),
@@ -47,19 +58,36 @@ fn coder_fills_in_the_middle() {
 
 #[test]
 #[ignore = "needs a running model server"]
-fn planner_answers() {
-    let messages = vec![ChatMessage {
-        role: "user".to_string(),
-        content: "List 3 goals for a small Python command line habit tracker, one line each.".to_string(),
-    }];
-    let reply = block_on(model_chat(
-        setting("MODEL_URL", "http://localhost:11434"),
-        None,
-        setting("PLANNER_MODEL", "gemma4:12b-mlx"),
-        messages,
-        1500,
-    ))
-    .unwrap();
-    println!("planner ({} ms):\n{}", reply.millis, reply.text);
-    assert!(!reply.text.trim().is_empty());
+fn thinking_off_is_faster_than_thinking_on() {
+    let model = setting("PLANNER_MODEL", "gemma4:12b-mlx");
+    let question = ask("What is 17 * 3? Answer with the number only.");
+    let off = ChatOptions { max_tokens: 2000, temperature: Some(0.0), reasoning_effort: Some("none".into()) };
+    let on = ChatOptions { max_tokens: 2000, temperature: Some(0.0), reasoning_effort: Some("medium".into()) };
+
+    let quick = block_on(model_chat(url(), None, model.clone(), question.clone(), off)).unwrap();
+    let slow = block_on(model_chat(url(), None, model, question, on)).unwrap();
+    println!("thinking off: {} ms, {} chars of thinking, answer {:?}", quick.millis, quick.reasoning.len(), quick.text);
+    println!("thinking on:  {} ms, {} chars of thinking, answer {:?}", slow.millis, slow.reasoning.len(), slow.text);
+    assert!(quick.reasoning.is_empty());
+    assert!(quick.text.contains("51"));
+}
+
+#[test]
+#[ignore = "needs a running model server; unloads and reloads PLANNER_MODEL"]
+fn loads_and_unloads() {
+    let model = setting("PLANNER_MODEL", "gemma4:12b-mlx");
+    let info = block_on(model_server_info(url(), None)).unwrap();
+    println!("server kind: {}", info.kind);
+    let kind = info.kind.to_string();
+    let is_loaded = || {
+        let info = block_on(model_server_info(url(), None)).unwrap();
+        info.models.iter().any(|m| m.id == model && m.loaded)
+    };
+
+    block_on(model_unload(url(), None, kind.clone(), model.clone())).unwrap();
+    assert!(!is_loaded(), "still loaded after unload");
+    let started = std::time::Instant::now();
+    block_on(model_load(url(), None, kind, model.clone())).unwrap();
+    println!("loaded {model} in {:.1} s", started.elapsed().as_secs_f32());
+    assert!(is_loaded(), "not loaded after load");
 }

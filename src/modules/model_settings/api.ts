@@ -1,10 +1,11 @@
 /**
  * `model_settings` module: the calls into the Rust half
- * (src-tauri/src/model_client.rs and src-tauri/src/model_settings.rs).
+ * (src-tauri/src/model_client.rs, model_stream.rs, model_server.rs and model_settings.rs).
  * The only file in this module that talks to Tauri.
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { Endpoint } from "./settings";
+import { listen } from "@tauri-apps/api/event";
+import type { ChatOptions, Endpoint } from "./settings";
 
 /** One chat message, as the OpenAI-compatible API expects it. */
 export interface ChatMessage {
@@ -20,39 +21,107 @@ export interface ModelReply {
   reasoning: string;
   /** How long the call took. */
   millis: number;
+  /** "stop" (finished), "length" (hit the length limit), "cancelled", or "". */
+  finish: string;
 }
 
-/** Turns an empty API key into "no key", which Rust expects as null. */
+/** One model on a server, as Rust's `model_server::ServerModel` sends it. */
+export interface ServerModel {
+  id: string;
+  loaded: boolean;
+  sizeBytes: number | null;
+  /** "llm" (chat and code) or "embedding" (search only; cannot chat). */
+  kind: string;
+  /** Thinking levels the model accepts, when the server says. */
+  thinkingOptions: string[];
+}
+
+/** A server and its models, as Rust's `model_server::ServerInfo` sends it. */
+export interface ServerInfo {
+  /** "lmstudio" and "ollama" can load and unload models; "openai" cannot. */
+  kind: "lmstudio" | "ollama" | "openai";
+  models: ServerModel[];
+}
+
+/** Rust expects "no key" as null, not an empty string. */
 function keyOf(endpoint: Endpoint): string | null {
   return endpoint.apiKey.trim() ? endpoint.apiKey : null;
 }
 
-/** Lists the model ids `endpoint` offers. Rejects with a readable message if it is offline. */
-export function listModels(endpoint: Endpoint): Promise<string[]> {
-  return invoke<string[]>("model_list", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint) });
+/** What kind of server `endpoint` is, and its models with their loaded state. */
+export function serverInfo(endpoint: Endpoint): Promise<ServerInfo> {
+  return invoke<ServerInfo>("model_server_info", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint) });
 }
 
-/** Asks `model` on `endpoint` for a chat answer, using at most `maxTokens` tokens. */
-export function chat(endpoint: Endpoint, model: string, messages: ChatMessage[], maxTokens: number): Promise<ModelReply> {
-  return invoke<ModelReply>("model_chat", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint), model, messages, maxTokens });
+/** Loads `model` into memory and resolves when it is ready. Can take a minute for big models. */
+export function loadModel(endpoint: Endpoint, kind: string, model: string): Promise<void> {
+  return invoke<void>("model_load", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint), kind, model });
+}
+
+/** Frees the memory `model` uses. */
+export function unloadModel(endpoint: Endpoint, kind: string, model: string): Promise<void> {
+  return invoke<void>("model_unload", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint), kind, model });
+}
+
+/** Asks for a whole chat answer at once. For short jobs; long answers should stream. */
+export function chat(endpoint: Endpoint, model: string, messages: ChatMessage[], options: ChatOptions): Promise<ModelReply> {
+  return invoke<ModelReply>("model_chat", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint), model, messages, options });
 }
 
 /** Asks `model` for the code between `prefix` and `suffix` (fill-in-the-middle). */
-export function completeCode(
+export function completeCode(endpoint: Endpoint, model: string, prefix: string, suffix: string, maxTokens: number): Promise<ModelReply> {
+  return invoke<ModelReply>("model_complete_code", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint), model, prefix, suffix, maxTokens });
+}
+
+/** A streaming answer in progress. */
+export interface ChatStream {
+  /** Resolves with the whole reply when the answer ends (or is stopped). */
+  done: Promise<ModelReply>;
+  /** Asks the model to stop. `done` then resolves with what arrived so far. */
+  stop: () => void;
+}
+
+/** Must match `STREAM_EVENT` in model_stream.rs. */
+const STREAM_EVENT = "model-stream";
+
+/** One streamed piece, as Rust's `model_stream::StreamEvent` sends it. */
+interface StreamEvent {
+  requestId: string;
+  kind: "reasoning" | "text";
+  text: string;
+}
+
+/**
+ * Streams a chat answer: `onPiece` is called with each bit of thinking or answer text as it
+ * arrives. Each stream gets its own random id, so several can run at once without mixing.
+ */
+export function streamChat(
   endpoint: Endpoint,
   model: string,
-  prefix: string,
-  suffix: string,
-  maxTokens: number,
-): Promise<ModelReply> {
-  return invoke<ModelReply>("model_complete_code", {
-    baseUrl: endpoint.baseUrl,
-    apiKey: keyOf(endpoint),
-    model,
-    prefix,
-    suffix,
-    maxTokens,
-  });
+  messages: ChatMessage[],
+  options: ChatOptions,
+  onPiece: (kind: "reasoning" | "text", text: string) => void,
+): ChatStream {
+  const requestId = crypto.randomUUID();
+  const done = (async () => {
+    // Start listening before the request, so no early piece is missed.
+    const stopListening = await listen<StreamEvent>(STREAM_EVENT, (event) => {
+      if (event.payload.requestId === requestId) onPiece(event.payload.kind, event.payload.text);
+    });
+    try {
+      return await invoke<ModelReply>("model_chat_stream", {
+        requestId,
+        baseUrl: endpoint.baseUrl,
+        apiKey: keyOf(endpoint),
+        model,
+        messages,
+        options,
+      });
+    } finally {
+      stopListening();
+    }
+  })();
+  return { done, stop: () => void invoke("model_cancel", { requestId }) };
 }
 
 /** Loads the saved settings text, or null on first launch. */

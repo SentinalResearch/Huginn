@@ -1,23 +1,52 @@
 # model_settings
 
-Connects the editor to local model servers and lets the person pick a model for each role.
+Connects the editor to local model servers: which models exist, which are loaded, which model
+does which job, how each one answers, and how to call them.
 
 ## Why it exists
 
 All AI features run on the person's own machines (design decision: all models local). This
-module is the one place that knows which servers exist, which model does which job, and how to
-call them. Ghost text, the mentor and the planner all go through it.
+module is the one place that knows which servers exist and how to talk to them. Ghost text, the
+Mentor chat and the Planner all go through it.
 
-## Roles
+## Roles and their options
 
-| Role | Job | Good fit |
-| --- | --- | --- |
-| Completions | Ghost text while typing | A small coder model (for example qwen2.5-coder 1.5B) |
-| Mentor | Reviews, hints, explanations | A larger model |
-| Planner | Kickoff and project manager | A larger model; can be the same as Mentor |
+| Role | Job | Thinking by default | Good fit |
+| --- | --- | --- | --- |
+| Completions | Ghost text while typing | Off (always) | A small coder model on the Mac (qwen2.5-coder 1.5B, ~0.1 s) |
+| Mentor | Chat, reviews, hints | **Off**, so it answers quickly | A larger model |
+| Planner | Plans and project decisions | **Medium**, since plans are worth the wait | A larger model; can be the same as Mentor |
+
+Each role has its own **thinking** level (Off, Low, Medium, High, Auto), **max length** (tokens),
+and **temperature**, set on the Models screen. Thinking is controlled with the
+`reasoning_effort` field, which Ollama and LM Studio both accept; `"none"` switches it off.
+Measured on qwen3.8-27b: 0.3 s with thinking off against 0.9 s with it on, for the same answer.
 
 On first launch, each role without a model gets a suggestion from the first endpoint that
-answers (`suggestModel`): a "coder" model for Completions, another chat model for the others.
+answers (`suggestModel`): loaded models first, a "coder" model for Completions, another chat
+model for the others.
+
+## Loading and unloading
+
+The Models screen lists each server's models with Loaded / Not loaded, size, and which roles use
+them, plus Load and Unload buttons with a progress bar. The Mentor panel offers Load when its
+model isn't in memory. Errors from the server (for example "model requires 18.8 GiB but only
+11.2 GiB are available") are shown as they are.
+
+| Server | List | Load | Unload |
+| --- | --- | --- | --- |
+| LM Studio | `GET /api/v1/models` | `POST /api/v1/models/load` | `POST /api/v1/models/unload` (per instance) |
+| Ollama | `GET /api/tags` + `/api/ps` | `POST /api/generate` with `keep_alive: -1` | same with `keep_alive: 0` |
+| Other OpenAI-compatible | `GET /v1/models` | not possible | not possible |
+
+## Streaming answers
+
+Long answers stream: Rust reads the server's event stream and emits `model-stream` events
+(`{ requestId, kind: "reasoning" | "text", text }`). `useStreamedAnswer` collects them, and
+`streamProgress.ts` turns the state into a phase (waiting, thinking, writing, done, stopped,
+failed), a progress fraction (tokens so far against the role's max length) and a label with
+elapsed time and tokens per second. Stop sets a flag that ends the stream and closes the
+connection, so the server stops generating too.
 
 ## Public interface
 
@@ -25,60 +54,74 @@ From `src/modules/model_settings` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `useModelSettings()` | Hook: loads and saves settings, checks endpoints. Returns `settings`, `statuses`, `update`, `recheck`, `choiceFor(role)`. Use once, in App.tsx. |
+| `useModelSettings()` | Hook, used once in App.tsx. Returns `settings`, `statuses`, `jobs`, `update`, `updateRole`, `recheck`, `setLoaded(endpoint, model, load)`, `choiceFor(role)` (endpoint, model, choice, request options), `isLoaded(role)`. |
 | `ModelsView` | The Models screen. Props: `handle` (from the hook), `onDone`. |
-| `chat(endpoint, model, messages, maxTokens)` | A chat answer. |
-| `completeCode(endpoint, model, prefix, suffix, maxTokens)` | Code for the gap between prefix and suffix. |
-| `listModels(endpoint)` | Model ids an endpoint offers. |
-| `parseSettings`, `suggestModel`, `DEFAULT_SETTINGS`, `ROLES` | Pure helpers and constants. |
+| `useStreamedAnswer()` | Hook for one streaming answer: `state`, `now`, `start(endpoint, model, messages, options)`, `stop()`. |
+| `describeProgress`, `progressOf`, `isActive`, `tokensSoFar` | Read a stream's state for display. |
+| `streamChat`, `chat`, `completeCode` | Calls: streamed chat, whole chat, fill-in-the-middle code. |
+| `serverInfo`, `loadModel`, `unloadModel` | Server management. |
+| `chatOptionsFor(choice)` | A role's choices as request options (thinking → `reasoningEffort`). |
+| `parseSettings`, `suggestModel`, `formatSize`, `DEFAULT_SETTINGS`, `ROLE_DEFAULTS`, `ROLES`, `THINKING_LEVELS` | Pure helpers and constants. |
 
-## The two halves
+## Files
 
-- **Rust** `src-tauri/src/model_client.rs`: HTTP calls with reqwest, plain http only (no TLS),
-  because models live on this Mac or the local network.
-- **Rust** `src-tauri/src/model_settings.rs`: stores the settings as `model-settings.json` in
-  `~/Library/Application Support/com.sentinalresearch.learneditor/`.
-- **UI** (this folder): `api.ts` wraps the commands, `settings.ts` defines the settings,
-  `useModelSettings.ts` holds them, `ModelsView.tsx` draws the screen.
+- `settings.ts`: the settings, role defaults, thinking options. Start here.
+- `streamProgress.ts`: the life of a streaming answer, as pure functions.
+- `useModelSettings.ts`, `useStreamedAnswer.ts`: React hooks.
+- `api.ts`: every Tauri call in the module.
+- `ModelsView.tsx`: the screen.
+
+## The Rust half
+
+| File | Job |
+| --- | --- |
+| `src-tauri/src/model_client.rs` | `model_list`, `model_chat`, `model_complete_code`, shared HTTP helpers. Plain http only (no TLS): models live on this Mac or the local network. |
+| `src-tauri/src/model_stream.rs` | `model_chat_stream`, `model_cancel`. |
+| `src-tauri/src/model_server.rs` | `model_server_info`, `model_load`, `model_unload`. |
+| `src-tauri/src/model_settings.rs` | `model_settings_load`, `model_settings_save`: `model-settings.json` in `~/Library/Application Support/com.sentinalresearch.learneditor/`. |
 
 | Command | Input | Output |
 | --- | --- | --- |
 | `model_list` | `{ baseUrl, apiKey }` | model ids |
-| `model_chat` | `{ baseUrl, apiKey, model, messages, maxTokens }` | `{ text, reasoning, millis }` |
-| `model_complete_code` | `{ baseUrl, apiKey, model, prefix, suffix, maxTokens }` | `{ text, reasoning, millis }` |
-| `model_settings_load` | nothing | settings JSON text, or null |
-| `model_settings_save` | `{ json }` | nothing |
+| `model_chat` | `{ baseUrl, apiKey, model, messages, options }` | `{ text, reasoning, millis, finish }` |
+| `model_chat_stream` | `{ requestId, baseUrl, apiKey, model, messages, options }` | same, after streaming `model-stream` events |
+| `model_cancel` | `{ requestId }` | nothing |
+| `model_complete_code` | `{ baseUrl, apiKey, model, prefix, suffix, maxTokens }` | `{ text, reasoning, millis, finish }` |
+| `model_server_info` | `{ baseUrl, apiKey }` | `{ kind, models: [{ id, loaded, sizeBytes, kind, thinkingOptions }] }` |
+| `model_load` / `model_unload` | `{ baseUrl, apiKey, kind, model }` | nothing |
+| `model_settings_load` / `model_settings_save` | nothing / `{ json }` | settings text / nothing |
 
-`baseUrl` may be typed with or without `/v1`. Thinking models (Gemma 4, Qwen 3) send their
-thinking separately; it comes back in `reasoning`.
+`options` is `{ maxTokens, temperature, reasoningEffort }`. `finish` is `stop`, `length` (hit
+max length), `cancelled`, or empty. `baseUrl` may be typed with or without `/v1`.
+LM Studio ignores the `suffix` of fill-in-the-middle, so Completions works best on Ollama.
 
 ## Depends on
 
-Tauri commands and React. It never imports another module.
+Tauri commands, React, and `ui_kit` (progress bar) through its index.
 
 ## Data it owns
 
-`model-settings.json`: endpoints (name, address, optional API key), the model per role, and
-the ghost-text help level. The API key is stored in plain text in that file; local servers
-normally need none.
+`model-settings.json`: endpoints (name, address, optional API key), each role's model and
+options, and the ghost-text help level. The API key is stored in plain text in that file;
+local servers normally need none.
 
 ## Example
 
 ```ts
-import { chat, useModelSettings } from "../model_settings";
+import { useModelSettings, useStreamedAnswer } from "../model_settings";
 
 const models = useModelSettings();
+const answer = useStreamedAnswer();
 const planner = models.choiceFor("planner");
-if (planner) {
-  const reply = await chat(planner.endpoint, planner.model, [{ role: "user", content: "Plan a todo app" }], 1500);
-}
+if (planner) answer.start(planner.endpoint, planner.model, [{ role: "user", content: "Plan a todo app" }], planner.options);
 ```
 
 ## Tests
 
-`settings.test.ts` (UI) and the `tests` blocks in `model_client.rs` and `model_settings.rs`.
-Live checks against a real server, skipped by default:
+`settings.test.ts` and `streamProgress.test.ts` (UI); the `tests` blocks in each Rust file.
+Live checks against a real server, skipped by default (`loads_and_unloads` really reloads the
+planner model):
 
 ```bash
-cd src-tauri && MODEL_URL=http://localhost:11434 cargo test --test live_models -- --ignored --nocapture
+cd src-tauri && MODEL_URL=http://192.168.50.1:1234 PLANNER_MODEL=qwen/qwen3.8-27b cargo test --test live_models -- --ignored --nocapture --test-threads=1
 ```

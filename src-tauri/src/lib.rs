@@ -4,7 +4,8 @@
 //! - `files`    - list folders, read and save files (README: src/modules/files/README.md)
 //! - `git`      - git status for the file tree   (README: src/modules/git/README.md)
 //! - `terminal` - real shell sessions             (README: src/modules/terminal/README.md)
-//! - `model_client`, `model_settings` - local models and their settings
+//! - `model_client`, `model_stream`, `model_server`, `model_settings` - local models: calls,
+//!   streamed answers, loading and unloading, and saved settings
 //!                                                (README: src/modules/model_settings/README.md)
 //!
 //! Every function marked `#[tauri::command]` in those modules is callable from the UI with
@@ -13,7 +14,9 @@
 pub mod files;
 pub mod git;
 pub mod model_client;
+pub mod model_server;
 pub mod model_settings;
+pub mod model_stream;
 pub mod terminal;
 
 /// Builds and starts the desktop app. Blocks until the last window closes.
@@ -26,6 +29,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // Shared state: the open terminal sessions, looked up by id in each terminal command.
         .manage(terminal::TerminalSessions::default())
+        // Shared state: a stop flag for each model answer that is streaming now.
+        .manage(model_stream::StreamCancels::default())
         .invoke_handler(tauri::generate_handler![
             files::list_dir,
             files::read_file,
@@ -34,6 +39,11 @@ pub fn run() {
             model_client::model_list,
             model_client::model_chat,
             model_client::model_complete_code,
+            model_stream::model_chat_stream,
+            model_stream::model_cancel,
+            model_server::model_server_info,
+            model_server::model_load,
+            model_server::model_unload,
             model_settings::model_settings_load,
             model_settings::model_settings_save,
             terminal::terminal_open,

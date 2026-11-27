@@ -7,7 +7,7 @@ and make sure you understand what you wrote.
 change markers), edit Python in Monaco with tabs, save with ⌘S, run a file in the built-in
 terminal, and get ghost text from a local model at three help levels (Full line, Hint, Off).
 The Models screen connects Ollama, LM Studio or any OpenAI-compatible server, picks a model for
-each role, and tests them. The mentor and project space come in later milestones.
+each role, and tests them. A Mentor chat panel (⌘K) answers questions about the open file with streamed answers, and models can be loaded and unloaded from the editor. Reviews and the project space come in later milestones.
 
 ## Run it
 

@@ -756,3 +756,351 @@ code {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Progress bar (ui_kit) ---------- */
+.progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 140px;
+  flex: 1;
+}
+
+.progress {
+  height: 3px;
+  background: var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+
+.progress i {
+  display: block;
+  height: 100%;
+  background: var(--clay);
+  border-radius: 3px;
+  transition: width 0.4s var(--ease);
+}
+
+.progress.sage i {
+  background: var(--sage);
+}
+
+/* End unknown: a soft band slides across instead of a fill. */
+.progress.unknown i {
+  position: absolute;
+  width: 35%;
+  animation: slide-band 1.4s ease-in-out infinite;
+}
+
+@keyframes slide-band {
+  from {
+    left: -35%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+.progress-label {
+  font-size: 12px;
+  color: var(--mute);
+}
+
+/* ---------- Models screen: server models and role options ---------- */
+.chip {
+  font-size: 11.5px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--line);
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+.chip.sage {
+  background: var(--sagetint);
+  color: var(--sage);
+}
+
+.server-models {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--side);
+  padding: 4px 14px 8px 33px;
+}
+
+.model-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.model-row:last-child {
+  border: 0;
+}
+
+.model-name {
+  font: 13px var(--mono);
+}
+
+.model-row small {
+  display: block;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.role-options {
+  flex-basis: 100%;
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.role-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+
+.role-options select {
+  flex: none;
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 12.5px;
+}
+
+.role-options input[type="range"] {
+  accent-color: var(--clay);
+  width: 110px;
+}
+
+.answer-code {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: 13px/1.6 var(--mono);
+  white-space: pre-wrap;
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------- Mentor chat panel ---------- */
+.mentor-slot {
+  flex: 0 0 340px;
+  width: 340px;
+  border-left: 1px solid var(--line);
+  transition: flex-basis 0.5s var(--ease), width 0.5s var(--ease), opacity 0.35s;
+}
+
+.focus .mentor-slot {
+  flex-basis: 0;
+  width: 0;
+  opacity: 0;
+  border: 0;
+  overflow: hidden;
+}
+
+.mentor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--win);
+  min-width: 300px;
+}
+
+.mentor header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mentor h3 {
+  margin: 0;
+  font: 500 17px var(--serif);
+}
+
+.model-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.model-line .grow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed {
+  flex: 1;
+  overflow: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.feed-empty {
+  font: 15px/1.6 var(--serif);
+  margin: 8px 0;
+}
+
+.turn {
+  font-size: 13.5px;
+  animation: enter 0.4s var(--ease) both;
+}
+
+.turn.you {
+  align-self: flex-end;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 4px 14px;
+  padding: 8px 12px;
+  max-width: 90%;
+  white-space: pre-wrap;
+}
+
+.turn.assistant {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.turn details summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.thinking {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--line);
+  font: 12px/1.6 var(--mono);
+  color: var(--mute);
+  white-space: pre-wrap;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.turn-meta {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+/* Markdown answers: the mentor's voice is the serif face; code stays mono. */
+.md {
+  font: 15px/1.6 var(--serif);
+}
+
+.md p,
+.md ul,
+.md ol {
+  margin: 0 0 8px;
+}
+
+.md ul,
+.md ol {
+  padding-left: 20px;
+}
+
+.md h4 {
+  margin: 10px 0 6px;
+  font: 600 14px Inter, sans-serif;
+}
+
+.md code {
+  font-size: 12.5px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.md-code {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: 12.5px/1.6 var(--mono);
+  overflow-x: auto;
+}
+
+.ask {
+  margin: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: var(--code);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ask:focus-within {
+  border-color: var(--faint);
+}
+
+.ask textarea {
+  border: 0;
+  background: none;
+  resize: none;
+  outline: none;
+  font-size: 13.5px;
+}
+
+/* ---------- Narrow windows ---------- */
+/* Controls never shrink; the message and cursor position give way first. */
+.status .seg,
+.status .toggle {
+  flex: none;
+}
+
+.status > span:not(.r),
+.status .r > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.ask .row .grow {
+  flex: 1;
+}
+
+@media (max-width: 1100px) {
+  .mentor-slot {
+    flex-basis: 300px;
+    width: 300px;
+  }
+
+  .side {
+    flex-basis: 190px;
+    width: 190px;
+  }
+
+  /* The cursor position and language are the least needed; hide them when space is short. */
+  .status .cursor-pos,
+  .status .language {
+    display: none;
+  }
+}

@@ -3,9 +3,13 @@
  * See README.md in this folder.
  */
 export { ModelsView } from "./ModelsView";
-export { useModelSettings } from "./useModelSettings";
-export type { EndpointStatus, ModelSettingsHandle } from "./useModelSettings";
-export { chat, completeCode, listModels } from "./api";
-export type { ChatMessage, ModelReply } from "./api";
-export { DEFAULT_SETTINGS, ROLES, parseSettings, suggestModel } from "./settings";
-export type { Endpoint, HelpLevel, ModelSettings, Role, RoleChoice } from "./settings";
+export { useModelSettings, jobKey } from "./useModelSettings";
+export type { EndpointStatus, ModelJob, ModelSettingsHandle, RoleCall } from "./useModelSettings";
+export { useStreamedAnswer } from "./useStreamedAnswer";
+export type { StreamedAnswer } from "./useStreamedAnswer";
+export { describeProgress, isActive, progressOf, tokensSoFar } from "./streamProgress";
+export type { StreamPhase, StreamState } from "./streamProgress";
+export { chat, completeCode, streamChat, serverInfo, loadModel, unloadModel } from "./api";
+export type { ChatMessage, ChatStream, ModelReply, ServerInfo, ServerModel } from "./api";
+export { DEFAULT_SETTINGS, ROLES, ROLE_DEFAULTS, THINKING_LEVELS, chatOptionsFor, formatSize, parseSettings, suggestModel } from "./settings";
+export type { ChatOptions, Endpoint, HelpLevel, ModelSettings, Role, RoleChoice, Thinking } from "./settings";

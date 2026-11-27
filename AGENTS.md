@@ -13,8 +13,11 @@ locally. Keep it simple. Full design: "Learning-first code editor: product and a
 design" (the "Build vs reuse" section is the source for the stack and modules below).
 
 Built so far: the editor shell (milestone 1), styled after the "Calm editor mockup", plus the
-`model_settings` and `ghost_text` modules (milestone 2: local models, ghost text with help
-levels). The other modules in "Our modules" are the agreed plan and are not built yet.
+LLM layer: `model_settings` (servers, per-role thinking and options, streaming, load and
+unload), `ghost_text` (help levels), `mentor_chat` (the Mentor and Planner chat panel),
+`prompts`, and `ui_kit`. The other modules in "Our modules" are the agreed plan and are not
+built yet. A new visual design (light, Xcode-like, Swiss minimal) is being drawn up separately;
+don't restyle until the person approves it.
 
 **Visual design:** follow the Calm editor mockup. Ivory paper and warm ink by day, warm
 charcoal at night, one clay accent for models and the mentor, sage only for "done" and
@@ -92,11 +95,12 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | `orchestrator` (Rust) | Routes each event to the right model tier, builds context (code, diff, terminal run records, plan, learner profile), detects checkpoints and milestones. |
 | `model_settings` (built) | Endpoints, the model list per endpoint, a model per role (Completions, Mentor, Planner), and a speed test. Holds the model client (`model_client.rs`). |
 | `ghost_text` (built) | Small-model inline completions with the Full line, Hint and Off help levels. |
-| `mentor` | Reviews, hint ladder, proactive "another way" and milestone cards, explain-my-code. |
+| `mentor` | Reviews, hint ladder, proactive "another way" and milestone cards, explain-my-code. The chat part is built as `mentor_chat`. |
 | `run_records` | Captures each terminal run: command, exit code, trimmed output, and the code version it ran against. |
 | `project_space` | Kickoff wizard, plan file (`project.plan.json` and `PLAN.md`), to-do board, milestones, notes, session log. |
 | `learner_profile` | Concepts seen, used and explained; drives help levels. |
-| `prompts` | Versioned prompt files, one per role, tuned for small local models. |
+| `prompts` (built) | Versioned prompt files, one per role, tuned for small local models. |
+| `ui_kit` (built) | Small display pieces shared by modules, such as the progress bar. |
 
 Whether each of these needs a Rust half, a UI half, or both is decided when it is first built,
 following the project layout above.

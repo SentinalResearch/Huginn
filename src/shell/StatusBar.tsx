@@ -2,7 +2,7 @@
  * App shell: the bar along the bottom of the editor.
  *
  * Holds the ghost-text help level (Full line / Hint / Off), the file's language, the cursor
- * position, and the Focus toggle, as in the Calm editor mockup.
+ * position, and the Mentor and Focus toggles, as in the Calm editor mockup.
  */
 import type { HelpLevel } from "../modules/model_settings";
 
@@ -15,6 +15,9 @@ export interface StatusBarProps {
   column: number;
   focus: boolean;
   onFocus: (on: boolean) => void;
+  /** Whether the Mentor chat panel is showing. */
+  mentorOpen: boolean;
+  onMentor: (open: boolean) => void;
   /** A short message, such as "Saved main.py" or an error. */
   message: string;
 }
@@ -43,10 +46,14 @@ export function StatusBar(props: StatusBarProps) {
           </button>
         ))}
       </div>
-      {props.language && <span>{props.language}</span>}
+      {props.language && <span className="language">{props.language}</span>}
       <span className="status-message">{props.message}</span>
       <span className="r">
-        {props.language && <span>Ln {props.line}, Col {props.column}</span>}
+        {props.language && <span className="cursor-pos">Ln {props.line}, Col {props.column}</span>}
+        <button className="toggle" aria-pressed={props.mentorOpen} onClick={() => props.onMentor(!props.mentorOpen)} title="Mentor chat (⌘K)">
+          <i />
+          Mentor
+        </button>
         <button className="toggle" aria-pressed={props.focus} onClick={() => props.onFocus(!props.focus)}>
           <i />
           Focus

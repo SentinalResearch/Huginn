@@ -1,59 +1,118 @@
 /**
  * `model_settings` module: a React hook that holds the settings and each endpoint's status.
  *
- * On start it loads the saved settings, then checks every endpoint (lists its models). If a
- * role has no model yet, it suggests one from the first endpoint that answers, so ghost text
- * works without visiting the Models screen. Every change is saved right away.
+ * On start it loads the saved settings, then checks every endpoint (asks what kind of server
+ * it is and which models it has loaded). If a role has no model yet, it suggests one from the
+ * first endpoint that answers, preferring loaded models, so ghost text works without visiting
+ * the Models screen. Every change is saved right away.
+ *
+ * It also loads and unloads models, and tracks which ones are busy doing that.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { listModels, loadSettingsText, saveSettingsText } from "./api";
-import { DEFAULT_SETTINGS, Endpoint, ModelSettings, ROLES, Role, parseSettings, suggestModel } from "./settings";
+import { ServerInfo, loadModel, loadSettingsText, saveSettingsText, serverInfo, unloadModel } from "./api";
+import { ChatOptions, DEFAULT_SETTINGS, Endpoint, ModelSettings, ROLES, Role, RoleChoice, chatOptionsFor, parseSettings, suggestModel } from "./settings";
 
 /** What we know about an endpoint right now. */
 export type EndpointStatus =
   | { state: "checking" }
-  | { state: "online"; models: string[] }
+  | { state: "online"; info: ServerInfo; /** Chat and code models, loaded ones first. */ models: string[] }
   | { state: "offline"; error: string };
+
+/** A model being loaded or unloaded, with when it started (for the elapsed time). */
+export interface ModelJob {
+  action: "loading" | "unloading";
+  startedAt: number;
+  error?: string;
+}
+
+/** What a role needs to make a call. */
+export interface RoleCall {
+  endpoint: Endpoint;
+  model: string;
+  choice: RoleChoice;
+  options: ChatOptions;
+}
 
 /** What the hook returns. */
 export interface ModelSettingsHandle {
   settings: ModelSettings;
   /** Status by endpoint id. */
   statuses: Record<string, EndpointStatus>;
+  /** Load or unload jobs, by "endpointId|model". */
+  jobs: Record<string, ModelJob>;
   /** Replaces the settings and saves them. */
   update: (next: ModelSettings) => void;
+  /** Changes some of one role's choices and saves. */
+  updateRole: (role: Role, changes: Partial<RoleChoice>) => void;
   /** Checks one endpoint again (for example after its address changed). */
   recheck: (endpoint: Endpoint) => void;
-  /** The endpoint and model chosen for a role, or null if not set or the endpoint is gone. */
-  choiceFor: (role: Role) => { endpoint: Endpoint; model: string } | null;
+  /** Loads or unloads a model, then re-checks the endpoint. */
+  setLoaded: (endpoint: Endpoint, model: string, load: boolean) => Promise<void>;
+  /** Everything needed to call a role's model, or null if not set or the endpoint is gone. */
+  choiceFor: (role: Role) => RoleCall | null;
+  /** True when the role's model is known to be loaded (or the server can't tell). */
+  isLoaded: (role: Role) => boolean;
 }
+
+/** Key for the jobs map. */
+export const jobKey = (endpointId: string, model: string) => `${endpointId}|${model}`;
 
 /** Loads, checks and saves the model settings. Use once, in App.tsx. */
 export function useModelSettings(): ModelSettingsHandle {
   const [settings, setSettings] = useState<ModelSettings>(DEFAULT_SETTINGS);
   const [statuses, setStatuses] = useState<Record<string, EndpointStatus>>({});
+  const [jobs, setJobs] = useState<Record<string, ModelJob>>({});
   // The latest settings, for async code that finishes after a newer render.
   const latest = useRef(settings);
   latest.current = settings;
 
   const update = useCallback((next: ModelSettings) => {
+    latest.current = next;
     setSettings(next);
     saveSettingsText(JSON.stringify(next, null, 2)).catch((error) => console.error(error));
   }, []);
 
-  /** Lists an endpoint's models, records its status, and fills in any role that has no model. */
+  const updateRole = useCallback(
+    (role: Role, changes: Partial<RoleChoice>) => {
+      const current = latest.current;
+      update({ ...current, roles: { ...current.roles, [role]: { ...current.roles[role], ...changes } } });
+    },
+    [update],
+  );
+
+  /** Asks an endpoint what it has, records its status, and fills in any role with no model. */
   const recheck = useCallback(
     (endpoint: Endpoint) => {
-      setStatuses((s) => ({ ...s, [endpoint.id]: { state: "checking" } }));
-      listModels(endpoint)
-        .then((models) => {
-          setStatuses((s) => ({ ...s, [endpoint.id]: { state: "online", models } }));
+      setStatuses((s) => ({ ...s, [endpoint.id]: s[endpoint.id]?.state === "online" ? s[endpoint.id] : { state: "checking" } }));
+      serverInfo(endpoint)
+        .then((info) => {
+          const chatModels = info.models.filter((m) => m.kind === "llm");
+          // Loaded models first: they are the best suggestions and answer right away.
+          const models = [...chatModels.filter((m) => m.loaded), ...chatModels.filter((m) => !m.loaded)].map((m) => m.id);
+          setStatuses((s) => ({ ...s, [endpoint.id]: { state: "online", info, models } }));
           const filled = fillEmptyRoles(latest.current, endpoint.id, models);
           if (filled !== latest.current) update(filled);
         })
         .catch((error) => setStatuses((s) => ({ ...s, [endpoint.id]: { state: "offline", error: String(error) } })));
     },
     [update],
+  );
+
+  const setLoaded = useCallback(
+    async (endpoint: Endpoint, model: string, load: boolean) => {
+      const status = statuses[endpoint.id];
+      if (status?.state !== "online") return;
+      const key = jobKey(endpoint.id, model);
+      setJobs((j) => ({ ...j, [key]: { action: load ? "loading" : "unloading", startedAt: Date.now() } }));
+      try {
+        await (load ? loadModel : unloadModel)(endpoint, status.info.kind, model);
+        setJobs(({ [key]: _finished, ...rest }) => rest);
+      } catch (error) {
+        setJobs((j) => ({ ...j, [key]: { ...j[key], error: String(error) } }));
+      }
+      recheck(endpoint);
+    },
+    [statuses, recheck],
   );
 
   // On start: load the saved settings, then check every endpoint.
@@ -69,15 +128,26 @@ export function useModelSettings(): ModelSettingsHandle {
   }, [recheck]);
 
   const choiceFor = useCallback(
-    (role: Role) => {
+    (role: Role): RoleCall | null => {
       const choice = settings.roles[role];
       const endpoint = settings.endpoints.find((e) => e.id === choice.endpointId);
-      return endpoint && choice.model ? { endpoint, model: choice.model } : null;
+      return endpoint && choice.model ? { endpoint, model: choice.model, choice, options: chatOptionsFor(choice) } : null;
     },
     [settings],
   );
 
-  return { settings, statuses, update, recheck, choiceFor };
+  const isLoaded = useCallback(
+    (role: Role) => {
+      const call = choiceFor(role);
+      const status = call && statuses[call.endpoint.id];
+      if (!call || status?.state !== "online") return false;
+      if (status.info.kind === "openai") return true; // Such servers can't tell us; assume ready.
+      return status.info.models.some((m) => m.id === call.model && m.loaded);
+    },
+    [choiceFor, statuses],
+  );
+
+  return { settings, statuses, jobs, update, updateRole, recheck, setLoaded, choiceFor, isLoaded };
 }
 
 /** Returns settings where every role without a model gets a suggestion from this endpoint. */
@@ -88,7 +158,7 @@ function fillEmptyRoles(settings: ModelSettings, endpointId: string, models: str
     if (roles[role].model) continue;
     const model = suggestModel(role, models);
     if (model) {
-      roles[role] = { endpointId, model };
+      roles[role] = { ...roles[role], endpointId, model };
       changed = true;
     }
   }

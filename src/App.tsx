@@ -1,15 +1,15 @@
 /**
  * App shell: lays out the window and connects the modules, following the Calm editor mockup.
  *
- *   ┌──────────────────────────────────────────────────┐
- *   │ title bar: project name · model status (TitleBar) │
- *   ├────────────┬─────────────────────────────────────┤
- *   │ files      │ tabs + code editor (+ ghost text)    │
- *   │ (tree with ├─────────────────────────────────────┤
- *   │  git marks)│ terminal: Run file, Hide             │
- *   │            ├─────────────────────────────────────┤
- *   │            │ status bar: Help level, Ln/Col, Focus│
- *   └────────────┴─────────────────────────────────────┘
+ *   ┌─────────────────────────────────────────────────────────────┐
+ *   │ title bar: project name · model status (TitleBar)            │
+ *   ├────────────┬─────────────────────────────────────┬──────────┤
+ *   │ files      │ tabs + code editor (+ ghost text)    │ Mentor   │
+ *   │ (tree with ├─────────────────────────────────────┤ chat     │
+ *   │  git marks)│ terminal: Run file, Hide             │ (⌘K)     │
+ *   │            ├─────────────────────────────────────┤          │
+ *   │            │ status bar: Help, Ln/Col, Mentor, Focus         │
+ *   └────────────┴─────────────────────────────────────┴──────────┘
  *
  * With no folder open, the Welcome screen shows instead; the Models screen replaces either.
  * This file holds no feature logic of its own. It owns the top-level state (open folder, tabs,
@@ -23,6 +23,8 @@ import { FileStatus, gitStatus, markerFor } from "./modules/git";
 import { TerminalCommand, TerminalPanel, runCommandFor } from "./modules/terminal";
 import { ModelsView, Role, chat, completeCode, useModelSettings } from "./modules/model_settings";
 import { registerGhostText } from "./modules/ghost_text";
+import { MentorPanel } from "./modules/mentor_chat";
+import type { CodeContext } from "./modules/prompts";
 import { TitleBar, ModelBadge } from "./shell/TitleBar";
 import { StatusBar } from "./shell/StatusBar";
 import { Welcome } from "./shell/Welcome";
@@ -30,9 +32,10 @@ import { RecentProject, addRecent, loadRecent, saveRecent } from "./shell/recent
 import { useSystemTheme } from "./useSystemTheme";
 import "./App.css";
 
-/** Token limits for ghost text: a line of code, or a one-line hint. */
+/** Token limit for a line of code from ghost text. */
 const COMPLETION_TOKENS = 64;
-const HINT_TOKENS = 60;
+/** Options for ghost-text hints: one short line, and never any thinking (it must be quick). */
+const HINT_OPTIONS = { maxTokens: 60, temperature: 0.2, reasoningEffort: "none" };
 
 /** Names shown for Monaco language ids in the status bar. */
 const LANGUAGE_NAMES: Record<string, string> = { python: "Python", markdown: "Markdown", json: "JSON", plaintext: "Plain text" };
@@ -52,10 +55,29 @@ export default function App() {
   const [command, setCommand] = useState<TerminalCommand | null>(null);
   const [recent, setRecent] = useState<RecentProject[]>(loadRecent);
   const [ghostBusy, setGhostBusy] = useState(false);
+  const [mentorOpen, setMentorOpen] = useState(true);
+  // Increases on each ⌘K, telling the Mentor panel to focus its question box.
+  const [mentorFocus, setMentorFocus] = useState(0);
 
   // Ghost text is registered once, so it reads the newest model settings through this ref.
   const modelsRef = useRef(models);
   modelsRef.current = models;
+
+  // ⌘K opens the Mentor and puts the cursor in its question box. Listening in the capture phase
+  // lets this run before Monaco, which otherwise treats ⌘K as the start of a two-key shortcut.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        event.stopPropagation();
+        setMentorOpen(true);
+        setFocus(false);
+        setMentorFocus((n) => n + 1);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
 
   useEffect(() => {
     /** The endpoint and model for Completions, or an error the provider quietly ignores. */
@@ -72,7 +94,7 @@ export default function App() {
       },
       ask: async (messages) => {
         const { endpoint, model } = completions();
-        return (await chat(endpoint, model, messages, HINT_TOKENS)).text;
+        return (await chat(endpoint, model, messages, HINT_OPTIONS)).text;
       },
       onBusyChange: setGhostBusy,
     });
@@ -166,19 +188,22 @@ export default function App() {
     setCommand({ id: Date.now(), text: runCommand });
   }
 
-  /** The model badge for a role, for the title bar. */
+  /** The model badge for a role, for the title bar. Ready means loaded and answering. */
   function badge(role: Role, label: string): ModelBadge {
     const choice = models.choiceFor(role);
     if (!choice) return { label: `${label} · not set`, state: "missing" };
-    const online = models.statuses[choice.endpoint.id]?.state === "online";
     const busy = role === "completions" && ghostBusy;
-    return { label: `${label} · ${choice.model}`, state: busy ? "busy" : online ? "ready" : "missing" };
+    return { label: `${label} · ${choice.model}`, state: busy ? "busy" : models.isLoaded(role) ? "ready" : "missing" };
   }
+
+  // The Mentor reads the open file through a ref, so it always gets the latest text.
+  const contextRef = useRef<CodeContext | null>(null);
   const badges = [badge("completions", "Coder"), badge("mentor", "Mentor")];
   const modelsReady = badges.every((b) => b.state !== "missing");
 
   const statusOf = (entry: DirEntry) => markerFor(entry.path, entry.isDir, statuses);
   const language = current ? (LANGUAGE_NAMES[languageFor(current.path)] ?? languageFor(current.path)) : "";
+  contextRef.current = current ? { fileName: baseName(current.path), language, code: current.text } : null;
 
   return (
     <div className="win">
@@ -265,8 +290,15 @@ export default function App() {
                 column={cursor.column}
                 focus={focus}
                 onFocus={setFocus}
+                mentorOpen={mentorOpen}
+                onMentor={setMentorOpen}
                 message={message}
               />
+            </div>
+
+            {/* Hidden rather than removed when closed, so the conversation is kept. A new project starts a new chat. */}
+            <div className="mentor-slot" hidden={!mentorOpen}>
+              <MentorPanel key={rootPath} models={models} getContext={() => contextRef.current} focusSignal={mentorFocus} />
             </div>
           </div>
         )}
