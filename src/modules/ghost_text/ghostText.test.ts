@@ -1,6 +1,6 @@
 /** Tests for ghostText.ts. Read them as the rules for what ghost text shows. */
 import { describe, expect, it } from "vitest";
-import { MAX_PREFIX_CHARS, cleanHint, firstLineOf, hintMessages, shouldSuggest, splitAround } from "./ghostText";
+import { MAX_PREFIX_CHARS, cleanHint, effectiveLevel, fimSuffix, firstLineOf, hintMessages, shouldSuggest, splitAround } from "./ghostText";
 
 describe("splitAround", () => {
   it("splits at the cursor", () => {
@@ -11,6 +11,31 @@ describe("splitAround", () => {
     const text = "x".repeat(MAX_PREFIX_CHARS + 10) + "END";
     expect(splitAround(text, text.length).prefix.endsWith("END")).toBe(true);
     expect(splitAround(text, text.length).prefix.length).toBe(MAX_PREFIX_CHARS);
+  });
+});
+
+describe("fimSuffix", () => {
+  it("sends a line break at the end of a file, so the model stays in fill-in-the-middle mode", () => {
+    expect(fimSuffix("")).toBe("\n");
+  });
+
+  it("leaves a real suffix alone", () => {
+    expect(fimSuffix("\nprint(x)\n")).toBe("\nprint(x)\n");
+  });
+});
+
+describe("effectiveLevel", () => {
+  it("turns Full line into Hint in learning mode", () => {
+    expect(effectiveLevel("line", true)).toBe("hint");
+  });
+
+  it("keeps Hint and Off as chosen in learning mode", () => {
+    expect(effectiveLevel("hint", true)).toBe("hint");
+    expect(effectiveLevel("off", true)).toBe("off");
+  });
+
+  it("keeps the chosen level outside learning mode", () => {
+    expect(effectiveLevel("line", false)).toBe("line");
   });
 });
 

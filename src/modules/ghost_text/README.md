@@ -19,6 +19,12 @@ Chosen in the status bar and saved with the model settings.
 | Hint | A one-line `# comment` describing the next step. No code. |
 | Off | Nothing. |
 
+**Learning mode** (the per-project switch on the plan) never shows a whole line: Full line
+becomes Hint while it is on (`effectiveLevel`). Off stays off.
+
+At the end of a file the suffix is empty, and Ollama then skips fill-in-the-middle and answers
+in chat prose. `fimSuffix` sends a single line break instead, which keeps it writing code.
+
 Suggestions only appear at the end of a line, 350 ms after typing pauses. A suggestion that
 arrives after the person has kept typing is dropped.
 
@@ -29,6 +35,7 @@ From `src/modules/ghost_text` (index.ts):
 | Name | What it does |
 | --- | --- |
 | `registerGhostText(monaco, deps)` | Turns ghost text on for Python. Returns a disposable. `deps`: `getLevel()`, `complete(prefix, suffix)`, `ask(messages)`, optional `onBusyChange(busy)`. |
+| `effectiveLevel(chosen, learningMode)` | The level that applies: Full line becomes Hint in learning mode. |
 
 ## Files
 

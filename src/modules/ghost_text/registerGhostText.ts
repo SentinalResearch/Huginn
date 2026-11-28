@@ -9,14 +9,17 @@
  * model_settings. App.tsx connects the two.
  */
 import type * as Monaco from "monaco-editor";
-import { cleanHint, firstLineOf, hintMessages, HintMessage, shouldSuggest, splitAround } from "./ghostText";
+import { cleanHint, fimSuffix, firstLineOf, hintMessages, HintMessage, shouldSuggest, splitAround } from "./ghostText";
 
 /** Same values as model_settings' HelpLevel. */
 export type GhostLevel = "line" | "hint" | "off";
 
 /** What ghost text needs from the rest of the app. */
 export interface GhostTextDeps {
-  /** The current help level. Read on every request, so changes apply right away. */
+  /**
+   * The current help level. Read on every request, so changes apply right away. The caller
+   * applies learning mode first (see `effectiveLevel`).
+   */
   getLevel: () => GhostLevel;
   /** Fill-in-the-middle: the code between prefix and suffix. Rejects if no model is set. */
   complete: (prefix: string, suffix: string) => Promise<string>;
@@ -48,7 +51,7 @@ export function registerGhostText(monaco: typeof Monaco, deps: GhostTextDeps): M
       const { prefix, suffix } = splitAround(model.getValue(), model.getOffsetAt(position));
       deps.onBusyChange?.(true);
       try {
-        const text = level === "line" ? firstLineOf(await deps.complete(prefix, suffix)) : cleanHint(await deps.ask(hintMessages(prefix, suffix)));
+        const text = level === "line" ? firstLineOf(await deps.complete(prefix, fimSuffix(suffix))) : cleanHint(await deps.ask(hintMessages(prefix, suffix)));
         // The person kept typing while the model worked: this suggestion is already stale.
         if (token.isCancellationRequested || !text) return { items: [] };
         const range = new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column);

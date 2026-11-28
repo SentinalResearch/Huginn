@@ -22,7 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { monaco } from "./modules/editor";
 import { chat, completeCode, ModelsView, useModelSettings } from "./modules/model_settings";
-import { registerGhostText } from "./modules/ghost_text";
+import { effectiveLevel, registerGhostText } from "./modules/ghost_text";
 import { Plan, currentMilestoneIndex, loadPlan, milestoneProgress, savePlan } from "./modules/project_space";
 import { useChecks } from "./modules/checks";
 import { gitEnsureRepo } from "./modules/git";
@@ -69,9 +69,11 @@ export default function App() {
   // Logs work time while a project is open (Project page "Time", Close page "sessions").
   useWorkSession(project?.root ?? null);
 
-  // Ghost text reads the newest model settings through this ref (it is registered once).
+  // Ghost text reads the newest model settings and plan through these refs (it is registered once).
   const modelsRef = useRef(models);
   modelsRef.current = models;
+  const planRef = useRef(plan);
+  planRef.current = plan;
   useEffect(() => {
     const completions = () => {
       const choice = modelsRef.current.choiceFor("completions");
@@ -79,7 +81,8 @@ export default function App() {
       return choice;
     };
     const registration = registerGhostText(monaco, {
-      getLevel: () => modelsRef.current.settings.helpLevel,
+      // Learning mode (on the plan) turns "Full line" into "Hint": the person writes the code.
+      getLevel: () => effectiveLevel(modelsRef.current.settings.helpLevel, !!planRef.current?.learningMode),
       complete: async (prefix, suffix) => {
         const { endpoint, model } = completions();
         return (await completeCode(endpoint, model, prefix, suffix, COMPLETION_TOKENS)).text;

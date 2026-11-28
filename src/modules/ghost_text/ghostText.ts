@@ -33,6 +33,25 @@ export function splitAround(text: string, offset: number): { prefix: string; suf
 }
 
 /**
+ * The suffix to send for fill-in-the-middle. At the end of a file the suffix is empty, and
+ * Ollama then skips fill-in-the-middle altogether: qwen2.5-coder answers in chat prose ("It
+ * looks like you're trying to…"), which would show up as ghost text. A single line break is
+ * enough to keep it in fill-in-the-middle mode and get code back (checked 2026-11-28).
+ */
+export function fimSuffix(suffix: string): string {
+  return suffix === "" ? "\n" : suffix;
+}
+
+/**
+ * The help level that applies right now. Learning mode (a per-project switch on the plan) never
+ * shows a whole line of code: "Full line" becomes "Hint", so the person writes the code
+ * themselves. "Off" stays off. Outside learning mode the person's chosen level applies as is.
+ */
+export function effectiveLevel(chosen: "line" | "hint" | "off", learningMode: boolean): "line" | "hint" | "off" {
+  return learningMode && chosen === "line" ? "hint" : chosen;
+}
+
+/**
  * True when a suggestion makes sense here. We only suggest at the end of a line (nothing but
  * spaces after the cursor), because suggestions in the middle of a line mostly get in the way.
  */

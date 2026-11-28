@@ -5,3 +5,4 @@
 export { registerGhostText } from "./registerGhostText";
 export type { GhostLevel, GhostTextDeps } from "./registerGhostText";
 export type { HintMessage } from "./ghostText";
+export { effectiveLevel } from "./ghostText";
