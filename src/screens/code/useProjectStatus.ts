@@ -28,7 +28,7 @@ export interface ProjectStatus {
 }
 
 /** Used until the project's Python is known. */
-const DEFAULT_PYTHON: PythonEnv = { interpreter: "python3", label: "Python 3" };
+const DEFAULT_PYTHON: PythonEnv = { interpreter: "python3", label: "Python 3", activate: null };
 
 /** Reads a file's text, or null when it does not exist or cannot be read. */
 async function readOrNull(path: string | null): Promise<string | null> {

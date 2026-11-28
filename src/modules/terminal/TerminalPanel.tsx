@@ -27,6 +27,12 @@ export const STOP_KEY = "\x03";
 export interface TerminalPanelProps {
   /** Folder the shell starts in, normally the open project. */
   cwd: string;
+  /**
+   * A command typed into each new shell as soon as it starts, such as activating the project's
+   * Python environment. It shows in the terminal like any typed command, so the person sees
+   * (and learns) what it does. Null or missing: nothing is typed.
+   */
+  startCommand?: string | null;
   theme: "light" | "dark";
   /** The latest command to run, or null. */
   command: TerminalCommand | null;
@@ -76,8 +82,21 @@ const LINE_HEIGHT = 1.2;
 const MIN_FIT_HEIGHT = 30;
 
 /** One terminal with a live shell. */
-export function TerminalPanel({ cwd, theme, command, clearSignal }: TerminalPanelProps) {
+export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal }: TerminalPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // The newest start command, and the one already typed into the current shell (if any).
+  const startCommandRef = useRef<string | null>(startCommand ?? null);
+  const typedCommandRef = useRef<string | null>(null);
+
+  /** Types the start command into the running shell, unless it was typed there already. */
+  function typeStartCommand() {
+    const id = shellIdRef.current;
+    const wanted = startCommandRef.current;
+    if (id === null || !wanted || typedCommandRef.current === wanted) return;
+    typedCommandRef.current = wanted;
+    // The shell keeps typed text until its prompt is ready, so this can go straight away.
+    writeToTerminal(id, `${wanted}\r`);
+  }
   const terminalRef = useRef<Terminal | null>(null);
   // The shell's id once it has started. Until then, typing and resizing have nowhere to go.
   const shellIdRef = useRef<number | null>(null);
@@ -122,6 +141,7 @@ export function TerminalPanel({ cwd, theme, command, clearSignal }: TerminalPane
           return;
         }
         shellIdRef.current = id;
+        typeStartCommand();
         stopListening = await onTerminalOutput(
           id,
           (data) => terminal.write(data),
@@ -150,12 +170,20 @@ export function TerminalPanel({ cwd, theme, command, clearSignal }: TerminalPane
       stopListening?.();
       if (shellIdRef.current !== null) closeTerminal(shellIdRef.current);
       shellIdRef.current = null;
+      typedCommandRef.current = null; // The next shell needs it typed again.
       terminal.dispose();
       terminalRef.current = null;
     };
     // `theme` is left out on purpose: the next effect recolors the terminal without restarting the shell.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cwd]);
+
+  // The project's environment is often read after the shell has started (the panel is mounted
+  // with the Code screen), so type the command when it arrives, once per shell and command.
+  useEffect(() => {
+    startCommandRef.current = startCommand ?? null;
+    typeStartCommand();
+  }, [startCommand]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Follow light and dark mode without restarting the shell.
   useEffect(() => {

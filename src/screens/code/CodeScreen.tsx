@@ -226,6 +226,7 @@ function ProjectCode(props: ProjectCodeProps) {
       />
       <TerminalSheet
         cwd={root}
+        startCommand={status.python.activate}
         theme={theme}
         open={active && panels.terminal}
         onClose={() => set("terminal", false)}

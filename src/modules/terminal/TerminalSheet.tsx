@@ -24,6 +24,8 @@ import "./terminalSheet.css";
 export interface TerminalSheetProps {
   /** Folder the shell starts in. */
   cwd: string;
+  /** Typed first in each new shell, e.g. `source .venv/bin/activate` (see TerminalPanel). */
+  startCommand?: string | null;
   theme: "light" | "dark";
   /** Whether the panel is showing (the shell keeps running while hidden). */
   open: boolean;
@@ -53,7 +55,7 @@ const DEFAULT_SHELL_NAME = "zsh";
 
 /** The Terminal panel. Side effects: runs a shell; Run tests runs the project's tests. */
 export function TerminalSheet(props: TerminalSheetProps) {
-  const { cwd, theme, open, onClose, command, checks, onAskMentor, onRunFile, models, tabSignal } = props;
+  const { cwd, startCommand, theme, open, onClose, command, checks, onAskMentor, onRunFile, models, tabSignal } = props;
   const [tab, setTab] = useState<Tab>("sh");
   // A new key gives TerminalPanel a fresh mount: the old shell stops and a new one starts.
   const [sessionKey, setSessionKey] = useState(0);
@@ -105,7 +107,7 @@ export function TerminalSheet(props: TerminalSheetProps) {
         </div>
       </div>
       <div className={`tpane tshell${tab === "sh" ? " on" : ""}`} data-t="sh" role="tabpanel">
-        <TerminalPanel key={sessionKey} cwd={cwd} theme={theme} command={command} clearSignal={clearSignal} />
+        <TerminalPanel key={sessionKey} cwd={cwd} startCommand={startCommand} theme={theme} command={command} clearSignal={clearSignal} />
       </div>
       <div className={`tpane${tab === "tests" ? " on" : ""}`} data-t="tests" role="tabpanel">
         <TestsPane checks={checks} onRunTests={runTests} />

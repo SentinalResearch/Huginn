@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { ProjectConfig } from "../../modules/project_setup";
-import { describePythonEnv, envFolderOf, pythonLabel, pyvenvPathFor, pyvenvVersion } from "./pythonEnv";
+import { activationCommand, describePythonEnv, envFolderOf, pythonLabel, pyvenvPathFor, pyvenvVersion } from "./pythonEnv";
 
 const ROOT = "/Users/me/habit-tracker";
 
@@ -38,6 +38,7 @@ describe("describePythonEnv", () => {
     expect(describePythonEnv({ root: ROOT, config: venv, pyvenvText: null })).toEqual({
       interpreter: `${ROOT}/.venv/bin/python`,
       label: "Python 3.13 (.venv)",
+      activate: "source .venv/bin/activate",
     });
   });
 
@@ -55,8 +56,25 @@ describe("describePythonEnv", () => {
     expect(describePythonEnv({ root: ROOT, config: null, pyvenvText: "version = 3.11.9" })).toEqual({
       interpreter: `${ROOT}/.venv/bin/python`,
       label: "Python 3.11 (.venv)",
+      activate: "source .venv/bin/activate",
     });
-    expect(describePythonEnv({ root: ROOT, config: null, pyvenvText: null })).toEqual({ interpreter: "python3", label: "Python 3" });
+    expect(describePythonEnv({ root: ROOT, config: null, pyvenvText: null })).toEqual({ interpreter: "python3", label: "Python 3", activate: null });
+  });
+});
+
+describe("activationCommand", () => {
+  it("activates a Conda env by name, else by folder", () => {
+    expect(activationCommand(config("/c/envs/ai_env/bin/python", { kind: "conda", name: "ai_env" }), "/c/envs/ai_env", ROOT)).toBe("conda activate ai_env");
+    expect(activationCommand(config("/p/.conda/bin/python", { kind: "conda", path: "/p/my env/.conda" }), "/p/my env/.conda", ROOT)).toBe("conda activate '/p/my env/.conda'");
+  });
+
+  it("sources a venv, relative when inside the project", () => {
+    expect(activationCommand(config("x", { kind: "venv" }), `${ROOT}/.venv`, ROOT)).toBe("source .venv/bin/activate");
+    expect(activationCommand(config("x", { kind: "venv" }), "/Users/me/envs/web", ROOT)).toBe("source /Users/me/envs/web/bin/activate");
+  });
+
+  it("has nothing to activate for an existing interpreter", () => {
+    expect(activationCommand(config("/usr/bin/python3", { kind: "existing" }), null, ROOT)).toBeNull();
   });
 });
 

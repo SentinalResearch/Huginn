@@ -50,7 +50,8 @@ pub fn set_reveal_listener(listener: impl Fn(f64) + 'static) {
 /// Called by `place` every time the buttons move while in full screen.
 pub fn fit_bar(bar: &NSWindow, buttons: [&NSView; 3]) {
     make_see_through(bar);
-    let middle = bar.frame().size.height / 2.0;
+    // Window coordinates count y upwards, so "22 pt below the bar's top" is `height - 22`.
+    let middle = bar.frame().size.height - button_drop(bar);
     for (index, button) in buttons.into_iter().enumerate() {
         move_button(button, BUTTONS_X + index as f64 * BUTTON_SPACING, middle);
     }
@@ -108,8 +109,10 @@ fn watch_bar(bar: &NSWindow) {
 /// The UI animates to the reported place with one smooth transition, in step with macOS's own
 /// slide, so this reports the *end* of the move as soon as it starts, never the frames between
 /// (chasing each frame made the header stutter):
-/// - the bar moving down (coming in): the header's middle line (22 pt down) goes to where the
-///   bar's middle will rest, just under the menu bar: `menu bar + bar height / 2`;
+/// - the bar moving down (coming in): the whole header slides down by the menu bar's height, so
+///   it sits fully under the menu bar at its normal 44 pt (sliding less tucked its top under the
+///   menu bar, which looked like the header shrinking); the buttons are placed 22 pt below the
+///   bar's top (`button_drop`), on the header's middle line;
 /// - the bar moving up (going away), or fully above the screen: back to 0.
 ///
 /// Screen coordinates count y upwards; `top_gap` is how far the bar's top is below the screen's
@@ -124,8 +127,15 @@ fn report_position(bar: &NSWindow) {
     if !(moving_down && on_screen) {
         return report(0.0);
     }
-    let resting_middle = menu_bar_height() + frame.size.height / 2.0;
-    report((resting_middle - HEADER_HEIGHT / 2.0).max(0.0));
+    report(menu_bar_height());
+}
+
+/// How far below the bar's top the buttons' middle goes (points): the header's middle line
+/// (22 pt), so they line up with it once the header has slid down by the menu bar's height.
+/// If the bar is too short for that, as low as it allows without cutting the 14 pt buttons off.
+fn button_drop(bar: &NSWindow) -> f64 {
+    const HALF_BUTTON: f64 = 7.0;
+    (HEADER_HEIGHT / 2.0).min(bar.frame().size.height - HALF_BUTTON)
 }
 
 /// The menu bar's height (points), which the bar comes to rest under. 24 if it can't be read.

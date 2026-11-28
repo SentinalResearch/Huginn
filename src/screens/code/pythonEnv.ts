@@ -12,6 +12,7 @@
  * 3. Otherwise the Mac's `python3`.
  */
 import type { ProjectConfig } from "../../modules/project_setup";
+import { shellQuote } from "../../modules/terminal";
 
 /** What we know about the project's Python. */
 export interface PythonEnv {
@@ -19,6 +20,12 @@ export interface PythonEnv {
   interpreter: string;
   /** Footer label, e.g. "Python 3.12 (.venv)" or "Python 3". */
   label: string;
+  /**
+   * The command a new terminal types first so the project's environment is active, as the
+   * person would type it: `source .venv/bin/activate` or `conda activate ai_env`. Null when there
+   * is no environment to activate (an existing interpreter, or the Mac's python3).
+   */
+  activate: string | null;
 }
 
 /**
@@ -81,13 +88,43 @@ export function describePythonEnv({ root, config, pyvenvText }: PythonEnvSources
   if (config?.python) {
     const folder = configEnvFolder(config);
     const name = config.env?.name ?? (folder ? envDisplayName(folder, root) : null);
-    return { interpreter: config.python, label: pythonLabel(config.pythonVersion ?? pyvenvVersion(pyvenvText), name) };
+    const label = pythonLabel(config.pythonVersion ?? pyvenvVersion(pyvenvText), name);
+    return { interpreter: config.python, label, activate: activationCommand(config, folder, root) };
   }
   if (pyvenvText !== null) {
     const venv = `${root.replace(/\/+$/, "")}/.venv`;
-    return { interpreter: `${venv}/bin/python`, label: pythonLabel(pyvenvVersion(pyvenvText), ".venv") };
+    return { interpreter: `${venv}/bin/python`, label: pythonLabel(pyvenvVersion(pyvenvText), ".venv"), activate: "source .venv/bin/activate" };
   }
-  return { interpreter: "python3", label: pythonLabel(null, null) };
+  return { interpreter: "python3", label: pythonLabel(null, null), activate: null };
+}
+
+/**
+ * The terminal's first command for a configured environment (see `PythonEnv.activate`).
+ * A venv is activated with its own script, written relative to the project when it is inside it
+ * (the terminal starts in the project folder). A Conda env is activated by name when it has one,
+ * else by folder; this needs Conda's shell setup (`conda init`), as in any terminal.
+ */
+export function activationCommand(config: ProjectConfig, folder: string | null, root: string): string | null {
+  const kind = config.env?.kind;
+  if (kind === "conda") {
+    const target = config.env?.name ?? folder;
+    return target ? `conda activate ${quoteIfNeeded(target)}` : null;
+  }
+  if (kind === "venv" && folder) {
+    const place = isInside(folder, root) ? envDisplayName(folder, root) : folder;
+    return `source ${quoteIfNeeded(place)}/bin/activate`;
+  }
+  return null;
+}
+
+// True when `folder` is inside the project `root`.
+function isInside(folder: string, root: string): boolean {
+  return folder.startsWith(root.endsWith("/") ? root : root + "/");
+}
+
+// Plain names and paths stay readable; anything with spaces or symbols is quoted for the shell.
+function quoteIfNeeded(text: string): string {
+  return /^[A-Za-z0-9_./~-]+$/.test(text) ? text : shellQuote(text);
 }
 
 /**
