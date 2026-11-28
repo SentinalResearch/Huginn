@@ -166,6 +166,7 @@ function ProjectCode(props: ProjectCodeProps) {
 
   const commands: QuickCommand[] = [
     { label: "New file…", keys: "", run: startNewFile },
+    { label: "Change the plan", keys: "", run: () => props.navigate("plan") },
     { label: "Run tests", keys: "⌘U", run: runTests },
     { label: "Models and settings", keys: "⌘,", run: () => props.navigate("settings") },
     { label: "Run file", keys: "⌘R", run: () => void runFile() },

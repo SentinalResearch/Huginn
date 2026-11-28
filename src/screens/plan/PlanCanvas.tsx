@@ -22,6 +22,8 @@ export interface PlanCanvasProps {
   /** True while files are being set up. */
   starting: boolean;
   onStart: () => void;
+  /** The button's words; "Start coding" when omitted. Coming back to a plan, it says "Save changes" or "Back to code". */
+  startLabel?: string;
 }
 
 /** The title's placeholder until the plan has a title (from the mockup). */
@@ -59,7 +61,7 @@ function TreeLine({ line }: { line: string }) {
 }
 
 /** The right column of the Plan screen. */
-export function PlanCanvas({ plan, drawing, status, meta, starting, onStart }: PlanCanvasProps) {
+export function PlanCanvas({ plan, drawing, status, meta, starting, onStart, startLabel }: PlanCanvasProps) {
   const milestones = plan?.milestones ?? [];
   const lines = (plan?.layout ?? []).filter((line) => drawing.lines.includes(line));
   const startOn = !!plan && drawing.ready;
@@ -97,7 +99,7 @@ export function PlanCanvas({ plan, drawing, status, meta, starting, onStart }: P
         aria-hidden={!startOn}
         tabIndex={startOn ? 0 : -1}
       >
-        Start coding <i>→</i>
+        {startLabel ?? "Start coding"} <i>→</i>
       </button>
     </div>
   );

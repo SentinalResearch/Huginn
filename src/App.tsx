@@ -148,6 +148,7 @@ export default function App() {
         projectName={project?.name ?? ""}
         milestones={milestones}
         currentMilestone={plan ? currentMilestoneIndex(plan) + 1 : 0}
+        hasPlan={!!plan && plan.milestones.length > 0}
         onNavigate={navigate}
         onSwitchProject={() => navigate("start")}
         onQuickOpen={() => {

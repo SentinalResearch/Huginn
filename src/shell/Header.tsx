@@ -3,8 +3,8 @@
  * navigation and status", class `hd2`).
  *
  *   start    nothing but empty space (macOS draws the traffic lights)
- *   plan     project name · "Planning"
- *   code     project ▾ · [Code | Project]   [ Search files, run a command, ask ⌘P ]   milestones · run/tests · mentor
+ *   plan     project name · "Planning" (first plan), or [Plan | Code | Project] once it has one
+ *   code     project ▾ · [Plan | Code | Project]   [ Search files, run a command, ask ⌘P ]   milestones · run/tests · mentor
  *   project  project ▾ · [Code | Project]   [ search ]
  *   close    project name
  *
@@ -26,6 +26,8 @@ export interface HeaderProps {
   milestones: number[];
   /** 1-based number of the current milestone, for "2 of 4". */
   currentMilestone: number;
+  /** True once the project has a plan: the nav then offers Plan, to go back and change it. */
+  hasPlan: boolean;
   onNavigate: (screen: Screen) => void;
   /** The project name's ▾ button: switch project (goes back to Start). */
   onSwitchProject: () => void;
@@ -49,6 +51,9 @@ function useGrowingWidths(values: number[]) {
 export function Header(props: HeaderProps) {
   const { screen } = props;
   const afterPlanning = screen === "code" || screen === "project";
+  // The Plan | Code | Project switch shows after planning, and on Plan itself once a plan exists
+  // (coming back to change it). The very first planning shows only the "Planning" label.
+  const showNav = afterPlanning || (screen === "plan" && props.hasPlan);
   const segsRef = useGrowingWidths(props.milestones);
 
   return (
@@ -67,10 +72,10 @@ export function Header(props: HeaderProps) {
           ) : (
             screen === "settings" && <b>Settings</b>
           )}
-          {screen === "plan" && <span className="hstage">Planning</span>}
-          {afterPlanning && (
+          {screen === "plan" && !props.hasPlan && <span className="hstage">Planning</span>}
+          {showNav && (
             <nav className="hnav">
-              {(["code", "project"] as const).map((target) => (
+              {(props.hasPlan ? (["plan", "code", "project"] as const) : (["code", "project"] as const)).map((target) => (
                 <a
                   key={target}
                   href={`#${target}`}
@@ -80,7 +85,7 @@ export function Header(props: HeaderProps) {
                     props.onNavigate(target);
                   }}
                 >
-                  {target === "code" ? "Code" : "Project"}
+                  {target === "plan" ? "Plan" : target === "code" ? "Code" : "Project"}
                 </a>
               ))}
             </nav>

@@ -119,6 +119,11 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
   };
 
   const hasPlan = draft !== null && draft.milestones.length > 0;
+  // Coming back to a saved plan: the button saves the changes, or just returns if nothing changed.
+  // (`plan` is the saved plan from App; `draft` is what's drawn now.)
+  // Compared by content: the drawn draft and the saved plan are often equal but separate objects.
+  const changed = plan !== null && JSON.stringify({ ...draft, ...toggles }) !== JSON.stringify(plan);
+  const startLabel = plan ? (changed ? "Save changes, back to code" : "Back to code") : undefined;
   const status = planner.busy || (hasPlan && !drawing.state.ready) ? "drawing" : hasPlan ? "ready" : "listening";
   return (
     <section className={`view${active ? " on" : ""}`} id="v-plan" aria-hidden={!active}>
@@ -142,6 +147,7 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
           meta={draft ? metaLine(draft, python) : ""}
           starting={starting}
           onStart={startCoding}
+          startLabel={startLabel}
         />
       </div>
     </section>
