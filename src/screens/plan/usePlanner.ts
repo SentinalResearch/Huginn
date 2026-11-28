@@ -6,8 +6,11 @@
  *   1. a short reply for the chat, streamed into the thread with `useStreamedAnswer`. While the
  *      model thinks, or before the first word, the thread shows the typing dots. It uses the
  *      Planner's own thinking setting;
- *   2. the plan as JSON (one non-streamed `chat` call), read with `parsePlanReply`. A usable
- *      draft goes to `onDraft`; otherwise a calm line says the plan could not be drawn.
+ *   2. the plan as JSON, read with `parsePlanReply`. A usable draft goes to `onDraft`; otherwise
+ *      a calm line says the plan could not be drawn. It is fetched with `streamChat` (the pieces
+ *      are not shown) only so it can be stopped: `reset` (a new project, a cleared thread) stops
+ *      it, instead of leaving the local model busy with a plan nobody will see, while the
+ *      person's next message waits behind it.
  * The JSON call comes second on purpose: it sees the reply just spoken, so the drawn plan
  * agrees with what the chat said ("leave streaks for later" means no streaks milestone). When
  * they ran side by side, the two often disagreed.
@@ -21,7 +24,7 @@
  * Side effects: model calls through the model_settings module.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChatMessage, ModelSettingsHandle, RoleCall, chat, useStreamedAnswer } from "../../modules/model_settings";
+import { ChatMessage, ModelSettingsHandle, RoleCall, streamChat, useStreamedAnswer } from "../../modules/model_settings";
 import { Plan, PlanDraft, parsePlanReply, planSummary, planToDraftJson } from "../../modules/project_space";
 import { planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage } from "../../modules/prompts";
 import { visibleAnswer } from "./text";
@@ -102,10 +105,13 @@ function conversationText(history: ChatMessage[]): string {
 
 /**
  * Asks for the plan as JSON (thinking off) and reads it, retrying once when the answer holds no
- * readable plan. Resolves null when there is still nothing usable, or at once when the model
- * can't be reached (a retry would only fail again). Side effect: up to two model calls.
+ * readable plan. Resolves null when there is still nothing usable, at once when the model can't
+ * be reached (a retry would only fail again), and at once when stopped.
+ *
+ * @param running While a call runs, its stop function is in this set; call it to end the call.
+ * Side effect: up to two model calls.
  */
-export async function requestDraft(call: RoleCall, history: ChatMessage[], plan: Plan | null): Promise<PlanDraft | null> {
+export async function requestDraft(call: RoleCall, history: ChatMessage[], plan: Plan | null, running = new Set<() => void>()): Promise<PlanDraft | null> {
   const request = planJsonUserMessage(conversationText(history), plan ? planToDraftJson(plan) : null);
   const options = {
     ...call.options,
@@ -118,8 +124,10 @@ export async function requestDraft(call: RoleCall, history: ChatMessage[], plan:
       { role: "system", content: planJsonSystemPrompt() },
       { role: "user", content: attempt === 1 ? request : request + RETRY_NUDGE },
     ];
-    const reply = await chat(call.endpoint, call.model, messages, options).catch(() => null);
-    if (!reply) return null;
+    const stream = streamChat(call.endpoint, call.model, messages, options, () => undefined);
+    running.add(stream.stop);
+    const reply = await stream.done.catch(() => null).finally(() => running.delete(stream.stop));
+    if (!reply || reply.finish === "cancelled") return null;
     // A model that thinks anyway may have left the JSON only in its thinking.
     const draft = parsePlanReply(reply.text) ?? parsePlanReply(reply.reasoning);
     if (draft) return draft;
@@ -136,6 +144,7 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
   const nextId = useRef(1);
   const request = useRef(0); // Bumped on every send and reset, so late answers are dropped.
   const timers = useRef<number[]>([]);
+  const runningDrafts = useRef(new Set<() => void>()); // Stops for plan JSON calls still running.
   const latest = useRef({ items, onDraft, currentPlan });
   latest.current = { items, onDraft, currentPlan };
 
@@ -161,6 +170,7 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
   const reset = useCallback(() => {
     request.current++;
     stopStream();
+    runningDrafts.current.forEach((stop) => stop());
     timers.current.forEach((timer) => window.clearTimeout(timer));
     timers.current = [];
     setItems([]);
@@ -204,7 +214,7 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
         if (!words) return setDrafting(false);
 
         // 2. The plan, written after (and from) what was just said.
-        const draft = await requestDraft(call, [...history, { role: "assistant", content: words }], plan);
+        const draft = await requestDraft(call, [...history, { role: "assistant", content: words }], plan, runningDrafts.current);
         if (id !== request.current) return;
         setDrafting(false);
         if (draft) latest.current.onDraft(draft);
@@ -214,8 +224,14 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
     [add, busy, models, say, startStream],
   );
 
-  // Clear pending timers when the screen goes away.
-  useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
+  // Clear pending timers and stop plan calls when the screen goes away.
+  useEffect(
+    () => () => {
+      timers.current.forEach((timer) => window.clearTimeout(timer));
+      runningDrafts.current.forEach((stop) => stop());
+    },
+    [],
+  );
 
   const pending = streamingId === null ? null : { id: streamingId, text: visibleAnswer(stream.text) };
   return { items, pending, busy, send, say, note, reset, restore };
