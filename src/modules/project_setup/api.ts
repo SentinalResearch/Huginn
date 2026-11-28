@@ -38,7 +38,7 @@ export interface CondaInfo {
 /** The environment to create (Rust `create::EnvChoice`). */
 export type EnvChoice =
   | { kind: "venv"; python: string }
-  | { kind: "conda"; envName: "new" | string; envPath?: string; python?: string }
+  | { kind: "conda"; envName: "new" | string; envPath?: string; python?: string; newName?: string }
   | { kind: "existing"; interpreter: string };
 
 /**

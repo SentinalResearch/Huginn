@@ -2,7 +2,8 @@
  * Start screen: the New project panel (mockup `#ns1`, "Step 1 of 2 · Where should it live?").
  *
  * Name, Location (with "Choose…"), Environment (venv + pip / Conda / Existing), the matching
- * Python / Conda env / Interpreter menu filled from what is really on this Mac, a line saying
+ * Python / Conda env / Interpreter menu filled from what is really on this Mac (a new Conda env
+ * also gets an "Env name" field, which follows the project name until edited), a line saying
  * what will be created, and "Continue to planning →". Continue creates the project for real
  * through the project_setup module, then hands the folder to StartScreen. Used only by
  * StartScreen.tsx, inside the corner's `.more` panel.
@@ -13,8 +14,11 @@ import {
   ENV_NOUN,
   ENV_ROW_LABEL,
   EnvKind,
+  NEW_CONDA_ENV,
   PLACEHOLDER_NAME,
   chooseLocation,
+  condaNameFrom,
+  condaNameProblem,
   createProject,
   envChoiceFor,
   envHint,
@@ -52,6 +56,8 @@ export function NewProjectPanel({ open, onProjectCreated }: NewProjectPanelProps
   const [location, setLocation] = useState(DEFAULT_LOCATION);
   const [kind, setKind] = useState<EnvKind>("venv");
   const [picked, setPicked] = useState("");
+  // The new Conda env's name: null means "follow the project name", a string means typed.
+  const [typedEnvName, setTypedEnvName] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const home = useHomeFolder();
@@ -62,10 +68,12 @@ export function NewProjectPanel({ open, onProjectCreated }: NewProjectPanelProps
     if (open) nameField.current?.focus({ preventScroll: true });
   }, [open]);
 
-  const options = envOptions(kind, pythons, conda, name);
+  const envName = typedEnvName ?? condaNameFrom(name);
+  const options = envOptions(kind, pythons, conda, envName);
   // Keep the person's pick while it is still offered; otherwise the first (newest) option.
   const selected = options.find((option) => option.value === picked) ?? options[0];
-  const choice = selected ? envChoiceFor(kind, selected.value, conda) : null;
+  const namingNewEnv = kind === "conda" && selected?.value === NEW_CONDA_ENV;
+  const choice = selected ? envChoiceFor(kind, selected.value, conda, envName || PLACEHOLDER_NAME) : null;
 
   async function chooseFolder() {
     const folder = await chooseLocation(home ? expandTilde(location, home) : undefined).catch(() => null);
@@ -73,7 +81,7 @@ export function NewProjectPanel({ open, onProjectCreated }: NewProjectPanelProps
   }
 
   async function create() {
-    const problem = nameProblem(name);
+    const problem = nameProblem(name) ?? (namingNewEnv ? condaNameProblem(envName) : null);
     if (problem) return setError(problem);
     if (!choice || creating) return;
     setError(null);
@@ -136,6 +144,23 @@ export function NewProjectPanel({ open, onProjectCreated }: NewProjectPanelProps
         </span>
         <span />
       </div>
+      {namingNewEnv && (
+        <label className="fld">
+          <span>Env name</span>
+          <input
+            value={envName}
+            placeholder={PLACEHOLDER_NAME}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            onChange={(event) => {
+              setTypedEnvName(event.target.value);
+              setError(null);
+            }}
+            onKeyDown={(event) => event.key === "Enter" && create()}
+          />
+        </label>
+      )}
       <p className="made">
         Creates <code>{joinPath(location, name.trim() || PLACEHOLDER_NAME)}</code> with {kind === "existing" ? "an" : "a"} <b>{ENV_NOUN[kind]}</b>
         {madeLineTail(kind, selected?.text ?? "")}

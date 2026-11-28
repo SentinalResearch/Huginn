@@ -29,7 +29,7 @@ body {
 }
 
 /* macOS draws the real traffic lights over the top-left of the header (titleBarStyle "Overlay"
-   in tauri.conf.json), placed like Safari's by "trafficLightPosition": x 18, y 22, which centres
+   in tauri.conf.json), held like Safari's by src-tauri/src/window_buttons.rs: x 18, y 22, which centres
    the 14 px buttons on the 44 px header's middle line. The three buttons sit 20 px apart, so they
    end at 18 + 2 x 20 + 14 = 72 px; the header keeps the design's 16 px gap after them (88 px).
    macOS shows hover symbols (×, −, +) and the full-screen menu on its own buttons. */

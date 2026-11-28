@@ -69,12 +69,15 @@ export function nameProblem(name: string): string | null {
   return null;
 }
 
-/** The menu options for a kind, built from what was found on this Mac. */
-export function envOptions(kind: EnvKind, pythons: PythonFound[], conda: CondaInfo, projectName: string): EnvOption[] {
+/**
+ * The menu options for a kind, built from what was found on this Mac. `newEnvName` is shown in
+ * the Conda menu's "new env: …" option (see `condaNameFrom`).
+ */
+export function envOptions(kind: EnvKind, pythons: PythonFound[], conda: CondaInfo, newEnvName: string): EnvOption[] {
   if (kind === "venv") return pythons.map((python) => ({ value: python.path, text: venvOptionText(python, pythons) }));
   if (kind === "existing") return pythons.map((python) => ({ value: python.path, text: python.label }));
   if (!conda.conda) return [];
-  const fresh = { value: NEW_CONDA_ENV, text: `new env: ${projectName.trim() || PLACEHOLDER_NAME}` };
+  const fresh = { value: NEW_CONDA_ENV, text: `new env: ${newEnvName.trim() || PLACEHOLDER_NAME}` };
   const existing = conda.envs.map((env) => ({ value: env.path, text: env.version ? `${env.name} (${shortVersion(env.version)})` : env.name }));
   return [fresh, ...existing];
 }
@@ -101,12 +104,37 @@ export function madeLineTail(kind: EnvKind, optionText: string): string {
   return kind === "venv" ? ` on Python ${optionText}, and a git repository.` : ` (${optionText}), and a git repository.`;
 }
 
-/** The `EnvChoice` for the chosen kind and menu value, or null when nothing can be chosen. */
-export function envChoiceFor(kind: EnvKind, value: string, conda: CondaInfo): EnvChoice | null {
+/**
+ * The suggested name for a new Conda env: the project name, with characters Conda refuses
+ * (spaces, "/", ":" …) turned into "-". "My Habit/Tracker" → "My-Habit-Tracker". Mirrors Rust
+ * `check_conda_name`.
+ */
+export function condaNameFrom(projectName: string): string {
+  return projectName
+    .trim()
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^[.-]+/, "")
+    .replace(/-+$/, "");
+}
+
+/** Why a Conda env name cannot be used, or null when it is fine (mirrors Rust `check_conda_name`). */
+export function condaNameProblem(name: string): string | null {
+  const trimmed = name.trim();
+  if (!trimmed) return "Give the Conda environment a name.";
+  if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(trimmed)) return `"${trimmed}" cannot be a Conda environment name. Use letters, digits, - or _.`;
+  return null;
+}
+
+/**
+ * The `EnvChoice` for the chosen kind and menu value, or null when nothing can be chosen.
+ * `newEnvName` names a new Conda env (it is made with `conda create -n`, so `conda activate
+ * <name>` works in any terminal).
+ */
+export function envChoiceFor(kind: EnvKind, value: string, conda: CondaInfo, newEnvName = ""): EnvChoice | null {
   if (!value) return null;
   if (kind === "venv") return { kind: "venv", python: value };
   if (kind === "existing") return { kind: "existing", interpreter: value };
-  if (value === NEW_CONDA_ENV) return { kind: "conda", envName: NEW_CONDA_ENV };
+  if (value === NEW_CONDA_ENV) return newEnvName.trim() ? { kind: "conda", envName: NEW_CONDA_ENV, newName: newEnvName.trim() } : { kind: "conda", envName: NEW_CONDA_ENV };
   const env = conda.envs.find((candidate) => candidate.path === value);
   return env ? { kind: "conda", envName: env.name, envPath: env.path } : null;
 }

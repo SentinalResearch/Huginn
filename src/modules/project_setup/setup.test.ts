@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { CondaInfo, PythonFound } from "./api";
-import { envChoiceFor, envHint, envOptions, expandTilde, joinPath, madeLineTail, nameProblem, shortVersion, tildePath } from "./setup";
+import { condaNameFrom, condaNameProblem, envChoiceFor, envHint, envOptions, expandTilde, joinPath, madeLineTail, nameProblem, shortVersion, tildePath } from "./setup";
 
 const HOME = "/Users/me";
 const brew: PythonFound = { path: "/opt/homebrew/bin/python3.13", version: "3.13.1", label: "/opt/homebrew/bin/python3.13 (3.13.1)" };
@@ -72,7 +72,24 @@ describe("envChoiceFor", () => {
   it("builds what createProject expects", () => {
     expect(envChoiceFor("venv", brew.path, noConda)).toEqual({ kind: "venv", python: brew.path });
     expect(envChoiceFor("conda", "new", conda)).toEqual({ kind: "conda", envName: "new" });
+    expect(envChoiceFor("conda", "new", conda, " habits ")).toEqual({ kind: "conda", envName: "new", newName: "habits" });
     expect(envChoiceFor("conda", "/Users/me/miniconda3/envs/data", conda)).toEqual({ kind: "conda", envName: "data", envPath: "/Users/me/miniconda3/envs/data" });
     expect(envChoiceFor("existing", "", noConda)).toBeNull();
+  });
+});
+
+describe("Conda env names", () => {
+  it("suggests the project name, made safe for Conda", () => {
+    expect(condaNameFrom("habit-tracker")).toBe("habit-tracker");
+    expect(condaNameFrom(" My Habit/Tracker ")).toBe("My-Habit-Tracker");
+    expect(condaNameFrom(".hidden")).toBe("hidden");
+    expect(condaNameFrom("")).toBe("");
+  });
+
+  it("explains a name Conda would refuse", () => {
+    expect(condaNameProblem("ml_3.12")).toBeNull();
+    expect(condaNameProblem("")).toMatch(/name/);
+    expect(condaNameProblem("my env")).toMatch(/cannot/);
+    expect(condaNameProblem(".x")).toMatch(/cannot/);
   });
 });

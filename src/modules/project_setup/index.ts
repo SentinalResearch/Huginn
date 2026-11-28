@@ -10,6 +10,8 @@ export {
   ENV_ROW_LABEL,
   NEW_CONDA_ENV,
   PLACEHOLDER_NAME,
+  condaNameFrom,
+  condaNameProblem,
   envChoiceFor,
   envHint,
   envOptions,

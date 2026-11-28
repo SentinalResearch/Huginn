@@ -42,7 +42,12 @@ From `src/modules/project_setup` (index.ts):
 `env` is one of:
 
 - `{ kind: "venv", python: "/opt/homebrew/bin/python3.13" }`: runs `<python> -m venv .venv`.
-- `{ kind: "conda", envName: "new", python?: "3.12" }`: runs `conda create -y -p <root>/.conda python[=3.12]`.
+- `{ kind: "conda", envName: "new", newName: "habit-tracker", python?: "3.12" }`: runs
+  `conda create -y -n habit-tracker python[=3.12]`, a named env in Conda's own envs folder, so
+  `conda activate habit-tracker` works in any terminal. The panel suggests the project name
+  (`condaNameFrom`) and the person can change it; a name an env already has is refused. If a
+  later step fails, the env is left in place (it is outside the project folder).
+- `{ kind: "conda", envName: "new", python?: "3.12" }` (no `newName`): runs `conda create -y -p <root>/.conda python[=3.12]`.
   Conda downloads packages from the person's own configured channels.
 - `{ kind: "conda", envName: "data", envPath: "/Users/me/miniconda3/envs/data" }`: uses that env; no folder is made.
 - `{ kind: "existing", interpreter: "/usr/bin/python3" }`: uses it as is; no folder is made.

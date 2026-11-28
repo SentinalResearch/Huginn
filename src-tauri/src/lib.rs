@@ -10,6 +10,7 @@
 //! - `model_client`, `model_stream`, `model_server`, `model_settings` - local models: calls,
 //!   streamed answers, loading and unloading, and saved settings
 //!                                                (README: src/modules/model_settings/README.md)
+//! - `window_buttons` - macOS only: keeps the window buttons centred in the header
 //!
 //! Every function marked `#[tauri::command]` in those modules is callable from the UI with
 //! `invoke("<name>", {...})`. A command only works if it is listed in `generate_handler!` below.
@@ -24,6 +25,8 @@ pub mod model_stream;
 pub mod project_setup;
 pub mod sessions;
 pub mod terminal;
+#[cfg(target_os = "macos")]
+pub mod window_buttons;
 
 /// Builds and starts the desktop app. Blocks until the last window closes.
 ///
@@ -33,6 +36,11 @@ pub fn run() {
     tauri::Builder::default()
         // Native "Open Folder" dialog, used by the UI's Open Folder button.
         .plugin(tauri_plugin_dialog::init())
+        // Window buttons centred in the header, and left to macOS in full screen.
+        .setup(|app| {
+            place_window_buttons(app);
+            Ok(())
+        })
         // Shared state: the open terminal sessions, looked up by id in each terminal command.
         .manage(terminal::TerminalSessions::default())
         // Shared state: a stop flag for each model answer that is streaming now.
@@ -84,3 +92,19 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("failed to start Huginn");
 }
+
+/// Hands the main window to `window_buttons` (macOS). Runs in `setup`, on the main thread.
+/// If the window or its native handle is missing, the buttons just stay in macOS's default place.
+#[cfg(target_os = "macos")]
+fn place_window_buttons(app: &tauri::App) {
+    use tauri::Manager;
+    let Some(window) = app.get_webview_window("main") else { return };
+    let Ok(pointer) = window.ns_window() else { return };
+    // SAFETY: Tauri returns a live NSWindow pointer, and setup runs on the main thread.
+    let ns_window = unsafe { &*(pointer as *const objc2_app_kit::NSWindow) };
+    window_buttons::keep_in_header(ns_window);
+}
+
+/// Other platforms draw their own window buttons; nothing to do.
+#[cfg(not(target_os = "macos"))]
+fn place_window_buttons(_app: &tauri::App) {}

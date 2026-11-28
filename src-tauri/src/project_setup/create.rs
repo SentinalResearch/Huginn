@@ -30,8 +30,10 @@ const ERROR_TAIL_LINES: usize = 4;
 pub enum EnvChoice {
     /// A new `.venv` inside the project, made with this Python (absolute path).
     Venv { python: String },
-    /// A Conda environment: `envName: "new"` makes `<project>/.conda` (with `python`, a version
-    /// like "3.12", if given); any other name uses that existing environment at `envPath`.
+    /// A Conda environment: `envName: "new"` makes a new one (with `python`, a version like
+    /// "3.12", if given): a named env `newName` in Conda's own envs folder, so `conda activate
+    /// <newName>` works anywhere, or `<project>/.conda` when no name is given. Any other
+    /// `envName` uses that existing environment at `envPath`.
     Conda {
         #[serde(rename = "envName")]
         env_name: String,
@@ -39,6 +41,8 @@ pub enum EnvChoice {
         env_path: Option<String>,
         #[serde(default)]
         python: Option<String>,
+        #[serde(rename = "newName", default)]
+        new_name: Option<String>,
     },
     /// An interpreter already on this Mac (absolute path). No environment folder is made.
     Existing { interpreter: String },
@@ -66,7 +70,7 @@ pub struct EnvRecord {
     /// The environment folder (venv or Conda prefix). None for an existing interpreter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
-    /// The Conda environment's name, when an existing one was chosen.
+    /// The Conda environment's name, when it has one (a named new env, or an existing one).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// The Python a venv was made from.
@@ -137,6 +141,7 @@ fn check_folder_is_free(root: &Path) -> Result<bool, String> {
 fn make_environment(root: &Path, env: &EnvChoice) -> Result<(PathBuf, EnvRecord), String> {
     match env {
         EnvChoice::Venv { python } => make_venv(root, python),
+        EnvChoice::Conda { env_name, python, new_name: Some(new_name), .. } if env_name == "new" => make_named_conda_env(new_name, python.as_deref()),
         EnvChoice::Conda { env_name, python, .. } if env_name == "new" => make_conda_env(root, python.as_deref()),
         EnvChoice::Conda { env_name, env_path, .. } => use_conda_env(env_name, env_path.as_deref()),
         EnvChoice::Existing { interpreter } => use_interpreter(interpreter),
@@ -156,13 +161,46 @@ fn make_venv(root: &Path, python: &str) -> Result<(PathBuf, EnvRecord), String> 
 fn make_conda_env(root: &Path, version: Option<&str>) -> Result<(PathBuf, EnvRecord), String> {
     let conda = find_conda().ok_or("Conda was not found on this Mac.")?;
     let folder = root.join(CONDA_FOLDER);
-    let python_spec = match version {
-        Some(version) if !version.is_empty() => format!("python={version}"),
-        _ => "python".to_string(),
-    };
-    run_tool(Command::new(conda).args(["create", "-y", "-p"]).arg(&folder).arg(python_spec), "the Conda environment")?;
+    run_tool(Command::new(conda).args(["create", "-y", "-p"]).arg(&folder).arg(python_spec(version)), "the Conda environment")?;
     let record = EnvRecord { kind: "conda".into(), path: Some(path_text(&folder)), name: None, base_python: None };
     Ok((folder.join("bin/python"), record))
+}
+
+/// `conda create -y -n <name> python[=<version>]`: a named env in Conda's own envs folder.
+/// Refuses a bad name, or one an env already has (we never change someone's existing env).
+/// If a later step fails, this env stays: it lives outside the project folder, and removing
+/// an environment on its own is riskier than leaving it (`conda env remove -n <name>` does it).
+fn make_named_conda_env(name: &str, version: Option<&str>) -> Result<(PathBuf, EnvRecord), String> {
+    let name = check_conda_name(name)?;
+    let conda = find_conda().ok_or("Conda was not found on this Mac.")?;
+    if find_conda_envs().envs.iter().any(|env| env.name == name) {
+        return Err(format!("A Conda environment named {name} already exists. Pick it from the menu, or use another name."));
+    }
+    run_tool(Command::new(conda).args(["create", "-y", "-n", name]).arg(python_spec(version)), "the Conda environment")?;
+    // Conda decides where named envs live; ask it rather than guessing the folder.
+    use_conda_env(name, None)
+}
+
+/// "python" or "python=3.12": the package spec for `conda create`.
+fn python_spec(version: Option<&str>) -> String {
+    match version {
+        Some(version) if !version.is_empty() => format!("python={version}"),
+        _ => "python".to_string(),
+    }
+}
+
+/// A Conda env name may use letters, digits, `-`, `_` and `.` (Conda refuses spaces, `/`, `#`
+/// and `:`). Returns it trimmed, or why it cannot be used.
+pub fn check_conda_name(name: &str) -> Result<&str, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Give the Conda environment a name.".to_string());
+    }
+    let allowed = |character: char| character.is_ascii_alphanumeric() || "-_.".contains(character);
+    if !name.chars().all(allowed) || name.starts_with('.') {
+        return Err(format!("\"{name}\" cannot be a Conda environment name. Use letters, digits, - or _."));
+    }
+    Ok(name)
 }
 
 /// Uses an existing Conda environment. Its path comes from the UI, or is looked up by name.
@@ -265,9 +303,21 @@ mod tests {
     }
 
     #[test]
+    fn conda_names_are_checked() {
+        assert_eq!(check_conda_name(" habit-tracker "), Ok("habit-tracker"));
+        assert_eq!(check_conda_name("ml_3.12"), Ok("ml_3.12"));
+        assert!(check_conda_name("").is_err());
+        assert!(check_conda_name("my env").is_err());
+        assert!(check_conda_name("a/b").is_err());
+        assert!(check_conda_name(".hidden").is_err());
+    }
+
+    #[test]
     fn env_choice_reads_the_ui_shape() {
         let conda: EnvChoice = serde_json::from_str(r#"{"kind":"conda","envName":"new","python":"3.12"}"#).unwrap();
-        assert_eq!(conda, EnvChoice::Conda { env_name: "new".into(), env_path: None, python: Some("3.12".into()) });
+        assert_eq!(conda, EnvChoice::Conda { env_name: "new".into(), env_path: None, python: Some("3.12".into()), new_name: None });
+        let named: EnvChoice = serde_json::from_str(r#"{"kind":"conda","envName":"new","newName":"habit-tracker"}"#).unwrap();
+        assert_eq!(named, EnvChoice::Conda { env_name: "new".into(), env_path: None, python: None, new_name: Some("habit-tracker".into()) });
         let venv: EnvChoice = serde_json::from_str(r#"{"kind":"venv","python":"/usr/bin/python3"}"#).unwrap();
         assert_eq!(venv, EnvChoice::Venv { python: "/usr/bin/python3".into() });
     }

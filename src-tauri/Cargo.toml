@@ -12,6 +12,14 @@ edition = "2021"
 name = "learn_editor_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# AppKit access for src/window_buttons.rs (keeping the window buttons in the header). Tauri
+# already builds these exact crates; naming them here only lets our code call them.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSNotification", "NSOperation", "NSString", "NSGeometry", "NSObject"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWindow", "NSView", "NSResponder", "NSButton", "NSControl"] }
+block2 = "0.6"
+
 [build-dependencies]
 # Reads tauri.conf.json at build time and generates the app context.
 tauri-build = { version = "2", features = [] }
