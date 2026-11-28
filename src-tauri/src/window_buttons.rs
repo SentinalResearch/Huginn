@@ -70,7 +70,7 @@ fn place(window: &NSWindow) {
         // If some macOS version kept them in our own window, there is no bar to fit.
         let is_bar = |bar: &NSWindow| !std::ptr::eq(bar, window);
         if let Some(bar) = close.window().filter(|bar| is_bar(bar)) {
-            full_screen::fit_bar(&bar, [&close, &minimize, &zoom]);
+            full_screen::fit_bar(window, &bar, [&close, &minimize, &zoom]);
         }
         return;
     }

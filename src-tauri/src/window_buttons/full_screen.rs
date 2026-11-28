@@ -19,9 +19,10 @@ use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
 use block2::RcBlock;
-use objc2::MainThreadMarker;
-use objc2_app_kit::{NSApplication, NSColor, NSView, NSWindow, NSWindowDidMoveNotification};
-use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue, NSTimer};
+use objc2::rc::Retained;
+use objc2::{MainThreadMarker, MainThreadOnly};
+use objc2_app_kit::{NSApplication, NSColor, NSLayoutAttribute, NSTitlebarAccessoryViewController, NSView, NSWindow, NSWindowDidMoveNotification};
+use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue, NSPoint, NSRect, NSSize, NSTimer};
 
 use super::{move_button, BUTTONS_X, BUTTON_SPACING, HEADER_HEIGHT};
 
@@ -41,6 +42,11 @@ thread_local! {
     static CORRECTION: Cell<f64> = Cell::new(0.0);
     /// Address of the main window's close button, for measuring (set by `fit_bar`).
     static CLOSE_BUTTON: Cell<usize> = Cell::new(0);
+    /// The empty title bar accessory that makes the full-screen bar header-tall (see
+    /// `make_room_soon`), while in full screen.
+    static ROOM: RefCell<Option<Retained<NSTitlebarAccessoryViewController>>> = RefCell::new(None);
+    /// True while `make_room_soon` has a timer waiting, so only one is ever scheduled.
+    static ROOM_PENDING: Cell<bool> = Cell::new(false);
     /// Address of the bar window we already observe (macOS may make a new one per full screen).
     static WATCHED_BAR: Cell<usize> = Cell::new(0);
 }
@@ -52,8 +58,9 @@ pub fn set_reveal_listener(listener: impl Fn(f64) + 'static) {
 
 /// Makes `bar` see-through, puts the buttons in its middle, and starts watching it slide.
 /// Called by `place` every time the buttons move while in full screen.
-pub fn fit_bar(bar: &NSWindow, buttons: [&NSView; 3]) {
+pub fn fit_bar(window: &NSWindow, bar: &NSWindow, buttons: [&NSView; 3]) {
     CLOSE_BUTTON.with(|close| close.set(buttons[0] as *const NSView as usize));
+    make_room_soon(window, bar.frame().size.height);
     make_see_through(bar);
     // Window coordinates count y upwards, so "22 pt below the bar's top" is `height - 22`.
     let middle = bar.frame().size.height - button_drop(bar);
@@ -64,9 +71,47 @@ pub fn fit_bar(bar: &NSWindow, buttons: [&NSView; 3]) {
     report_position(bar);
 }
 
-/// Tells the listener the bar is gone (out of full screen), once.
+/// Tells the listener the bar is gone (out of full screen), once, and takes away the extra
+/// title bar room `make_room_soon` added (it is only wanted in full screen).
 pub fn report_gone() {
     report(0.0);
+    let Some(accessory) = ROOM.with(|room| room.borrow_mut().take()) else { return };
+    // Removed a moment later, like it was added: never inside AppKit's own layout callbacks.
+    let block = RcBlock::new(move |_timer: NonNull<NSTimer>| accessory.removeFromParentViewController());
+    // SAFETY: a one-shot timer on the main run loop; the block owns the accessory.
+    unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
+}
+
+/// Makes macOS's full-screen bar tall enough for the buttons to sit on the header's middle line.
+///
+/// The bar is only about 28 pt tall, so the buttons could not come down the 22 pt to the 44 pt
+/// header's middle. Resizing AppKit's title bar views directly crashed (endless re-layout), so
+/// this uses Apple's supported way to make a title bar taller: an empty, see-through title bar
+/// accessory view under it. It is added a moment later (a zero-second timer), not inside the
+/// frame-change callback that noticed full screen, so AppKit is never re-laid-out mid-layout.
+fn make_room_soon(window: &NSWindow, bar_height: f64) {
+    if bar_height >= HEADER_HEIGHT || ROOM.with(|room| room.borrow().is_some()) || ROOM_PENDING.with(|pending| pending.replace(true)) {
+        return;
+    }
+    let extra = HEADER_HEIGHT - bar_height;
+    let window_address = window as *const NSWindow as usize;
+    let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
+        ROOM_PENDING.with(|pending| pending.set(false));
+        // SAFETY: our main window lives as long as the app; timers fire on the main thread.
+        let window = unsafe { &*(window_address as *const NSWindow) };
+        if !window.styleMask().contains(objc2_app_kit::NSWindowStyleMask::FullScreen) {
+            return; // Left full screen in the meantime.
+        }
+        let Some(main_thread) = MainThreadMarker::new() else { return };
+        let accessory = NSTitlebarAccessoryViewController::new(main_thread);
+        let empty = NSView::initWithFrame(NSView::alloc(main_thread), NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1.0, extra)));
+        accessory.setView(&empty);
+        accessory.setLayoutAttribute(NSLayoutAttribute::Bottom);
+        window.addTitlebarAccessoryViewController(&accessory);
+        ROOM.with(|room| *room.borrow_mut() = Some(accessory));
+    });
+    // SAFETY: a one-shot timer on the main run loop; the block owns everything it uses.
+    unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
 }
 
 /// Hides the views that paint the bar, and makes the bar window itself clear.
