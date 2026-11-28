@@ -17,3 +17,5 @@ export {
 export type { AnotherWayRequest, CodeContext, HintRequest, MentorExtras, PromptMessage } from "./prompts";
 export { PLANNING_PROMPTS_VERSION, planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage, starterFileSystemPrompt, starterFileUserMessage } from "./planning";
 export type { StarterFileRequest } from "./planning";
+export { CODE_MAP_PROMPTS_VERSION, lineNotesPrompt } from "./codeMap";
+export type { LineNotesRequest } from "./codeMap";

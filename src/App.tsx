@@ -5,7 +5,7 @@
  *   │ header (shell/Header.tsx): changes per screen                 │
  *   ├──────────────────────────────────────────────────────────────┤
  *   │ stage: one screen at a time                                   │
- *   │   start → plan → code ⇄ project → close                       │
+ *   │   start → plan → code ⇄ map ⇄ project → close                 │
  *   └──────────────────────────────────────────────────────────────┘
  *
  * This file holds no feature logic. It owns the top-level state every screen shares (which
@@ -37,6 +37,8 @@ import { PlanScreen } from "./screens/plan";
 import { CodeScreen } from "./screens/code";
 import { ProjectScreen } from "./screens/project";
 import { CloseScreen } from "./screens/close";
+import { MapScreen } from "./screens/map";
+import { rememberSuggestion } from "./modules/code_map";
 import type { CodeRequest, Project, ScreenProps } from "./screens/types";
 
 /** Token limit for a line of code from ghost text. */
@@ -74,6 +76,8 @@ export default function App() {
   modelsRef.current = models;
   const planRef = useRef(plan);
   planRef.current = plan;
+  const projectRef = useRef(project);
+  projectRef.current = project;
   useEffect(() => {
     const completions = () => {
       const choice = modelsRef.current.choiceFor("completions");
@@ -90,6 +94,11 @@ export default function App() {
       ask: async (messages) => {
         const { endpoint, model } = completions();
         return (await chat(endpoint, model, messages, HINT_OPTIONS)).text;
+      },
+      // Accepted suggestions are remembered per project, for the Map's "you vs suggested".
+      onAccept: (path, fullLine, suggested) => {
+        const root = projectRef.current?.root;
+        if (root && path.startsWith(root + "/")) rememberSuggestion(localStorage, root, path.slice(root.length + 1), fullLine, suggested);
       },
     });
     return () => registration.dispose();
@@ -208,6 +217,7 @@ export default function App() {
         />
         <PlanScreen {...shared} active={screen === "plan"} />
         <CodeScreen {...shared} active={screen === "code"} quickOpenSignal={quickOpenSignal} codeRequest={codeRequest} />
+        <MapScreen {...shared} active={screen === "map"} />
         <ProjectScreen {...shared} active={screen === "project"} />
         <CloseScreen
           {...shared}

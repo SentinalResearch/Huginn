@@ -34,7 +34,7 @@ From `src/modules/ghost_text` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `registerGhostText(monaco, deps)` | Turns ghost text on for Python. Returns a disposable. `deps`: `getLevel()`, `complete(prefix, suffix)`, `ask(messages)`, optional `onBusyChange(busy)`. |
+| `registerGhostText(monaco, deps)` | Turns ghost text on for Python. Returns a disposable. `deps`: `getLevel()`, `complete(prefix, suffix)`, `ask(messages)`, optional `onBusyChange(busy)`, and optional `onAccept(path, fullLine, suggested)`, told when Tab accepts a "Full line" suggestion (Monaco runs the item's command; the Map uses it for "you vs suggested"). |
 | `effectiveLevel(chosen, learningMode)` | The level that applies: Full line becomes Hint in learning mode. |
 
 ## Files

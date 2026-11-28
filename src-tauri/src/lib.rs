@@ -4,6 +4,7 @@
 //! - `files`    - list folders, read and save files (README: src/modules/files/README.md)
 //! - `git`      - git status, changes and commits (README: src/modules/git/README.md)
 //! - `checks`   - runs pytest and Ruff             (README: src/modules/checks/README.md)
+//! - `code_map` - how the Python code connects, for the Map page (README: src/modules/code_map/README.md)
 //! - `terminal` - real shell sessions             (README: src/modules/terminal/README.md)
 //! - `project_setup` - new projects and environments (README: src/modules/project_setup/README.md)
 //! - `sessions` - saved chats, tabs and work time  (README: src/modules/sessions/README.md)
@@ -18,6 +19,7 @@
 
 pub mod app_menu;
 pub mod checks;
+pub mod code_map;
 pub mod files;
 pub mod git;
 pub mod model_client;
@@ -68,6 +70,7 @@ pub fn run() {
             checks::checks_environment,
             checks::checks_run_tests,
             checks::checks_problems,
+            code_map::code_map_build,
             model_client::model_list,
             model_client::model_chat,
             model_client::model_complete_code,

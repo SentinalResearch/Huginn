@@ -15,11 +15,12 @@ design" (the "Build vs reuse" section is the source for the stack and modules be
 Built so far: the editor shell (milestone 1) and the LLM layer: `model_settings` (servers,
 per-role thinking and options, streaming, load and unload), `ghost_text` (help levels),
 `mentor_chat` (the Mentor and Planner inspector), `prompts`, `ui_kit`, and the first part of
-`run_records` (recent terminal output for the Mentor). The other modules in
+`run_records` (recent terminal output for the Mentor), and `code_map` (the Map page). The other modules in
 "Our modules" are the agreed plan and are not built yet.
 
 **Visual design:** the app must match `docs/design/mentor-editor.html` ("Mentor editor, new
-design") exactly; see `docs/design/README.md`. Its stylesheet is copied verbatim into
+design") exactly; see `docs/design/README.md`. The Map page comes from the newer "Huginn: design
+directions" mockup (its Map tab); its CSS is `src/styles/design/14-map.css`. Its stylesheet is copied verbatim into
 `src/styles/design/` (numbered parts, loaded in order); components use the mockup's own class
 names and markup. Rules: 4 px grid (spacing 4 8 12 16 24 32 48 64), type 12 14 16 20 28 40,
 radius 6/10/14/999, warm paper with one blue and a soft yellow highlight, Source Serif 4 for big
@@ -35,7 +36,7 @@ src-tauri/          Rust core (Tauri). One file or folder per module under src/.
 src/                UI (React + TypeScript).
   App.tsx           Router and shared state (screen, project, plan, models, checks). No feature logic.
   shell/            The header (changes per screen), appearance, recent projects.
-  screens/<name>/   One folder per screen (start, plan, code, project, close). Props contract
+  screens/<name>/   One folder per screen (start, plan, code, map, project, close). Props contract
                     in screens/types.ts. Screens never import each other.
   styles/           design/ (the mockup's CSS, verbatim) and app.css (window overrides).
   modules/<name>/   One folder per module, with README.md, index.ts and tests.
@@ -106,6 +107,7 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | `ui_kit` (built) | Small display pieces shared by modules, such as the progress bar. |
 | `project_setup` (built) | New projects: folder, git, Python environment (venv, Conda, existing), `.learneditor.json`. |
 | `checks` (built) | Runs pytest and Ruff for the Tests and Problems tabs. |
+| `code_map` (built) | The Map page's picture of the code: functions per file, calls, data files and tests, read with Python's `ast` (never run); line notes from the Mentor, cached. |
 | `sessions` (built) | Remembers chats, open tabs and work time per project (SQLite in the app's data folder, never in the project). |
 
 Whether each of these needs a Rust half, a UI half, or both is decided when it is first built,

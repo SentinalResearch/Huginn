@@ -27,7 +27,16 @@ export interface GhostTextDeps {
   ask: (messages: HintMessage[]) => Promise<string>;
   /** Told when a request starts (true) and ends (false), to show that the model is working. */
   onBusyChange?: (busy: boolean) => void;
+  /**
+   * Told when the person accepts a "Full line" suggestion with Tab: the file's path (as the
+   * editor names it, see editor/monacoModels.ts), the whole line it finished, and the part that
+   * was suggested. The Map page uses this to show which lines were suggested (code_map module).
+   */
+  onAccept?: (path: string, fullLine: string, suggested: string) => void;
 }
+
+/** Id of the command Monaco runs when a suggestion is accepted. */
+const ACCEPT_COMMAND = "huginn.ghostTextAccepted";
 
 /** Wait this long after the last keystroke before asking the model, so we don't ask on every key. */
 const DEBOUNCE_MS = 350;
@@ -37,7 +46,11 @@ const LANGUAGES = ["python"];
 
 /** Registers ghost text with Monaco. Call once; returns a handle whose `dispose()` removes it. */
 export function registerGhostText(monaco: typeof Monaco, deps: GhostTextDeps): Monaco.IDisposable {
-  return monaco.languages.registerInlineCompletionsProvider(LANGUAGES, {
+  // Monaco runs an item's `command` after Tab inserts it; that is how acceptance is noticed.
+  const acceptCommand = monaco.editor.registerCommand(ACCEPT_COMMAND, (_services, path: string, fullLine: string, suggested: string) =>
+    deps.onAccept?.(path, fullLine, suggested),
+  );
+  const provider = monaco.languages.registerInlineCompletionsProvider(LANGUAGES, {
     debounceDelayMs: DEBOUNCE_MS,
     displayName: "Huginn ghost text",
 
@@ -55,7 +68,10 @@ export function registerGhostText(monaco: typeof Monaco, deps: GhostTextDeps): M
         // The person kept typing while the model worked: this suggestion is already stale.
         if (token.isCancellationRequested || !text) return { items: [] };
         const range = new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column);
-        return { items: [{ insertText: text, range }] };
+        // Only "Full line" suggestions are code; a hint is a comment the person reads, not code they kept.
+        const linePrefix = model.getLineContent(position.lineNumber).slice(0, position.column - 1);
+        const command = level === "line" ? { id: ACCEPT_COMMAND, title: "", arguments: [model.uri.path, linePrefix + text, text] } : undefined;
+        return { items: [{ insertText: text, range, command }] };
       } catch (error) {
         // A missing or offline model should never interrupt typing; it is shown on the Models screen.
         console.warn("Ghost text unavailable:", error);
@@ -68,4 +84,10 @@ export function registerGhostText(monaco: typeof Monaco, deps: GhostTextDeps): M
     // Nothing to clean up: our suggestions hold no resources.
     disposeInlineCompletions() {},
   });
+  return {
+    dispose() {
+      provider.dispose();
+      acceptCommand.dispose();
+    },
+  };
 }

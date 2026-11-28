@@ -6,7 +6,8 @@
 //! 3. `python3` on the search path.
 //!
 //! The app is started from Finder, which gives it a very short PATH (no Homebrew), so the
-//! search also looks in the usual install folders. Used only by `checks.rs`.
+//! search also looks in the usual install folders. Used by `checks.rs`, and through it by
+//! `code_map.rs` (the map reads the code with the same Python).
 
 use std::path::{Path, PathBuf};
 

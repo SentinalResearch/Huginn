@@ -1,7 +1,7 @@
 //! `checks` module, Rust half: runs a program (pytest, Ruff) and collects what it printed,
 //! with a time limit so a stuck test can never hang the app.
 //!
-//! Used only by `checks.rs`. The standard library has no "wait with a timeout", so this file
+//! Used by `checks.rs` and `code_map.rs`. The standard library has no "wait with a timeout", so this file
 //! polls the process every few milliseconds instead of adding a crate for it.
 
 use std::io::Read;

@@ -101,3 +101,13 @@ html.resizing-terminal * {
 .hskip:hover {
   color: var(--ink);
 }
+
+/* Map page (design/14-map.css): the newer mockup it comes from uses a violet --brand and a
+   --voice font. The rest of the app keeps the one blue of mentor-editor.html, so on the Map
+   those tokens point at the app's own accent and reading font. */
+.map {
+  --brand: var(--accent);
+  --brand-fg: var(--accent-fg);
+  --brand-soft: var(--accent-soft);
+  --voice: var(--sans);
+}

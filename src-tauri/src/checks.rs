@@ -15,12 +15,15 @@ mod ruff;
 mod tools;
 
 use junit::{JunitCase, Outcome};
-use process::{run_with_limit, ProcessOutput};
+// Shared with the `code_map` module, which runs the same Python to read the project's code.
+pub use process::{run_with_limit, ProcessOutput};
 pub use ruff::Problem;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tools::{find_python, find_ruff, Python};
+use tools::find_ruff;
+// Shared with `code_map` too: the map must read the code with the Python the tests use.
+pub use tools::{find_python, Python};
 
 /// Longest a test run may take before it is stopped. Learner projects finish in seconds;
 /// two minutes means something waits or loops forever.

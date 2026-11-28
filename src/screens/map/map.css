@@ -1,0 +1,72 @@
+/*
+ * Map screen: states the design's Map tab does not show (it only shows a finished example).
+ * Same tokens and sizes as src/styles/design/14-map.css.
+ */
+
+/* The design puts 28 px above the "data" heading with an inline style; here it is a class. */
+.mfile.mdata {
+  margin-top: 28px;
+}
+
+/* A test before any test run: a grey ring instead of the design's green or red dot. */
+.mnode.test.unrun::before {
+  background: none;
+  border: 1.2px solid var(--faint);
+  box-sizing: border-box;
+}
+.medges path.test.on.unrun {
+  stroke: var(--faint);
+}
+
+/* A test box is a button here (it can be picked); keep the design's quiet look. */
+.mnode.test {
+  cursor: pointer;
+}
+
+/* Notes under the heading: tests not run, files that could not be read. */
+.mnotes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: -8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mute);
+}
+.mnotes p {
+  margin: 0;
+}
+.mnotes code {
+  font-size: 12px;
+  line-height: 16px;
+}
+.mnotes button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent-fg);
+  cursor: pointer;
+}
+.mnotes button:disabled {
+  color: var(--mute);
+  cursor: default;
+}
+
+/* In place of the diagram: reading, nothing yet, or why it failed. */
+.mempty {
+  margin: 0;
+  padding: 48px 24px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--sub);
+  text-align: center;
+}
+
+/* Many files: the columns keep their width and the page scrolls sideways, instead of squeezing. */
+.mcanvas {
+  min-width: min-content;
+}

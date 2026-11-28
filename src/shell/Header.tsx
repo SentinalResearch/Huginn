@@ -3,11 +3,14 @@
  * navigation and status", class `hd2`).
  *
  *   start    nothing but empty space (macOS draws the traffic lights)
- *   plan     project name · "Planning" · "Skip planning" (first plan), or [Plan | Code | Project]
+ *   plan     project name · "Planning" · "Skip planning" (first plan), or [Plan | Code | Map | Project]
  *            once it has one. "Skip planning" is the way out when the Planner model is down or
  *            keeps failing: it goes to Code without a plan (planning is offered again next time).
- *   code     project ▾ · [Plan | Code | Project]   [ Search files, run a command, ask ⌘P ]   milestones · run/tests · mentor
- *   project  project ▾ · [Code | Project]   [ search ]
+ *   code     project ▾ · [Plan | Code | Map | Project]   [ Search files, run a command, ask ⌘P ]   milestones · run/tests · mentor
+ *   map      project ▾ · [Plan | Code | Map | Project]   [ search ]   (how the code connects)
+ *   project  project ▾ · [Plan | Code | Map | Project]   [ search ]
+ *
+ * Without a plan the nav leaves out Plan: [Code | Map | Project].
  *   close    project name
  *
  * A gear at the far right opens Settings (models, help level) on every screen but Settings
@@ -19,7 +22,7 @@
  */
 import { useEffect, useRef } from "react";
 
-export type Screen = "start" | "plan" | "code" | "project" | "close" | "settings";
+export type Screen = "start" | "plan" | "code" | "map" | "project" | "close" | "settings";
 
 /** Id of the element the code screen renders its header controls into. */
 export const HEADER_CODE_SLOT = "hdr-code-slot";
@@ -42,6 +45,12 @@ export interface HeaderProps {
   onOpenSettings: () => void;
 }
 
+/** The header's switch between the main screens, with and without a plan (no plan: no Plan tab). */
+const NAV_WITH_PLAN = ["plan", "code", "map", "project"] as const;
+const NAV_WITHOUT_PLAN = ["code", "map", "project"] as const;
+/** What each switch tab says. */
+const NAV_LABELS: Record<(typeof NAV_WITH_PLAN)[number], string> = { plan: "Plan", code: "Code", map: "Map", project: "Project" };
+
 /** Fills each milestone segment from 0 to its progress, like the mockup's `fill()`, so changes animate. */
 function useGrowingWidths(values: number[]) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -57,8 +66,8 @@ function useGrowingWidths(values: number[]) {
 
 export function Header(props: HeaderProps) {
   const { screen } = props;
-  const afterPlanning = screen === "code" || screen === "project";
-  // The Plan | Code | Project switch shows after planning, and on Plan itself once a plan exists
+  const afterPlanning = screen === "code" || screen === "map" || screen === "project";
+  // The Plan | Code | Map | Project switch shows after planning, and on Plan itself once a plan exists
   // (coming back to change it). The very first planning shows only the "Planning" label.
   const showNav = afterPlanning || (screen === "plan" && props.hasPlan);
   const segsRef = useGrowingWidths(props.milestones);
@@ -89,7 +98,7 @@ export function Header(props: HeaderProps) {
           )}
           {showNav && (
             <nav className="hnav">
-              {(props.hasPlan ? (["plan", "code", "project"] as const) : (["code", "project"] as const)).map((target) => (
+              {(props.hasPlan ? NAV_WITH_PLAN : NAV_WITHOUT_PLAN).map((target) => (
                 <a
                   key={target}
                   href={`#${target}`}
@@ -99,7 +108,7 @@ export function Header(props: HeaderProps) {
                     props.onNavigate(target);
                   }}
                 >
-                  {target === "plan" ? "Plan" : target === "code" ? "Code" : "Project"}
+                  {NAV_LABELS[target]}
                 </a>
               ))}
             </nav>

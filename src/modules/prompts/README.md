@@ -18,6 +18,7 @@ From `src/modules/prompts` (index.ts):
 | `hintLadderPrompt(request)` | Four graded hints as JSON. The last rung is said in words in learning mode; a fix must make the failing test pass. |
 | `anotherWayPrompt(request)` | One better way to write lines just changed, as JSON. Never a bug fix; keeps every return. |
 | `planChatSystemPrompt`, `planJsonSystemPrompt`, `planJsonUserMessage` (planning.ts) | The Plan screen's spoken reply and its plan JSON. The JSON names a pytest test per task, keeps ids and finished tasks, and follows what the chat just said. |
+| `lineNotesPrompt(request)`, `CODE_MAP_PROMPTS_VERSION` (codeMap.ts) | The Map page's line notes: a one-sentence summary of a function and a short note per line worth explaining, as JSON with real file line numbers. Never fixes the code. |
 | `plannerSystemPrompt(context)` | The Planner's instructions plus the open file: small scope, clear finish lines. |
 | `fileReminder(context)` | A line added to the newest question: the Mentor already has the file, so it must not ask for it. |
 | `trimCode(code)`, `MAX_CONTEXT_CHARS` | Cuts long files to about 3k tokens, marking the cut. |
@@ -46,4 +47,4 @@ const system = mentorSystemPrompt({ fileName: "habits.py", language: "Python", c
 
 ## Tests
 
-`prompts.test.ts`.
+`prompts.test.ts`, `planning.test.ts`, `codeMap.test.ts`.

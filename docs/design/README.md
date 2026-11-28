@@ -27,3 +27,13 @@ When the mockup and the app differ, the mockup wins, unless the difference comes
   the module that owns their feature.
 
 Copy class names and values from the mockup where you can, so the two stay easy to compare.
+
+## The Map page
+
+The Map page (Plan · Code · **Map** · Project) is not in `mentor-editor.html`. It comes from the
+newer "Huginn: design directions" mockup (claude.ai artifact `RrKmj1Fd7kSDnSRLj3LLxt`, Map tab):
+the diagram of the whole project, the picked function line by line with notes ("Concept 2"),
+and its facts on the right. Its CSS is copied into `src/styles/design/14-map.css` (with the
+few scoping changes listed at the top of that file). That mockup uses a violet brand colour;
+the app keeps the blue of `mentor-editor.html`, so `src/styles/app.css` points the Map's
+`--brand` tokens at `--accent`.

@@ -1,7 +1,7 @@
 /**
  * Screens: what every screen receives from App.tsx.
  *
- * FOUNDATION CONTRACT. Each screen lives in its own folder (start, plan, code, project, close)
+ * FOUNDATION CONTRACT. Each screen lives in its own folder (start, plan, code, map, project, close)
  * and is drawn inside the stage under the header. Screens are kept mounted and shown with the
  * design's `.view.on` class, so state (an open terminal, a chat) survives switching screens.
  */
