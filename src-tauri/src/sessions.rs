@@ -12,7 +12,11 @@
 //! chats and timings are personal learning data and stay on this Mac (design doc: "personal
 //! learning data stays local"), while the plan, which belongs with the code, stays in the project.
 //!
+//! Saving before quitting (the UI saves a moment after each change): see quit.rs.
+//!
 //! All rusqlite calls are in this file. Full module docs: src/modules/sessions/README.md.
+
+pub mod quit;
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;

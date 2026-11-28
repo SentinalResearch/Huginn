@@ -3,6 +3,7 @@
  * The only file in this module that talks to Tauri.
  */
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 /** Totals for a project, as Rust's `sessions::SessionStats` sends them. */
 export interface SessionStats {
@@ -31,4 +32,20 @@ export function touchSession(root: string): Promise<void> {
 /** Number of sessions and time worked on `root`. */
 export function sessionStats(root: string): Promise<SessionStats> {
   return invoke<SessionStats>("session_stats", { root });
+}
+
+/** The event Rust sends when the app is about to quit (src-tauri/src/sessions/quit.rs). */
+const WILL_QUIT_EVENT = "app-will-quit";
+
+/**
+ * Calls `handler` when the app is about to quit. Resolves to a function that stops listening.
+ * Outside Tauri (tests, a browser) nothing ever calls it.
+ */
+export function onAppWillQuit(handler: () => void): Promise<() => void> {
+  return listen(WILL_QUIT_EVENT, handler);
+}
+
+/** Tells Rust everything is saved, so the app quits now. */
+export function readyToQuit(): Promise<void> {
+  return invoke<void>("app_ready_to_quit");
 }

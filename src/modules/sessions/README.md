@@ -34,6 +34,8 @@ From `src/modules/sessions` (index.ts):
 | --- | --- |
 | `loadState(root, key)` | Saved state for a project, or null. Never throws. |
 | `saveStateSoon(root, key, value)` | Saves a moment later; quick changes become one write. |
+| `flushStateSaves()` | Writes every waiting save now. App calls it before switching or closing a project. |
+| `useSaveBeforeQuit()` | Hook, used once in App.tsx: when the app is about to quit, writes every waiting save, then lets it quit. |
 | `STATE_KEYS` | The keys above. |
 | `useWorkSession(root)` | Hook, used once in App.tsx: logs work while a project is open. |
 | `sessionStats(root)` | `{ sessions, totalSeconds, lastStart }`. |
@@ -43,7 +45,11 @@ From `src/modules/sessions` (index.ts):
 
 - **Rust** `src-tauri/src/sessions.rs` (rusqlite): tables `project_state` (root, key, json) and
   `work_session` (root, started, last_seen).
-- **UI** (this folder): `api.ts` wraps the commands; `state.ts` adds JSON and debounced saving.
+- **Rust** `src-tauri/src/sessions/quit.rs`: holds a quit (⌘Q, the menu, closing the window),
+  sends `app-will-quit`, and quits when the UI answers `app_ready_to_quit`, or after 1.5 s at the
+  latest, so a stuck UI can never keep the app open.
+- **UI** (this folder): `api.ts` wraps the commands and the event; `state.ts` adds JSON and
+  debounced saving; `useSaveBeforeQuit.ts` answers the quit.
 
 | Command | Input | Output |
 | --- | --- | --- |
@@ -51,6 +57,9 @@ From `src/modules/sessions` (index.ts):
 | `session_state_set` | `{ root, key, json }` | nothing |
 | `session_touch` | `{ root }` | nothing |
 | `session_stats` | `{ root }` | `{ sessions, totalSeconds, lastStart }` |
+| `app_ready_to_quit` | nothing | nothing (the app quits) |
+
+Event from Rust: `app-will-quit` (no payload): save now, then call `app_ready_to_quit`.
 
 ## Example
 

@@ -52,6 +52,16 @@ pub fn run() {
         .manage(model_stream::StreamCancels::default())
         // Shared state: the session database (chats, tabs, work time), opened on first use.
         .manage(sessions::SessionStore::default())
+        // Shared state: whether a quit is under way (sessions/quit.rs).
+        .manage(sessions::quit::QuitState::default())
+        // Closing the window quits the app; first let the UI save (sessions/quit.rs).
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if sessions::quit::begin(tauri::Manager::app_handle(window), 0) {
+                    api.prevent_close();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             files::list_dir,
             files::read_file,
@@ -89,14 +99,23 @@ pub fn run() {
             sessions::session_state_set,
             sessions::session_touch,
             sessions::session_stats,
+            sessions::quit::app_ready_to_quit,
             terminal::terminal_open,
             terminal::terminal_write,
             terminal::terminal_resize,
             terminal::terminal_close,
             terminal::terminal_shell_name,
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to start Huginn");
+        .build(tauri::generate_context!())
+        .expect("failed to start Huginn")
+        // ⌘Q and Huginn ▸ Quit: first let the UI save (sessions/quit.rs).
+        .run(|app, event| {
+            if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
+                if sessions::quit::begin(app, code.unwrap_or(0)) {
+                    api.prevent_exit();
+                }
+            }
+        });
 }
 
 /// Hands the main window to `window_buttons` (macOS). Runs in `setup`, on the main thread.

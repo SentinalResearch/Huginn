@@ -37,7 +37,7 @@ import {
 } from "./modules/project_space";
 import { useChecks } from "./modules/checks";
 import { gitEnsureRepo } from "./modules/git";
-import { useWorkSession } from "./modules/sessions";
+import { flushStateSaves, useSaveBeforeQuit, useWorkSession } from "./modules/sessions";
 import { Header, Screen } from "./shell/Header";
 import { AppearanceSection } from "./shell/AppearanceSection";
 import { useAppearance } from "./shell/useAppearance";
@@ -102,6 +102,8 @@ export default function App() {
   const checks = useChecks(project?.root ?? null);
   // Logs work time while a project is open (Project page "Time", Close page "sessions").
   useWorkSession(project?.root ?? null);
+  // Writes the chats' and tabs' waiting saves before the app quits.
+  useSaveBeforeQuit();
 
   // Ghost text reads the newest model settings and plan through these refs (it is registered once).
   const modelsRef = useRef(models);
@@ -156,6 +158,8 @@ export default function App() {
 
   /** Makes `root` the open project and loads its plan. Remembers it in Recent. */
   const openProject = useCallback(async (root: string, then?: Screen) => {
+    // The open project's waiting saves (chat, tabs) are written before another one opens.
+    await flushStateSaves();
     // Every project uses git (commits are checkpoints; markers, gutter and Commit page need it).
     // Starts it for a folder that has none; a failure only means fewer git features, so it's logged.
     await gitEnsureRepo(root)
@@ -269,6 +273,7 @@ export default function App() {
           {...shared}
           active={screen === "close"}
           onCloseProject={() => {
+            void flushStateSaves();
             setProject(null);
             setPlan(null);
             navigate("start");
