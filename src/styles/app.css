@@ -28,11 +28,18 @@ body {
   box-shadow: none;
 }
 
-/* macOS draws the traffic lights over the top-left of the header (titleBarStyle "Overlay" in
-   tauri.conf.json). The mockup's own .lights are 3 x 12 px dots with 8 px gaps, so we keep the
-   same 64 px of room, plus 8 px to the first item, without drawing fake lights. */
+/* macOS draws the real traffic lights over the top-left of the header (titleBarStyle "Overlay"
+   in tauri.conf.json), placed like Safari's by "trafficLightPosition": x 18, y 22, which centres
+   the 14 px buttons on the 44 px header's middle line. The three buttons sit 20 px apart, so they
+   end at 18 + 2 x 20 + 14 = 72 px; the header keeps the design's 16 px gap after them (88 px).
+   macOS shows hover symbols (×, −, +) and the full-screen menu on its own buttons. */
 .hd2 .hl {
-  padding-left: 72px;
+  padding-left: 88px;
+}
+
+/* In full screen macOS hides the buttons, so the room for them goes too (shell/useFullscreen.ts). */
+html.fullscreen .hd2 .hl {
+  padding-left: 0;
 }
 
 /* Hidden attribute must win over the design's display rules (e.g. `.view` panels kept mounted). */

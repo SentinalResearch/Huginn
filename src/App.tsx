@@ -26,6 +26,7 @@ import { useWorkSession } from "./modules/sessions";
 import { Header, Screen } from "./shell/Header";
 import { AppearanceSection } from "./shell/AppearanceSection";
 import { useAppearance } from "./shell/useAppearance";
+import { useFullscreen } from "./shell/useFullscreen";
 import { RecentProject, addRecent, loadRecent, saveRecent } from "./shell/recentProjects";
 import { StartScreen } from "./screens/start";
 import { PlanScreen } from "./screens/plan";
@@ -47,6 +48,8 @@ function folderName(path: string): string {
 
 export default function App() {
   const { mode, setMode, theme } = useAppearance();
+  // No room for the window buttons in full screen, where macOS hides them.
+  useFullscreen();
   const models = useModelSettings();
   const [screen, setScreen] = useState<Screen>("start");
   // Where Settings returns to when closed.
