@@ -10,7 +10,9 @@ use serde::Serialize;
 
 pub mod manage;
 use std::fs;
+use std::io::Write;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Folder names the file tree never shows. `.git` is git's internal data, not project code,
 /// and showing it would only confuse a learner.
@@ -65,16 +67,55 @@ pub fn read_file(path: String) -> Result<String, String> {
 
 /// Saves `contents` to the file at `path`, replacing what was there.
 ///
-/// Side effect: writes to disk, creating any missing parent folders.
+/// The save is all-or-nothing: the text goes into a hidden file next to the target first, which
+/// then takes the target's place in one step (a rename). Anyone reading the file, or the app after
+/// a crash or power cut, sees either the old contents or the new ones, never half of each. A plain
+/// `fs::write` empties the file before writing, and a half-written `project.plan.json` used to
+/// look like "no plan yet", so the next save replaced the person's plan with a new one.
+///
+/// Side effect: writes to disk, creating any missing parent folders. The file keeps its
+/// permissions (an executable script stays executable).
 /// Errors: a folder cannot be created or the file is not writable.
 #[tauri::command]
 pub fn write_file(path: String, contents: String) -> Result<(), String> {
+    let target = Path::new(&path);
     // Create missing folders first: the Plan screen creates planned files such as
     // tests/test_habits.py before the tests/ folder exists.
-    if let Some(parent) = Path::new(&path).parent() {
+    if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("Cannot create folder {}: {e}", parent.display()))?;
     }
-    fs::write(&path, contents).map_err(|e| format!("Cannot save {path}: {e}"))
+    // A rename would replace a symbolic link with a plain file, so links are written through.
+    let is_link = fs::symlink_metadata(target).map(|m| m.file_type().is_symlink()).unwrap_or(false);
+    if is_link {
+        return fs::write(target, contents).map_err(|e| format!("Cannot save {path}: {e}"));
+    }
+    write_whole(target, &contents).map_err(|e| format!("Cannot save {path}: {e}"))
+}
+
+/// Counts temporary files made by this app run, so two saves at once never share one.
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// Writes `contents` to a temporary file beside `target`, then renames it over `target`.
+/// Why: see `write_file`. The temporary file is removed again if anything fails.
+fn write_whole(target: &Path, contents: &str) -> std::io::Result<()> {
+    let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let number = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    // Hidden (leading dot) and in the same folder: a rename is only one step within one disk.
+    let temporary = target.with_file_name(format!(".{name}.huginn-save-{}-{number}", std::process::id()));
+    let result = (|| {
+        let mut file = fs::File::create(&temporary)?;
+        file.write_all(contents.as_bytes())?;
+        // Make sure the bytes are on disk before the rename makes them the real file.
+        file.sync_all()?;
+        if let Ok(old) = fs::metadata(target) {
+            fs::set_permissions(&temporary, old.permissions())?;
+        }
+        fs::rename(&temporary, target)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
 }
 
 // Tests double as examples of how each command behaves.
@@ -118,6 +159,40 @@ mod tests {
         write_file(file.clone(), "print('hi')\n".to_string()).unwrap();
 
         assert_eq!(read_file(file).unwrap(), "print('hi')\n");
+    }
+
+    #[test]
+    fn write_file_never_shows_a_half_written_file() {
+        // A reader checks the file over and over while it is saved again and again. Every read
+        // must see the whole contents: before this was fixed, almost every read saw a cut file.
+        let dir = tempfile::tempdir().unwrap();
+        let file = path_in(&dir, "project.plan.json");
+        let contents = "x".repeat(2_000_000);
+        write_file(file.clone(), contents.clone()).unwrap();
+        let reader_file = file.clone();
+        let reader = std::thread::spawn(move || {
+            (0..500).filter(|_| fs::read_to_string(&reader_file).map(|t| t.len()).unwrap_or(0) != 2_000_000).count()
+        });
+        for _ in 0..20 {
+            write_file(file.clone(), contents.clone()).unwrap();
+        }
+        assert_eq!(reader.join().unwrap(), 0, "a read saw a half-written file");
+        // No temporary files are left behind.
+        let names: Vec<_> = fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names, vec![std::ffi::OsString::from("project.plan.json")]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_file_keeps_the_file_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let file = path_in(&dir, "run.sh");
+        write_file(file.clone(), "echo hi\n".to_string()).unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+        write_file(file.clone(), "echo bye\n".to_string()).unwrap();
+        assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o755);
+        assert_eq!(read_file(file).unwrap(), "echo bye\n");
     }
 
     #[test]

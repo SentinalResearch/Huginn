@@ -47,7 +47,7 @@ Commands between them:
 | --- | --- | --- |
 | `list_dir` | `{ path }` | `DirEntry[]` = `{ name, path, isDir }` |
 | `read_file` | `{ path }` | file text |
-| `write_file` | `{ path, contents }` | nothing |
+| `write_file` | `{ path, contents }` | nothing. All or nothing: the text goes to a hidden file beside the target, which then replaces it in one rename, so a reader or a crash never sees half a file. |
 | `create_dir` | `{ path }` | nothing (fails if it exists) |
 | `rename_path` | `{ from, to }` | nothing (fails if `to` exists) |
 | `trash_path` | `{ path }` | nothing |
