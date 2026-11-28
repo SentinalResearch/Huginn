@@ -81,7 +81,7 @@
 /* Right-click menu (TreeMenu.tsx): a small macOS-style menu at the pointer. */
 .tmenu {
   position: fixed;
-  z-index: 40;
+  z-index: 1000; /* Above every panel, sheet and the terminal. */
   min-width: 200px;
   margin: 0;
   padding: 4px;

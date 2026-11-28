@@ -7,8 +7,15 @@
  * On a file, "new" items go in the file's folder; on a folder, inside it; on empty space, at the
  * project's top. Rename and Trash only show for an item. Esc, a click elsewhere or scrolling
  * closes it. Copying uses the system clipboard.
+ *
+ * The menu is drawn into `document.body` through a React portal, not inside the file tree.
+ * Inside the tree it lived in the sidebar's stacking layer, so the Terminal panel (a later,
+ * higher layer) covered its lower rows. After it is drawn once it is measured and moved with
+ * placeMenu (menuPosition.ts) so it flips up or left instead of running off the window.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { placeMenu } from "./menuPosition";
 import { relativePath } from "./paths";
 import { folderOf, useTree } from "./treeState";
 
@@ -19,6 +26,16 @@ export function TreeMenu() {
   const tree = useTree();
   const ref = useRef<HTMLUListElement>(null);
   const menu = tree.menu;
+  // Where the menu is drawn; null until it has been measured, so it never flashes off screen.
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+
+  // Measure before the browser paints, then move the menu so all of it is visible.
+  useLayoutEffect(() => {
+    if (!menu || !ref.current) return setPlace(null);
+    const size = ref.current.getBoundingClientRect();
+    const pointer = { x: menu.x, y: menu.y, width: size.width, height: size.height };
+    setPlace(placeMenu(pointer, { width: window.innerWidth, height: window.innerHeight }));
+  }, [menu]);
 
   useEffect(() => {
     if (!menu) return;
@@ -66,8 +83,9 @@ export function TreeMenu() {
     if (actions.openInTerminal) items.push({ label: "Open in Terminal", run: () => actions.openInTerminal?.(folder) });
   }
 
-  return (
-    <ul className="tmenu" ref={ref} role="menu" style={{ left: menu.x, top: menu.y }}>
+  const style = place ?? { left: menu.x, top: menu.y, visibility: "hidden" as const };
+  return createPortal(
+    <ul className="tmenu" ref={ref} role="menu" style={style}>
       {items.map((item, index) =>
         item === "divider" ? (
           <li key={`d${index}`} className="sep" role="separator" />
@@ -85,6 +103,7 @@ export function TreeMenu() {
           </li>
         ),
       )}
-    </ul>
+    </ul>,
+    document.body,
   );
 }

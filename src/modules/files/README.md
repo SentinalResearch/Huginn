@@ -35,7 +35,9 @@ From `src/modules/files` (index.ts):
   `treeState.ts` (shared tree state), `NameField.tsx` (the inline name field, like Zed's: Enter
   or clicking away confirms, Esc cancels, renames select the name without its extension),
   `TreeMenu.tsx` (the right-click menu: New File, New Folder, Rename, Move to Trash, Copy Path,
-  Copy Relative Path, Reveal in Finder, Open in Terminal) and `newName.ts` (name checks);
+  Copy Relative Path, Reveal in Finder, Open in Terminal; drawn into `document.body` so no
+  panel covers it, and moved by `menuPosition.ts` so it flips up or left to stay on screen) and
+  `newName.ts` (name checks);
   `QuickOpen.tsx` is the ⌘P sheet, using `allFiles.ts` (recursive listing) and `fuzzy.ts`
   (matching). `files.css` styles the few states the design does not show.
 
