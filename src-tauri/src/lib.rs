@@ -102,7 +102,13 @@ fn place_window_buttons(app: &tauri::App) {
     let Ok(pointer) = window.ns_window() else { return };
     // SAFETY: Tauri returns a live NSWindow pointer, and setup runs on the main thread.
     let ns_window = unsafe { &*(pointer as *const objc2_app_kit::NSWindow) };
-    window_buttons::keep_in_header(ns_window);
+    // Tell the UI how far to slide the header when macOS's full-screen title bar slides in
+    // (src/shell/useFullscreen.ts listens). A failed emit only means the header doesn't slide.
+    let handle = app.handle().clone();
+    window_buttons::keep_in_header(ns_window, move |slide| {
+        use tauri::Emitter;
+        let _ = handle.emit("titlebar-reveal", slide);
+    });
 }
 
 /// Other platforms draw their own window buttons; nothing to do.

@@ -42,6 +42,23 @@ html.fullscreen .hd2 .hl {
   padding-left: 0;
 }
 
+/* Full screen, mouse at the top: macOS slides in its (now see-through) title bar with the
+   buttons. The whole window slides down by --reveal, so the buttons land in the header's row,
+   and the header makes room for them again, like Safari's address bar. Timing roughly matches
+   macOS's own slide. See shell/useFullscreen.ts and src-tauri/src/window_buttons/full_screen.rs. */
+html.fullscreen .win {
+  transform: translateY(var(--reveal, 0px));
+  transition: transform 180ms ease-out;
+}
+
+html.fullscreen .hd2 .hl {
+  transition: padding-left 180ms ease-out;
+}
+
+html.fullscreen.revealed .hd2 .hl {
+  padding-left: 88px;
+}
+
 /* Hidden attribute must win over the design's display rules (e.g. `.view` panels kept mounted). */
 [hidden] {
   display: none !important;

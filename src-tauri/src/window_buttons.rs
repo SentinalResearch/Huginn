@@ -1,5 +1,5 @@
 //! Window buttons (macOS only): keeps the red, yellow and green buttons centred in the app's
-//! 44 px header, like Safari, and leaves them to macOS in full screen.
+//! 44 px header, like Safari, in a window and in full screen.
 //!
 //! Why our own code instead of Tauri's `trafficLightPosition` setting: Tauri moves the buttons
 //! only when the window's own view redraws. macOS puts them back in their default place on
@@ -12,12 +12,16 @@
 //!   up with the header's text and controls.
 //! - It watches the buttons' frames. Whenever macOS moves them, they are put back at once,
 //!   before anything is drawn, so they never visibly move.
-//! - In full screen it does nothing: macOS shows its own title bar, with the buttons, when the
-//!   mouse reaches the top of the screen, as in every other Mac app.
+//! - In full screen macOS slides its own title bar in at the top when the mouse gets there.
+//!   `full_screen.rs` makes that bar see-through and tells the UI how far it came down, so the
+//!   header slides down with it and the buttons show inside the header's row, like Safari's
+//!   address bar, rather than on a strip of their own.
 //!
 //! Depends on: AppKit through the objc2 crates (the same ones Tauri itself uses). Called once,
 //! from `lib.rs`, when the main window is created. The header's room for the buttons is in
 //! `src/styles/app.css`.
+
+mod full_screen;
 
 use std::ptr::NonNull;
 
@@ -26,12 +30,12 @@ use objc2_app_kit::{NSView, NSViewFrameDidChangeNotification, NSWindow, NSWindow
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue};
 
 /// Left edge of the red button, from the window's left edge (points). Safari uses about this.
-const BUTTONS_X: f64 = 18.0;
+pub(crate) const BUTTONS_X: f64 = 18.0;
 /// Height of the app's header (points), `.hd2` in the design. The buttons' middle goes on its
 /// middle line, so they line up with the project name, the Plan/Code/Project switch and search.
-const HEADER_HEIGHT: f64 = 44.0;
+pub(crate) const HEADER_HEIGHT: f64 = 44.0;
 /// Distance between the left edges of neighbouring buttons (points), macOS's own spacing.
-const BUTTON_SPACING: f64 = 20.0;
+pub(crate) const BUTTON_SPACING: f64 = 20.0;
 /// Frames closer than this (points) count as already in place. Stops the frame observers below
 /// from re-placing forever over rounding.
 const CLOSE_ENOUGH: f64 = 0.25;
@@ -42,7 +46,11 @@ const CLOSE_ENOUGH: f64 = 0.25;
 /// calls it from Tauri's `setup`, which runs there. Errors: none; if the window has no buttons
 /// (it never happens for our window) nothing is done.
 /// Side effects: moves the buttons and registers frame observers that last until the app quits.
-pub fn keep_in_header(window: &NSWindow) {
+///
+/// `on_reveal` is called (on the main thread) with how far, in points, the header should move
+/// down because macOS's full-screen title bar slid in; 0 when it is gone.
+pub fn keep_in_header(window: &NSWindow, on_reveal: impl Fn(f64) + 'static) {
+    full_screen::set_reveal_listener(on_reveal);
     place(window);
     watch(window);
 }
@@ -54,12 +62,19 @@ pub fn keep_in_header(window: &NSWindow) {
 /// out from the top, so the old trick of only making the title bar taller no longer moved the
 /// buttons down; measuring in the window works whichever way the views are laid out.
 fn place(window: &NSWindow) {
-    if window.styleMask().contains(NSWindowStyleMask::FullScreen) {
-        return; // Full screen: macOS owns the title bar; see the file header.
-    }
     let buttons = [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton]
         .map(|kind| window.standardWindowButton(kind));
     let [Some(close), Some(minimize), Some(zoom)] = buttons else { return };
+    if window.styleMask().contains(NSWindowStyleMask::FullScreen) {
+        // In full screen macOS moves the buttons into a window of their own (the bar).
+        // If some macOS version kept them in our own window, there is no bar to fit.
+        let is_bar = |bar: &NSWindow| !std::ptr::eq(bar, window);
+        if let Some(bar) = close.window().filter(|bar| is_bar(bar)) {
+            full_screen::fit_bar(&bar, [&close, &minimize, &zoom]);
+        }
+        return;
+    }
+    full_screen::report_gone();
     // The title bar's views must reach the header's bottom edge, or the moved buttons are cut off.
     let (Some(holder), Some(container)) = (parent_of(&close), title_bar_container(&close)) else { return };
     hang_from_top(&container, window.frame().size.height, HEADER_HEIGHT);
@@ -72,7 +87,7 @@ fn place(window: &NSWindow) {
 
 /// Moves one button so its left edge is at `left` and its middle at `middle_y`, both in window
 /// coordinates. Does nothing when it is already there.
-fn move_button(button: &NSView, left: f64, middle_y: f64) {
+pub(crate) fn move_button(button: &NSView, left: f64, middle_y: f64) {
     let Some(holder) = parent_of(button) else { return };
     let frame = button.frame();
     let in_window = holder.convertRect_toView(frame, None);
@@ -89,7 +104,7 @@ fn move_button(button: &NSView, left: f64, middle_y: f64) {
 }
 
 /// The view a button sits in.
-fn parent_of(view: &NSView) -> Option<objc2::rc::Retained<NSView>> {
+pub(crate) fn parent_of(view: &NSView) -> Option<objc2::rc::Retained<NSView>> {
     // SAFETY: `superview` only reads AppKit's view tree; we are on the main thread.
     unsafe { view.superview() }
 }
