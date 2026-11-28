@@ -1,16 +1,272 @@
 /**
- * Screen: Code: full-width editor; Files, Terminal and Mentor panels dock around it; footer bar. Owner: Agent C.
+ * Screen: Code, where people spend most of their time (mockup `#v-code` in
+ * docs/design/mentor-editor.html). A full-width editor with panels docked around it:
  *
- * PLACEHOLDER from the foundation. The owner replaces this with the screen from
- * docs/design/mentor-editor.html (section id "v-code"), keeping the props contract in
- * src/screens/types.ts.
+ *   ┌ header: … [▶ Run | 4/5 •] | (Mentor •)  ← HeaderControls, portalled into the header ┐
+ *   ├────────┬──────────────────────────────────────────────┬──────────────┤
+ *   │ Files  │ file tabs ……………………… project › file › function │ Mentor       │
+ *   │ ⌘B     │ code (Monaco, ghost text)              (nudge)│ ⌘J           │
+ *   │        ├──────────────────────────────────────────────┤              │
+ *   │        │ Terminal ⌘`                                   │              │
+ *   ├────────┴──────────────────────────────────────────────┴──────────────┤
+ *   │ footer: Files  Terminal 1 failed          main  Python 3.12  Ln, Col  UTF-8 │
+ *   └──────────────────────────────────────────────────────────────────────┘
+ *
+ * This file only wires the parts together; each part has its own file in this folder:
+ * usePanels (room for panels), useOpenFiles (tabs, save, apply), useProjectStatus (git and
+ * Python), useMentorNote (pip, note, nudge), useCodeKeys (shortcuts), CodeArea (tabs, editor,
+ * nudge), HeaderControls, StatusFooter, FilesPanel. The Terminal, Mentor, Commit and quick
+ * open panels come from their modules.
+ *
+ * The screen stays mounted when another screen shows (`active` false), so open panels, tabs,
+ * the shell and the chat all survive. Panels and sheets are drawn next to the view, inside the
+ * stage, because the view itself moves to make room for them.
  */
-import type { CodeScreenProps } from "../types";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CodeScreenProps, Project } from "../types";
+import { enclosingSymbol, languageFor, modelText } from "../../modules/editor";
+import { DirEntry, QuickCommand, QuickOpen, baseName, relativePath } from "../../modules/files";
+import { CommitSheet, gitHeadText, markerFor } from "../../modules/git";
+import { TerminalCommand, TerminalSheet, shellQuote } from "../../modules/terminal";
+import { MentorSheet } from "../../modules/mentor_chat";
+import type { CodeContext } from "../../modules/prompts";
+import { usePanels } from "./usePanels";
+import { useOpenFiles } from "./useOpenFiles";
+import { useProjectStatus } from "./useProjectStatus";
+import { useMentorNote } from "./useMentorNote";
+import { useCodeKeys } from "./useCodeKeys";
+import { laterMilestoneOf } from "./milestoneGroups";
+import { runFileCommand } from "./runCommand";
+import { CodeArea } from "./CodeArea";
+import { HeaderControls } from "./HeaderControls";
+import { StatusFooter } from "./StatusFooter";
+import { FilesPanel } from "./FilesPanel";
+import { NoProject } from "./EmptyStates";
+import "./codeScreen.css";
 
-export function CodeScreen({ active }: CodeScreenProps) {
-  return (
-    <section className={`view${active ? " on" : ""}`} id="v-code" aria-hidden={!active}>
-      <div style={{ padding: 48 }} className="muted">CodeScreen is being built.</div>
-    </section>
+/** Names shown for Monaco language ids, for the Mentor's context. */
+const LANGUAGE_NAMES: Record<string, string> = { python: "Python", markdown: "Markdown", json: "JSON", plaintext: "Plain text" };
+
+/** The Code screen. Props: see `CodeScreenProps` in src/screens/types.ts. */
+export function CodeScreen(props: CodeScreenProps) {
+  const { active, project } = props;
+  if (!project) {
+    return (
+      <section className={`view${active ? " on" : ""}`} id="v-code" aria-hidden={!active}>
+        <NoProject onStart={() => props.navigate("start")} />
+      </section>
+    );
+  }
+  // Keyed by folder: a new project starts with fresh tabs, panels, shell and chat.
+  return <ProjectCode key={project.root} {...props} project={project} />;
+}
+
+/** The Code screen's props once a project is open. */
+type ProjectCodeProps = CodeScreenProps & { project: Project };
+
+/** Everything the screen draws once a project is open. */
+function ProjectCode(props: ProjectCodeProps) {
+  const { active, project, plan, checks, theme, models } = props;
+  const root = project.root;
+  const { panels, toggle, set } = usePanels(active);
+  const status = useProjectStatus(root);
+  const kindOf = useCallback(
+    (path: string) => (status.statuses ? (status.statuses.find((s) => s.path === path)?.status ?? null) : undefined),
+    [status.statuses],
   );
+  const headText = useCallback((path: string) => gitHeadText(root, path), [root]);
+  const files = useOpenFiles(kindOf, headText);
+  const note = useMentorNote(panels.mentor);
+  const [cursor, setCursor] = useState({ line: 1, column: 1 });
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [commitOpen, setCommitOpen] = useState(false);
+  const [command, setCommand] = useState<TerminalCommand | null>(null);
+  const [mentorFocus, setMentorFocus] = useState(0);
+  const [mentorActivity, setMentorActivity] = useState<string | null>(null);
+  // A new id asks the Terminal panel to show that tab (the header's tests button uses it).
+  const [terminalTab, setTerminalTab] = useState<{ tab: "terminal" | "tests" | "problems"; id: number } | undefined>();
+
+  const current = files.current;
+  const runText = current ? runFileCommand(current.path, root, status.python.interpreter, shellQuote) : null;
+  const later = useMemo(() => (plan ? laterMilestoneOf(plan) : new Map<string, number>()), [plan]);
+  const relative = (path: string) => relativePath(path, root);
+
+  // ⌘P in App and the header's search box bump this signal (its first value is not a request).
+  const firstSignal = useRef(props.quickOpenSignal);
+  useEffect(() => {
+    if (props.quickOpenSignal !== firstSignal.current) setQuickOpen(true);
+  }, [props.quickOpenSignal]);
+
+  /** Opens the Mentor (if needed) and puts the cursor in its question box. */
+  const askMentor = useCallback(() => {
+    set("mentor", true);
+    setMentorFocus((n) => n + 1);
+  }, [set]);
+  const toggleMentor = () => (panels.mentor ? set("mentor", false) : askMentor());
+
+  /** Saves the file in front when it has changes, then runs it in the terminal. */
+  const runFile = async () => {
+    if (!current || !runText) return;
+    const text = modelText(current.path) ?? current.text;
+    if (text !== current.savedText && !(await files.saveFile(current.path, text))) return;
+    set("terminal", true);
+    setCommand({ id: Date.now(), text: runText });
+  };
+  const runTests = () => void checks.runTests();
+  const save = async () => {
+    if (await files.saveCurrent()) status.refresh();
+  };
+  const closeSheets = () => {
+    const wasOpen = quickOpen || commitOpen;
+    setQuickOpen(false);
+    setCommitOpen(false);
+    return wasOpen;
+  };
+
+  useCodeKeys(active, {
+    toggleFiles: () => toggle("files"),
+    toggleTerminal: () => toggle("terminal"),
+    toggleMentor,
+    openQuickOpen: () => setQuickOpen(true),
+    runFile: () => void runFile(),
+    runTests,
+    save: () => void save(),
+    closeSheets,
+  });
+
+  const commands: QuickCommand[] = [
+    { label: "Run tests", keys: "⌘U", run: runTests },
+    { label: "Models and settings", keys: "⌘,", run: () => props.navigate("settings") },
+    { label: "Run file", keys: "⌘R", run: () => void runFile() },
+    { label: "Toggle terminal", keys: "⌘`", run: () => toggle("terminal") },
+    { label: "Toggle files", keys: "⌘B", run: () => toggle("files") },
+    { label: "Ask the mentor", keys: "⌘J", run: askMentor },
+  ];
+
+  // The Mentor reads the open file through a ref, so each question gets the newest text.
+  const contextRef = useRef<CodeContext | null>(null);
+  contextRef.current = current ? mentorContext(current.path, modelText(current.path) ?? current.text, cursor.line) : null;
+
+  const failuresOf = (path: string) => checks.tests?.tests.filter((t) => !t.passed && t.file === relative(path)).length ?? 0;
+  const statusOf = (entry: DirEntry) => markerFor(entry.path, entry.isDir, status.statuses ?? []);
+  const laterOf = (path: string) => (later.has(relative(path)) ? "later" : "");
+  const labelFor = (path: string) => {
+    if (path === current?.path) return "editing";
+    const milestone = later.get(relative(path));
+    return milestone ? `milestone ${milestone}` : "";
+  };
+  const afterCommit = async () => {
+    const next = await status.refresh();
+    files.rebase((path) => next.find((s) => s.path === path)?.status ?? null);
+  };
+
+  return (
+    <>
+      <CodeArea
+        active={active}
+        theme={theme}
+        projectName={project.name}
+        files={files}
+        symbol={current?.path.endsWith(".py") ? enclosingSymbol(current.text, cursor.line) : null}
+        failuresOf={failuresOf}
+        onCursor={(line, column) => setCursor({ line, column })}
+        onSaved={() => void status.refresh()}
+        note={note}
+        onOpenMentor={askMentor}
+      />
+      <FilesPanel
+        open={active && panels.files}
+        root={root}
+        projectName={project.name}
+        branch={status.branch}
+        ahead={status.ahead}
+        plan={plan}
+        activePath={files.tabs.activePath}
+        onOpenFile={(path, planned) => void files.openFile(path, planned)}
+        statusOf={statusOf}
+        laterOf={laterOf}
+        treeSignal={status.treeSignal}
+        onOpenCommit={() => setCommitOpen(true)}
+      />
+      <TerminalSheet
+        cwd={root}
+        theme={theme}
+        open={active && panels.terminal}
+        onClose={() => set("terminal", false)}
+        command={command}
+        checks={checks}
+        models={models}
+        onRunFile={runText ? () => void runFile() : undefined}
+        tabSignal={terminalTab}
+        onAskMentor={askMentor}
+      />
+      <MentorSheet
+        open={active && panels.mentor}
+        onClose={() => set("mentor", false)}
+        models={models}
+        getContext={() => contextRef.current}
+        focusSignal={mentorFocus}
+        onActivity={setMentorActivity}
+        onNote={note.onNote}
+        checks={checks}
+        plan={plan}
+        lastSaved={files.lastSaved}
+        onReveal={(path, line) => void files.revealLine(path, line)}
+        onApply={(path, fromLine, toLine, text) => void files.applyEdit(path, fromLine, toLine, text)}
+      />
+      <StatusFooter
+        active={active}
+        filesOpen={panels.files}
+        terminalOpen={panels.terminal}
+        onToggleFiles={() => toggle("files")}
+        onToggleTerminal={() => toggle("terminal")}
+        failed={checks.tests?.failed ?? 0}
+        branch={status.branch}
+        pythonLabel={status.python.label}
+        interpreter={status.python.interpreter}
+        cursor={current ? cursor : null}
+        learningMode={!!plan?.learningMode}
+        error={files.error}
+      />
+      <div className={`scrim${active && (quickOpen || commitOpen) ? " on" : ""}`} id="scrim" onClick={closeSheets} />
+      <QuickOpen
+        open={active && quickOpen}
+        root={root}
+        onClose={() => setQuickOpen(false)}
+        onOpenFile={(path) => void files.openFile(path)}
+        commands={commands}
+        labelFor={labelFor}
+        preferred={files.tabs.files.map((f) => f.path)}
+      />
+      <CommitSheet
+        root={root}
+        open={active && commitOpen}
+        onClose={() => setCommitOpen(false)}
+        models={models}
+        checks={checks}
+        onCommitted={() => void afterCommit()}
+      />
+      <HeaderControls
+        active={active}
+        runName={runText && current ? baseName(current.path) : null}
+        onRun={() => void runFile()}
+        tests={checks.tests}
+        testsRunning={checks.running}
+        onShowTests={() => {
+          set("terminal", true);
+          setTerminalTab({ tab: "tests", id: Date.now() });
+        }}
+        mentorOpen={panels.mentor}
+        mentorActivity={mentorActivity}
+        onToggleMentor={toggleMentor}
+        note={note}
+      />
+    </>
+  );
+}
+
+/** What the Mentor sees of the file in front: its name, language, text and the cursor line. */
+function mentorContext(path: string, text: string, cursorLine: number): CodeContext {
+  const language = languageFor(path);
+  return { fileName: baseName(path), language: LANGUAGE_NAMES[language] ?? language, code: text, cursorLine };
 }

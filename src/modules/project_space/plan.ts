@@ -43,6 +43,8 @@ export interface Milestone {
   tasks: Task[];
   /** ISO date when it was finished, if it is. */
   doneAt?: string;
+  /** Words in `learn` to highlight (drawn with <mark>), e.g. ["lists"]. Optional; added by the Plan screen. */
+  learnMarks?: string[];
 }
 
 /** The whole plan. */
@@ -65,6 +67,15 @@ export interface Plan {
   learningMode: boolean;
   starterFiles: boolean;
   createdAt: string;
+  /** About how many one-hour sessions the plan takes, as the planner guessed. Optional. */
+  sessions?: number;
+  /** Short follow-ups the planner proposed ("Make streaks optional"), shown as chips. Optional. */
+  suggestions?: string[];
+  /**
+   * The planned files as plain relative paths ("habits.py", "tests/test_habits.py"). `layout`
+   * holds the same list drawn as a tree for people. Optional: plans saved before it lack it.
+   */
+  layoutFiles?: string[];
 }
 
 /** A new, empty plan for an idea. */

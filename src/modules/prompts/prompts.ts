@@ -5,12 +5,19 @@
  * here, versioned and readable, means anyone can see and tune exactly what the models are told.
  * They are written for small local models: short, direct, and with the key rule first.
  *
+ * Used by mentor_chat (the Mentor's chat, its hint ladder and its "Another way" ideas) and by
+ * the Planner. Pure functions only; tested in prompts.test.ts.
+ *
  * When you change a prompt in a way that changes behavior, bump PROMPTS_VERSION and say why in
  * the commit message.
  */
 
-/** Bumped whenever a prompt's meaning changes. */
-export const PROMPTS_VERSION = 1;
+/**
+ * Bumped whenever a prompt's meaning changes.
+ * 2: the Mentor sees the cursor line, test failures and the current task; hint ladder and
+ *    "Another way" prompts added.
+ */
+export const PROMPTS_VERSION = 2;
 
 /** What the assistant can see of the person's work, passed into every chat. */
 export interface CodeContext {
@@ -20,6 +27,22 @@ export interface CodeContext {
   language: string;
   /** The file's text, already trimmed to a size the model can read. */
   code: string;
+  /** The line the cursor is on (1-based), when the editor knows it. */
+  cursorLine?: number;
+}
+
+/** One message as the model API expects it. Kept here so this module depends on nothing. */
+export interface PromptMessage {
+  role: "system" | "user";
+  content: string;
+}
+
+/** Extra things the Mentor may be told about, besides the open file. */
+export interface MentorExtras {
+  /** Latest test failures and problems as plain lines ("Include terminal"), or "" for none. */
+  terminal?: string;
+  /** The task the person is on, in a line ("T-7 Check in a habit: …"), or "" when unknown. */
+  task?: string;
 }
 
 /** The most file text we send. Local models have small context windows; 12k characters is about 3k tokens. */
@@ -31,17 +54,39 @@ export function trimCode(code: string): string {
   return code.slice(0, MAX_CONTEXT_CHARS) + "\n# … (rest of the file not shown)";
 }
 
-/** The file block added to a system prompt, or an empty string when no file is open. */
+/**
+ * Puts a line number in front of each line ("  8| with open(…)"), so a model can point at
+ * exact lines. Small models are bad at counting lines themselves; this removes the guesswork.
+ */
+export function numberLines(code: string): string {
+  const lines = code.split("\n");
+  const width = String(lines.length).length;
+  return lines.map((line, i) => `${String(i + 1).padStart(width)}| ${line}`).join("\n");
+}
+
+/** The file block added to a system prompt, or a note when no file is open. */
 function fileBlock(context: CodeContext | null): string {
   if (!context) return "\n\nNo file is open right now.";
-  return `\n\nThe student is working on ${context.fileName} (${context.language}):\n\`\`\`\n${trimCode(context.code)}\n\`\`\``;
+  const cursor = context.cursorLine ? ` The cursor is on line ${context.cursorLine}.` : "";
+  return `\n\nThe student is working on ${context.fileName} (${context.language}).${cursor}\n\`\`\`\n${numberLines(trimCode(context.code))}\n\`\`\``;
+}
+
+/** The task and terminal lines added to the Mentor's prompt; empty parts are left out. */
+function extrasBlock(extras: MentorExtras | undefined): string {
+  let block = "";
+  if (extras?.task) block += `\n\nThe task they are on: ${extras.task}`;
+  if (extras?.terminal) block += `\n\nLatest tests and problems:\n${extras.terminal}`;
+  return block;
 }
 
 /**
  * The Mentor: a patient tutor who helps the person understand and write their own code.
  * The first rule matters most: guide, don't take over.
+ *
+ * @param context the open file, or null when none is open.
+ * @param extras optional task and terminal lines ("Include terminal").
  */
-export function mentorSystemPrompt(context: CodeContext | null): string {
+export function mentorSystemPrompt(context: CodeContext | null, extras?: MentorExtras): string {
   return (
     "You are a patient programming mentor inside a learning-first code editor. " +
     "The student writes the code; you help them understand it and get unstuck.\n" +
@@ -49,8 +94,9 @@ export function mentorSystemPrompt(context: CodeContext | null): string {
     "1. Guide first. Prefer a hint, a question, or a small example over writing their whole solution.\n" +
     "2. When you show code, keep it short and explain why it works in one or two plain sentences.\n" +
     "3. Name the concept involved (for example: dictionaries, loops, file I/O) so they can learn it.\n" +
-    "4. Be brief and friendly. Use Markdown, with code in ``` blocks." +
-    fileBlock(context)
+    "4. Be brief and friendly. Use Markdown, with code in ``` blocks. Wrap the one key idea in ==double equals== to highlight it." +
+    fileBlock(context) +
+    extrasBlock(extras)
   );
 }
 
@@ -69,4 +115,84 @@ export function plannerSystemPrompt(context: CodeContext | null): string {
     "5. Use Markdown headings and lists." +
     fileBlock(context)
   );
+}
+
+/** What the hint ladder is about. */
+export interface HintRequest {
+  /** The open file, or null. */
+  context: CodeContext | null;
+  /** The failing tests and problems, as plain lines, or "" when there are none. */
+  terminal: string;
+  /** The current task, in a line, or "". */
+  task: string;
+  /** What the student asked, if they typed something, else "". */
+  question: string;
+}
+
+/** How many rungs the hint ladder has: nudge, concept, example, fix. */
+export const HINT_STEPS = 4;
+
+/**
+ * Asks the Mentor for a ladder of four hints, from a gentle nudge to the fix, as strict JSON.
+ * The app reveals them one at a time, so the student can stop as soon as they see it.
+ * Expected answer: {"hints": ["nudge", "concept", "example", "fix"]}.
+ */
+export function hintLadderPrompt(request: HintRequest): PromptMessage[] {
+  const system =
+    "You are a programming mentor giving a student hints in a learning-first editor. " +
+    `Write exactly ${HINT_STEPS} hints, each more direct than the last:\n` +
+    "1. A nudge: a question that points at where to look. No code.\n" +
+    "2. The concept: name the idea or tool they need and what it does. No code from their file.\n" +
+    "3. An example: a tiny example of that idea on different data, not their code.\n" +
+    "4. The fix: what to change in their code, with at most 3 lines of code.\n" +
+    "Each hint is one or two short sentences. Inline code goes in `backticks`.\n" +
+    'Answer with JSON only, no other text: {"hints": ["...", "...", "...", "..."]}';
+  const parts = [
+    request.task && `The task: ${request.task}`,
+    request.terminal && `Latest tests and problems:\n${request.terminal}`,
+    request.question && `The student asked: ${request.question}`,
+    !request.terminal && !request.question && "The student asked for a hint on what to do next.",
+  ].filter(Boolean);
+  return [
+    { role: "system", content: system + fileBlock(request.context) },
+    { role: "user", content: parts.join("\n\n") },
+  ];
+}
+
+/** What the "Another way" check looks at. */
+export interface AnotherWayRequest {
+  fileName: string;
+  /** The whole saved file. */
+  code: string;
+  /** The lines just changed (1-based, inclusive), or null when unknown. */
+  changed: { from: number; to: number } | null;
+}
+
+/** The most lines one "Another way" idea may replace; bigger rewrites are not a quick idea. */
+export const MAX_IDEA_LINES = 12;
+
+/**
+ * Asks the Mentor whether ONE clearly simpler, safer or more idiomatic way exists to write a
+ * few lines the student just wrote. Strict JSON, so the app can show a diff and offer Apply.
+ * Expected answer: {"found": false} or
+ * {"found": true, "fromLine": 8, "toLine": 9, "newCode": "...", "why": "..."}.
+ */
+export function anotherWayPrompt(request: AnotherWayRequest): PromptMessage[] {
+  const system =
+    "You review a student's Python in a learning-first editor. Most code is fine: only speak up when " +
+    "there is ONE clearly simpler, safer or more idiomatic way to write a few lines. Style nits, " +
+    "renames and personal taste do not count. When unsure, answer found false.\n" +
+    `The lines you replace must be at most ${MAX_IDEA_LINES} and must be ones the student just changed.\n` +
+    'Answer with JSON only, no other text. Either {"found": false} or ' +
+    '{"found": true, "fromLine": <first line replaced>, "toLine": <last line replaced>, ' +
+    '"newCode": "<the replacement lines, with the same indentation>", ' +
+    '"why": "<one plain sentence on why it is better, inline code in `backticks`>"}';
+  const where = request.changed
+    ? `They just changed lines ${request.changed.from} to ${request.changed.to}.`
+    : "Look at the whole file.";
+  const user = `${request.fileName}, with line numbers:\n\`\`\`\n${numberLines(trimCode(request.code))}\n\`\`\`\n${where}`;
+  return [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
 }

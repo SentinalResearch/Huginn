@@ -63,14 +63,14 @@ pub fn read_file(path: String) -> Result<String, String> {
 
 /// Saves `contents` to the file at `path`, replacing what was there.
 ///
-/// Side effect: writes to disk. The parent folder must already exist.
-/// Errors: the folder is missing or the file is not writable.
+/// Side effect: writes to disk, creating any missing parent folders.
+/// Errors: a folder cannot be created or the file is not writable.
 #[tauri::command]
 pub fn write_file(path: String, contents: String) -> Result<(), String> {
+    // Create missing folders first: the Plan screen creates planned files such as
+    // tests/test_habits.py before the tests/ folder exists.
     if let Some(parent) = Path::new(&path).parent() {
-        if !parent.exists() {
-            return Err(format!("Cannot save {path}: folder {} does not exist", parent.display()));
-        }
+        fs::create_dir_all(parent).map_err(|e| format!("Cannot create folder {}: {e}", parent.display()))?;
     }
     fs::write(&path, contents).map_err(|e| format!("Cannot save {path}: {e}"))
 }
@@ -119,10 +119,11 @@ mod tests {
     }
 
     #[test]
-    fn write_file_refuses_a_missing_folder() {
+    fn write_file_creates_missing_folders() {
         let dir = tempfile::tempdir().unwrap();
-        let file = path_in(&dir, "missing/hello.py");
+        let file = path_in(&dir, "tests/unit/test_hello.py");
 
-        assert!(write_file(file, String::new()).unwrap_err().contains("does not exist"));
+        write_file(file.clone(), "x = 1\n".to_string()).unwrap();
+        assert_eq!(read_file(file).unwrap(), "x = 1\n");
     }
 }

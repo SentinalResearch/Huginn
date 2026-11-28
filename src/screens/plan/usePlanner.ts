@@ -1,0 +1,185 @@
+/**
+ * Plan screen: a React hook for the planning conversation and its two model calls.
+ *
+ * For each message the person sends, it asks the Planner model (models.choiceFor("planner"))
+ * two things at once:
+ *   - a short reply for the chat, streamed into the thread with `useStreamedAnswer`. While the
+ *     model thinks, or before the first word, the thread shows the typing dots;
+ *   - the plan as JSON (one non-streamed `chat` call), read with `parsePlanReply`. A usable
+ *     draft goes to `onDraft`; otherwise a calm line says the plan could not be drawn.
+ * The conversation lives in memory only, so it survives switching screens but not a restart.
+ *
+ * Side effects: model calls through the model_settings module.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChatMessage, ModelSettingsHandle, RoleCall, chat, useStreamedAnswer } from "../../modules/model_settings";
+import { Plan, PlanDraft, parsePlanReply, planSummary, planToDraftJson } from "../../modules/project_space";
+import { planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage } from "../../modules/prompts";
+import { visibleAnswer } from "./text";
+
+/** One item in the thread: a mentor message, the person's message, a note chip, or typing dots. */
+export interface ThreadItem {
+  id: number;
+  kind: "m" | "u" | "note" | "typing";
+  text: string;
+}
+
+/** What the hook returns. */
+export interface Planner {
+  items: ThreadItem[];
+  /** The mentor answer streaming now, shown after `items`; text "" shows typing dots. */
+  pending: { id: number; text: string } | null;
+  /** True while either model call is running. */
+  busy: boolean;
+  /** Sends the person's message and asks the planner. Ignored while busy or when blank. */
+  send: (text: string) => void;
+  /** Adds a mentor line the way the mockup does: typing dots after 200 ms, the words 900 ms later. */
+  say: (text: string) => void;
+  /** Adds a note chip ("Plan drawn · …"). */
+  note: (text: string) => void;
+  /** Stops any answer and clears the thread. */
+  reset: () => void;
+}
+
+/** What the hook needs from the screen. */
+export interface PlannerInput {
+  models: ModelSettingsHandle;
+  /** The plan as drawn now, or null; read at send time so revisions see the latest plan. */
+  currentPlan: () => Plan | null;
+  /** Called with each usable draft the planner writes. */
+  onDraft: (draft: PlanDraft) => void;
+}
+
+/** Mentor lines, in the design's calm voice. Exported so the screen uses the same words. */
+export const LINES = {
+  opening: "Your folder is ready. Tell me **what you want to build**, in your own words. Who is it for, and what should it do on day one?",
+  revisit: "Here is your plan. Tell me anything you'd like to change, or start coding when you're ready.",
+  noModel: "To plan together I need a Planner model. Pick one in **Models** (⌘,), then send your message again.",
+  noAnswer: "I couldn't reach the Planner model just now. Check it in **Models** (⌘,) and try again.",
+  noPlan: "I couldn't turn that into a plan this time. Try saying it another way, or add a little more detail.",
+};
+
+/** The mockup's mentorSays() timings: dots appear, then the words replace them. */
+const SAY_WAIT_MS = 200;
+const SAY_TYPING_MS = 900;
+/** The plan JSON is long; give it room even if the role's limit is small. Thinking counts too. */
+const MIN_PLAN_TOKENS = 4096;
+/** JSON needs steady output more than variety. */
+const PLAN_TEMPERATURE = 0.2;
+/** Small local models have small context windows: only the latest messages go to the JSON call. */
+const MAX_HISTORY = 12;
+
+/** The thread as chat messages for the model (notes and typing dots left out). */
+function historyOf(items: ThreadItem[]): ChatMessage[] {
+  return items
+    .filter((item) => item.kind === "m" || item.kind === "u")
+    .slice(-MAX_HISTORY)
+    .map((item) => ({ role: item.kind === "u" ? "user" : "assistant", content: item.text }));
+}
+
+/** The thread as plain lines for the JSON prompt. */
+function conversationText(history: ChatMessage[]): string {
+  return history.map((m) => `${m.role === "user" ? "Student" : "Planner"}: ${m.content}`).join("\n");
+}
+
+/** Asks for the plan as JSON and reads it. Resolves null when there is nothing usable. */
+async function requestDraft(call: RoleCall, history: ChatMessage[], plan: Plan | null): Promise<PlanDraft | null> {
+  const messages: ChatMessage[] = [
+    { role: "system", content: planJsonSystemPrompt() },
+    { role: "user", content: planJsonUserMessage(conversationText(history), plan ? planToDraftJson(plan) : null) },
+  ];
+  const options = { ...call.options, maxTokens: Math.max(call.options.maxTokens, MIN_PLAN_TOKENS), temperature: PLAN_TEMPERATURE };
+  try {
+    const reply = await chat(call.endpoint, call.model, messages, options);
+    // A thinking model that ran out of room may have left the JSON only in its thinking.
+    return parsePlanReply(reply.text) ?? parsePlanReply(reply.reasoning);
+  } catch {
+    return null;
+  }
+}
+
+/** Holds the planning conversation. */
+export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Planner {
+  const { state: stream, start: startStream, stop: stopStream } = useStreamedAnswer();
+  const [items, setItems] = useState<ThreadItem[]>([]);
+  const [streamingId, setStreamingId] = useState<number | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  const nextId = useRef(1);
+  const request = useRef(0); // Bumped on every send and reset, so late answers are dropped.
+  const timers = useRef<number[]>([]);
+  const latest = useRef({ items, onDraft, currentPlan });
+  latest.current = { items, onDraft, currentPlan };
+
+  // Adds an item, or replaces the one with the same id in place (typing dots becoming words).
+  const add = useCallback((kind: ThreadItem["kind"], text: string, id = nextId.current++) => {
+    const item = { id, kind, text };
+    setItems((list) => (list.some((i) => i.id === id) ? list.map((i) => (i.id === id ? item : i)) : [...list, item]));
+  }, []);
+
+  const say = useCallback(
+    (text: string) => {
+      const id = nextId.current++;
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (calm) return add("m", text, id);
+      timers.current.push(window.setTimeout(() => add("typing", "", id), SAY_WAIT_MS));
+      timers.current.push(window.setTimeout(() => add("m", text, id), SAY_WAIT_MS + SAY_TYPING_MS));
+    },
+    [add],
+  );
+
+  const note = useCallback((text: string) => add("note", text), [add]);
+
+  const reset = useCallback(() => {
+    request.current++;
+    stopStream();
+    timers.current.forEach((timer) => window.clearTimeout(timer));
+    timers.current = [];
+    setItems([]);
+    setStreamingId(null);
+    setDrafting(false);
+  }, [stopStream]);
+
+  const busy = streamingId !== null || drafting;
+
+  const send = useCallback(
+    (raw: string) => {
+      const text = raw.trim();
+      if (!text || busy) return;
+      add("u", text);
+      const call = models.choiceFor("planner");
+      if (!call) return say(LINES.noModel);
+      const history = historyOf([...latest.current.items, { id: 0, kind: "u", text }]);
+      const plan = latest.current.currentPlan();
+      const id = ++request.current;
+      const replyId = nextId.current++;
+      setStreamingId(replyId);
+      setDrafting(true);
+
+      const system: ChatMessage = { role: "system", content: planChatSystemPrompt(planSummary(plan)) };
+      const spoken = startStream(call.endpoint, call.model, [system, ...history], call.options).then((reply) => {
+        if (id !== request.current) return false;
+        const words = visibleAnswer(reply?.text ?? "");
+        add("m", words || LINES.noAnswer, replyId);
+        setStreamingId(null);
+        return words.length > 0;
+      });
+
+      requestDraft(call, history, plan).then(async (draft) => {
+        if (id !== request.current) return;
+        if (draft) latest.current.onDraft(draft);
+        // Say "couldn't draw" after the spoken reply, and not at all if that already said "couldn't reach".
+        const spokeFine = await spoken;
+        if (id !== request.current) return;
+        setDrafting(false);
+        if (!draft && spokeFine) say(LINES.noPlan);
+      });
+    },
+    [add, busy, models, say, startStream],
+  );
+
+  // Clear pending timers when the screen goes away.
+  useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
+
+  const pending = streamingId === null ? null : { id: streamingId, text: visibleAnswer(stream.text) };
+  return { items, pending, busy, send, say, note, reset };
+}

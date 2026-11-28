@@ -1,16 +1,149 @@
 /**
- * Screen: Plan: chat with the planner on the left, the plan drawing itself on the right. Owner: Agent B.
+ * Screen: Plan. Chat with the planner on the left; the plan draws itself on the right.
  *
- * PLACEHOLDER from the foundation. The owner replaces this with the screen from
- * docs/design/mentor-editor.html (section id "v-plan"), keeping the props contract in
- * src/screens/types.ts.
+ * Matches the mockup's `#v-plan` (docs/design/mentor-editor.html): `.plan2` with `.pchat`
+ * (PlanChat.tsx) and `.pcanvas` (PlanCanvas.tsx). Instead of the mockup's scripted demo, the
+ * conversation is real (usePlanner.ts): each message gets a streamed reply and a plan as JSON,
+ * which is merged into the plan so far (project_space's `mergeDraft`) and drawn with the
+ * mockup's timings (useDrawing.ts). "Start coding →" saves the plan through `onPlanChange`
+ * (App saves project.plan.json and PLAN.md), creates the missing files (startCoding.ts) and
+ * moves to the Code screen.
+ *
+ * The draft plan and conversation live here, in memory, while the project is open. A project
+ * that already has a plan opens with it fully drawn (no replay) and a short invitation to change it.
  */
+import { useEffect, useRef, useState } from "react";
+import { readFile } from "../../modules/files";
+import { Plan, PlanDraft, mergeDraft } from "../../modules/project_space";
 import type { ScreenProps } from "../types";
+import { PlanCanvas } from "./PlanCanvas";
+import { PlanChat } from "./PlanChat";
+import { setUpFiles } from "./startCoding";
+import { metaLine, noteText, pythonVersionFrom, tildePath } from "./text";
+import { useDrawing } from "./useDrawing";
+import { LINES, usePlanner } from "./usePlanner";
+import "./plan-screen.css";
 
-export function PlanScreen({ active }: ScreenProps) {
+/** The two composer toggles, stored on the plan. */
+type Toggles = Pick<Plan, "learningMode" | "starterFiles">;
+
+/** The project settings file another screen writes; we read the Python version from it. */
+const PROJECT_SETTINGS = ".learneditor.json";
+
+/** The Plan screen. Props: see ScreenProps in ../types.ts. */
+export function PlanScreen({ active, project, plan, onPlanChange, models, navigate }: ScreenProps) {
+  const [draft, setDraft] = useState<Plan | null>(null);
+  const [toggles, setToggles] = useState<Toggles>({ learningMode: true, starterFiles: false });
+  const [python, setPython] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const drawing = useDrawing();
+  // Refs hold the latest values for callbacks that finish after newer renders.
+  const draftNow = useRef<Plan | null>(null);
+  const togglesNow = useRef(toggles);
+  togglesNow.current = toggles;
+  const sessionRoot = useRef<string | null>(null); // Which project the conversation belongs to.
+  const adopted = useRef<Plan | null>(null); // The last plan taken from (or given to) App.
+
+  /** Replaces the draft plan; the ref is set at once so a second reply merges onto this one. */
+  const replaceDraft = (next: Plan | null) => {
+    draftNow.current = next;
+    setDraft(next);
+  };
+
+  /** A usable plan arrived from the planner: merge it into the plan so far and draw the difference. */
+  const onDraft = (incoming: PlanDraft) => {
+    if (!project) return;
+    const previous = draftNow.current;
+    const idea = planner.items.find((item) => item.kind === "u")?.text ?? "";
+    const next = { ...mergeDraft(previous, incoming, { idea, rootName: project.name, now: new Date() }), ...togglesNow.current };
+    replaceDraft(next);
+    drawing.draw(previous, next, () => planner.note(noteText(next, previous !== null)));
+  };
+
+  const planner = usePlanner({ models, currentPlan: () => draftNow.current, onDraft });
+
+  /** Takes a plan from App (an existing plan, or one changed on another screen) and shows it drawn. */
+  const adopt = (from: Plan | null) => {
+    adopted.current = from;
+    replaceDraft(from);
+    if (from) setToggles({ learningMode: from.learningMode, starterFiles: from.starterFiles });
+    drawing.show(from);
+  };
+
+  // When the screen shows: start a new conversation for a newly opened project, or pick up a
+  // plan another screen changed. Runs only on these changes, not on every render, on purpose.
+  useEffect(() => {
+    if (!active || !project) return;
+    if (sessionRoot.current !== project.root) {
+      sessionRoot.current = project.root;
+      planner.reset();
+      adopt(plan);
+      planner.say(plan ? LINES.revisit : LINES.opening);
+    } else if (plan && plan !== adopted.current) {
+      adopt(plan);
+    }
+  }, [active, project?.root, plan]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The Python version for the meta line, from the project settings file if there is one.
+  useEffect(() => {
+    if (!active || !project) return;
+    let current = true;
+    readFile(`${project.root.replace(/\/+$/, "")}/${PROJECT_SETTINGS}`)
+      .then(pythonVersionFrom, () => null)
+      .then((version) => current && setPython(version));
+    return () => {
+      current = false;
+    };
+  }, [active, project?.root]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggle = (which: keyof Toggles) => {
+    const next = { ...toggles, [which]: !toggles[which] };
+    setToggles(next);
+    if (draftNow.current) replaceDraft({ ...draftNow.current, ...next });
+  };
+
+  /** Saves the plan, creates the missing files, and opens the Code screen. */
+  const startCoding = async () => {
+    const current = draftNow.current;
+    if (!current || !project || starting) return;
+    const final = { ...current, ...toggles };
+    setStarting(true);
+    adopted.current = final; // So the plan coming back from App isn't mistaken for an outside change.
+    onPlanChange(final);
+    const call = models.choiceFor("planner") ?? models.choiceFor("completions");
+    const result = await setUpFiles(project.root, final, call, () => {});
+    if (result.created.length) planner.note(`Created ${result.created.length} file${result.created.length === 1 ? "" : "s"}`);
+    if (result.skipped.length) planner.say(`I left ${result.skipped.join(", ")} for you to create when you get there.`);
+    setStarting(false);
+    navigate("code");
+  };
+
+  const hasPlan = draft !== null && draft.milestones.length > 0;
+  const status = planner.busy || (hasPlan && !drawing.state.ready) ? "drawing" : hasPlan ? "ready" : "listening";
   return (
     <section className={`view${active ? " on" : ""}`} id="v-plan" aria-hidden={!active}>
-      <div style={{ padding: 48 }} className="muted">PlanScreen is being built.</div>
+      <div className="plan2">
+        <PlanChat
+          path={project ? tildePath(project.root) : ""}
+          items={planner.items}
+          pending={planner.pending}
+          busy={planner.busy}
+          suggestions={draft?.suggestions ?? []}
+          suggestionsOn={drawing.state.suggest && !planner.busy}
+          learningMode={toggles.learningMode}
+          starterFiles={toggles.starterFiles}
+          onToggle={toggle}
+          onSend={planner.send}
+        />
+        <PlanCanvas
+          plan={hasPlan ? draft : null}
+          drawing={drawing.state}
+          status={status}
+          meta={draft ? metaLine(draft, python) : ""}
+          starting={starting}
+          onStart={startCoding}
+        />
+      </div>
     </section>
   );
 }

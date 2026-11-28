@@ -26,10 +26,57 @@ From `src/modules/project_space` (index.ts):
 | `milestoneProgress(m)`, `currentMilestoneIndex(plan)`, `nextTask(plan)` | Where the project stands. |
 | `planToMarkdown(plan)`, `parsePlan(json)` | Convert to and from saved text. |
 | `loadPlan(root)`, `savePlan(root, plan)` | Read and write the two files. |
+| `parsePlanReply(text)` | Reads the Planner's JSON reply into a `PlanDraft`, even with prose, fences, thinking tags or trailing commas around it. Null if nothing usable. |
+| `extractJsonObject(text)` | Finds and parses the first JSON object in a model reply. |
+| `planToDraftJson(plan)`, `planSummary(plan)` | The current plan in the model's JSON shape (sent back when revising), or as one line per milestone (for the chat prompt). |
+| `mergeDraft(previous, draft, context)` | Builds a `Plan` from a draft, keeping ids, task statuses, notes and history of the plan so far. Milestones match by name, tasks by title. |
+| `layoutLines(rootName, paths)` | Draws planned paths as the tree in `layout` ("├ main.py"). |
+| `plannedFiles(plan)`, `fileBrief(plan, path)`, `fileHeader(path, brief)`, `languageOf(path)`, `stripCodeFence(reply)` | What new files start with when the person starts coding. |
+
+## The plan's shape
+
+`project.plan.json` (`Plan` in `plan.ts`):
+
+```jsonc
+{
+  "version": 1,
+  "title": "A habit tracker for the command line",
+  "idea": "the person's first message",
+  "milestones": [
+    {
+      "id": "M-1",
+      "name": "Add and list habits",
+      "learn": "Functions and lists",
+      "learnMarks": ["lists"],          // optional: words drawn with <mark>
+      "files": ["main.py", "habits.py"],
+      "tasks": [
+        { "id": "T-1", "title": "Add a habit", "what": "…", "doneWhen": ["…"], "steps": ["…"],
+          "files": ["habits.py"], "learn": ["lists"], "status": "doing" }   // todo | doing | review | done
+      ],
+      "doneAt": "2026-11-28T…"          // optional
+    }
+  ],
+  "layout": ["habit-tracker/", "├ main.py", "└ tests/", "  └ test_habits.py"],
+  "layoutFiles": ["main.py", "tests/test_habits.py"],   // optional: the same files as plain paths
+  "sessions": 6,                                         // optional: about how many one-hour sessions
+  "suggestions": ["Make streaks optional"],              // optional: chips on the Plan screen
+  "notes": "", "learned": [], "backlog": [],
+  "learningMode": true, "starterFiles": false,
+  "createdAt": "2026-11-28T…"
+}
+```
+
+Ids are "M-n" for milestones and "T-n" for tasks, numbered across the whole plan and kept
+through revisions. A new plan starts with the first task of milestone 1 as "doing".
+
+The Planner writes a smaller shape (`PlanDraft` in `planDraft.ts`; prompt in
+`src/modules/prompts/planning.ts`): `title`, `sessions`, `milestones[]` with `name`, `learn`
+(key words in `**stars**`), `files` and `tasks[]`, plus `layout` (plain paths) and `suggestions`.
 
 ## Depends on
 
-The `read_file` and `write_file` Tauri commands (files module's Rust half). No other module.
+The `read_file` and `write_file` Tauri commands (files module's Rust half), in `api.ts` only.
+No other module.
 
 ## Example
 
@@ -40,6 +87,16 @@ const plan = await loadPlan("/Users/me/Projects/habit-tracker");
 const next = plan && nextTask(plan); // "Save a habit check-in"
 ```
 
+Reading a planner reply and revising a plan:
+
+```ts
+import { mergeDraft, parsePlanReply } from "../project_space";
+
+const draft = parsePlanReply(reply.text); // null if the model wrote nothing usable
+if (draft) plan = mergeDraft(plan, draft, { idea, rootName: "habit-tracker", now: new Date() });
+```
+
 ## Tests
 
-`plan.test.ts`.
+`plan.test.ts`, `planDraft.test.ts`, `planMerge.test.ts` (also covers `layoutTree.ts`),
+`starterFiles.test.ts`.

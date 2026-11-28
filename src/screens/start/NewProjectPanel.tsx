@@ -1,0 +1,159 @@
+/**
+ * Start screen: the New project panel (mockup `#ns1`, "Step 1 of 2 · Where should it live?").
+ *
+ * Name, Location (with "Choose…"), Environment (venv + pip / Conda / Existing), the matching
+ * Python / Conda env / Interpreter menu filled from what is really on this Mac, a line saying
+ * what will be created, and "Continue to planning →". Continue creates the project for real
+ * through the project_setup module, then hands the folder to StartScreen. Used only by
+ * StartScreen.tsx, inside the corner's `.more` panel.
+ */
+import { useEffect, useRef, useState } from "react";
+import {
+  DEFAULT_LOCATION,
+  ENV_NOUN,
+  ENV_ROW_LABEL,
+  EnvKind,
+  PLACEHOLDER_NAME,
+  chooseLocation,
+  createProject,
+  envChoiceFor,
+  envHint,
+  envOptions,
+  expandTilde,
+  homeFolder,
+  joinPath,
+  madeLineTail,
+  nameProblem,
+  tildePath,
+} from "../../modules/project_setup";
+import { useEnvironments } from "./useEnvironments";
+
+/** Props of NewProjectPanel. */
+export interface NewProjectPanelProps {
+  /** True while the panel is open: starts detection and focuses the name. */
+  open: boolean;
+  /** Called with the new project's absolute path once it exists. */
+  onProjectCreated: (root: string) => void;
+}
+
+/** The segmented control's buttons, in the mockup's order. */
+const KINDS: { kind: EnvKind; text: string }[] = [
+  { kind: "venv", text: "venv + pip" },
+  { kind: "conda", text: "Conda" },
+  { kind: "existing", text: "Existing" },
+];
+
+/**
+ * The New project panel. Side effects: detects interpreters when first opened; "Choose…"
+ * shows the folder dialog; Continue creates folders, git and an environment on disk.
+ */
+export function NewProjectPanel({ open, onProjectCreated }: NewProjectPanelProps) {
+  const [name, setName] = useState("");
+  const [location, setLocation] = useState(DEFAULT_LOCATION);
+  const [kind, setKind] = useState<EnvKind>("venv");
+  const [picked, setPicked] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const home = useHomeFolder();
+  const { pythons, conda, detecting } = useEnvironments(open);
+  const nameField = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) nameField.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  const options = envOptions(kind, pythons, conda, name);
+  // Keep the person's pick while it is still offered; otherwise the first (newest) option.
+  const selected = options.find((option) => option.value === picked) ?? options[0];
+  const choice = selected ? envChoiceFor(kind, selected.value, conda) : null;
+
+  async function chooseFolder() {
+    const folder = await chooseLocation(home ? expandTilde(location, home) : undefined).catch(() => null);
+    if (folder) setLocation(tildePath(folder, home));
+  }
+
+  async function create() {
+    const problem = nameProblem(name);
+    if (problem) return setError(problem);
+    if (!choice || creating) return;
+    setError(null);
+    setCreating(true);
+    try {
+      // Rust expands a leading "~" itself, so this works even before the home folder is known.
+      onProjectCreated(await createProject(location, name.trim(), choice));
+    } catch (failure) {
+      setError(String(failure));
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  return (
+    <div className="nstep on" id="ns1">
+      <p className="over">Step 1 of 2 · Where should it live?</p>
+      <label className="fld">
+        <span>Name</span>
+        <input
+          ref={nameField}
+          value={name}
+          placeholder="project-name"
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          onChange={(event) => {
+            setName(event.target.value);
+            setError(null);
+          }}
+          onKeyDown={(event) => event.key === "Enter" && create()}
+        />
+      </label>
+      <div className="fld">
+        <span>Location</span>
+        <b className="path" title={home ? expandTilde(location, home) : location}>{location}</b>
+        <button className="btn ghost sm" onClick={chooseFolder}>Choose…</button>
+      </div>
+      <div className="fld">
+        <span>Environment</span>
+        <span className="envs" role="group" aria-label="Environment">
+          {KINDS.map((item) => (
+            <button key={item.kind} className={item.kind === kind ? "on" : ""} aria-pressed={item.kind === kind} onClick={() => setKind(item.kind)}>
+              {item.text}
+            </button>
+          ))}
+        </span>
+        <span />
+      </div>
+      <div className="fld">
+        <span>{ENV_ROW_LABEL[kind]}</span>
+        <span className="envd">
+          <select aria-label={ENV_ROW_LABEL[kind]} value={selected?.value ?? ""} disabled={!selected} onChange={(event) => setPicked(event.target.value)}>
+            {options.length === 0 && <option value="">none</option>}
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>{option.text}</option>
+            ))}
+          </select>
+          <small>{envHint(kind, pythons, conda, detecting)}</small>
+        </span>
+        <span />
+      </div>
+      <p className="made">
+        Creates <code>{joinPath(location, name.trim() || PLACEHOLDER_NAME)}</code> with {kind === "existing" ? "an" : "a"} <b>{ENV_NOUN[kind]}</b>
+        {madeLineTail(kind, selected?.text ?? "")}
+      </p>
+      {error && <p className="made start-error" role="alert">{error}</p>}
+      <button className="btn pri cont" disabled={!choice || creating} onClick={create}>
+        {creating ? "Creating…" : "Continue to planning"}
+        {!creating && <span>→</span>}
+      </button>
+    </div>
+  );
+}
+
+// The home folder, for showing "~" paths and expanding them. Empty until Tauri answers.
+function useHomeFolder(): string {
+  const [home, setHome] = useState("");
+  useEffect(() => {
+    homeFolder().then(setHome, () => setHome(""));
+  }, []);
+  return home;
+}

@@ -1,0 +1,18 @@
+/*
+ * Plan screen: the few states the mockup does not show. Everything else comes from the
+ * mockup's own stylesheet (src/styles/design/08-refinements.css: "PLAN, split…").
+ */
+
+/* Send waits while the planner answers, or while there is nothing to send. */
+.comp2 .send:disabled{opacity:.4;cursor:default}
+
+/* Chips are buttons; while the planner is working they wait too. */
+.pdock .sugg button:disabled{opacity:.5;cursor:default}
+
+/* "Start coding →" while the files are being set up. */
+.pstart.on[aria-busy=true]{opacity:.5;cursor:progress}
+
+@media (prefers-reduced-motion: reduce){
+  .pcanvas .spine li,.pcanvas .spine li::before,.ptree div,.pthread .rise,.pthread .note{animation:none}
+  .pdock .sugg,.pstart,.ring,.ring::after{transition:none}
+}

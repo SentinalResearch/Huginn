@@ -1,9 +1,10 @@
 /**
- * `terminal` module: the terminal panel at the bottom of the window.
+ * `terminal` module: the live shell inside the Terminal panel's Terminal tab.
  *
- * Draws a real shell with xterm.js. When the panel appears it starts a shell in the project
- * folder; when it goes away (or the folder changes) it stops that shell. The Run file button
- * (in App.tsx) sends commands here through `command`. All xterm.js code is in this file.
+ * Draws a real shell with xterm.js. When it appears it starts a shell in the project folder;
+ * when it goes away (or the folder changes) it stops that shell. The parent sends commands
+ * (Run file, Stop) through `command`, and clears the screen through `clearSignal`. Used by
+ * TerminalSheet.tsx. All xterm.js code is in this file.
  */
 import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
@@ -29,19 +30,53 @@ export interface TerminalPanelProps {
   theme: "light" | "dark";
   /** The latest command to run, or null. */
   command: TerminalCommand | null;
+  /** Optional: any new value clears the screen (the panel's Clear button). */
+  clearSignal?: number;
 }
 
-/** Colors for xterm.js, matching the dock background (--dock) in App.css. */
+/**
+ * The mockup's design tokens (src/styles/design/01-tokens.css) as xterm.js colours. xterm.js
+ * draws on a canvas and cannot read CSS variables, so the values are copied here: keep them in
+ * step with the tokens. Background is --surface (the panel), text and cursor --ink, and the
+ * ANSI colours map to --err, --ok, --warn and --accent-fg so `pytest` output uses the design's
+ * red and green. "white" maps to --sub in light mode, or it would vanish on the white panel.
+ */
 const THEMES = {
-  light: { background: "#fbfbfc", foreground: "#1d1d1f", cursor: "#2a44e0", selectionBackground: "#d6dcfa" },
-  dark: { background: "#232327", foreground: "#ececf0", cursor: "#4f68ff", selectionBackground: "#3a3f66" },
+  light: {
+    background: "#fdfcfa", foreground: "#1c1b19", cursor: "#1c1b19", cursorAccent: "#fdfcfa",
+    selectionBackground: "rgba(42,68,224,.16)",
+    black: "#1c1b19", red: "#c0352b", green: "#2f7d4f", yellow: "#a5600f", blue: "#2a44e0",
+    magenta: "#8a4fb0", cyan: "#1f7a8c", white: "#5e5d58",
+    brightBlack: "#8d8c86", brightRed: "#c0352b", brightGreen: "#2f7d4f", brightYellow: "#a5600f",
+    brightBlue: "#2a44e0", brightMagenta: "#8a4fb0", brightCyan: "#1f7a8c", brightWhite: "#1c1b19",
+  },
+  dark: {
+    background: "#1e1e1c", foreground: "#ecebe6", cursor: "#ecebe6", cursorAccent: "#1e1e1c",
+    selectionBackground: "rgba(61,90,254,.3)",
+    black: "#4a4945", red: "#ff7a6e", green: "#6cc48f", yellow: "#e0a458", blue: "#8c9eff",
+    magenta: "#c99ee8", cyan: "#7fc8d6", white: "#ecebe6",
+    brightBlack: "#77766f", brightRed: "#ff7a6e", brightGreen: "#6cc48f", brightYellow: "#e0a458",
+    brightBlue: "#8c9eff", brightMagenta: "#c99ee8", brightCyan: "#7fc8d6", brightWhite: "#ffffff",
+  },
 };
+
+/** The design's code font (--mono), JetBrains Mono, bundled from npm in main.tsx. */
+const FONT_FAMILY = "'JetBrains Mono', ui-monospace, Menlo, monospace";
+
+/** The mockup's terminal text: 12.5 px on a 20 px line (`.term pre`). */
+const FONT_SIZE = 12.5;
+
+/**
+ * xterm.js sets line height as a multiple of the font's own height. JetBrains Mono at 12.5 px
+ * is about 16.5 px tall, so 1.2 gives the mockup's 20 px lines.
+ */
+const LINE_HEIGHT = 1.2;
 
 /** Below this height (in pixels) the panel is collapsed, and we must not shrink the shell to 0 rows. */
 const MIN_FIT_HEIGHT = 30;
 
 /** One terminal with a live shell. */
-export function TerminalPanel({ cwd, theme, command }: TerminalPanelProps) {
+export function TerminalPanel({ cwd, theme, command, clearSignal }: TerminalPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   // The shell's id once it has started. Until then, typing and resizing have nowhere to go.
@@ -53,8 +88,9 @@ export function TerminalPanel({ cwd, theme, command }: TerminalPanelProps) {
     if (!container) return;
 
     const terminal = new Terminal({
-      fontFamily: "'SF Mono', ui-monospace, Menlo, 'JetBrains Mono', monospace",
-      fontSize: 12.5,
+      fontFamily: FONT_FAMILY,
+      fontSize: FONT_SIZE,
+      lineHeight: LINE_HEIGHT,
       cursorBlink: true,
       theme: THEMES[theme],
     });
@@ -64,6 +100,15 @@ export function TerminalPanel({ cwd, theme, command }: TerminalPanelProps) {
     terminal.open(container);
     fit.fit();
     terminalRef.current = terminal;
+    // xterm.js measures the font once. If JetBrains Mono was still loading, measure again
+    // when it is ready, or the letters would sit on the wrong grid.
+    document.fonts?.load(`${FONT_SIZE}px 'JetBrains Mono'`).then(() => {
+      if (terminalRef.current !== terminal) return;
+      terminal.options.fontFamily = FONT_FAMILY;
+      if (container.clientHeight < MIN_FIT_HEIGHT) return;
+      fit.fit();
+      if (shellIdRef.current !== null) resizeTerminal(shellIdRef.current, terminal.cols, terminal.rows);
+    });
 
     // Set when this effect is cleaned up, possibly before the shell even finished starting.
     let disposed = false;
@@ -116,6 +161,11 @@ export function TerminalPanel({ cwd, theme, command }: TerminalPanelProps) {
   useEffect(() => {
     if (terminalRef.current) terminalRef.current.options.theme = THEMES[theme];
   }, [theme]);
+
+  // Clear the screen and scrollback when the Clear button is pressed (not on first show).
+  useEffect(() => {
+    if (clearSignal) terminalRef.current?.clear();
+  }, [clearSignal]);
 
   // Type the latest command and press Return. "\r" is what the Return key sends to a shell.
   useEffect(() => {

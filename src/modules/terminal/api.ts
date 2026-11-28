@@ -30,6 +30,11 @@ export function resizeTerminal(id: number, cols: number, rows: number): Promise<
   return invoke<void>("terminal_resize", { id, cols, rows });
 }
 
+/** The name of the shell new terminals start, e.g. "zsh", for the panel's session label. */
+export function shellName(): Promise<string> {
+  return invoke<string>("terminal_shell_name");
+}
+
 /** Stops terminal `id`'s shell. Safe to call twice. */
 export function closeTerminal(id: number): Promise<void> {
   return invoke<void>("terminal_close", { id });

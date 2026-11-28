@@ -1,0 +1,24 @@
+/*
+ * Start screen: only the states the mockup does not show (a model not loaded, an empty list,
+ * an error, a long path, a disabled button). Everything else is the mockup's own CSS in
+ * src/styles/design (05-start-art.css, 08-refinements.css, 09-code-editor.css), used through
+ * its class names. Imported by StartScreen.tsx.
+ */
+
+/* A model that is set but not loaded: a muted dot instead of the green one. */
+.models .dot.off{background:var(--faint)}
+
+/* Existing project: no projects opened yet. */
+.corner .recent .start-empty{margin:0;padding:12px 0;font-size:14px;line-height:20px;color:var(--mute)}
+
+/* New project: a long chosen folder ends with "…" instead of pushing "Choose…" away. */
+.corner .fld .path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.corner .fld input::placeholder{color:var(--faint)}
+
+/* New project: why it could not be created, said calmly in the panel. */
+.corner .made.start-error{color:var(--err)}
+
+/* Continue while creating, or with nothing to create with. */
+.corner .cont:disabled{opacity:.5;cursor:default}
+.corner .cont:disabled:hover{opacity:.5}
+.corner .envd select:disabled{color:var(--mute)}

@@ -1,0 +1,26 @@
+/*
+ * `git` module: styles for Commit page states the mockup does not show (the selected file,
+ * deleted and renamed letters, nothing to commit, an error, a disabled button). Everything
+ * else comes from the mockup's own rules in src/styles/design/11-commit-project.css.
+ * Imported by CommitSheet.tsx.
+ */
+
+/* The file whose diff is previewed below the list. */
+.cfiles label.sel { background: var(--hover); }
+
+/* Deleted files in red like removed lines; renamed ones like modified. */
+.cfiles em.d { color: var(--err); }
+.cfiles em.r { color: var(--warn); }
+
+/* The path is wrapped in a span so long paths shorten with "…" instead of pushing the counts
+   off the row. The mockup's `.cfiles span` rule is for the counts, so undo it here. */
+.cfiles label .cpath { margin-left: 0; display: block; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* "Nothing to commit" and "Reading your changes…". */
+.cfiles .cempty { margin: 0; padding: 8px 0; font-size: 13px; line-height: 20px; color: var(--mute); }
+
+/* Why the last commit attempt failed. */
+.cmsg .cerr { margin: 0; font-size: 12px; line-height: 16px; color: var(--err); }
+
+/* Commit stays visible but clearly unavailable until a file is ticked and a message written. */
+.cact .btn:disabled { opacity: .4; cursor: default; transform: none; }

@@ -1,26 +1,25 @@
 /**
- * `mentor_chat` module: the Mentor panel docked on the right of the code (mockup: `.sheet.mentor`).
+ * `mentor_chat` module: the Mentor panel docked on the right of the code (mockup:
+ * `#mentor`, `.sheet.mentor`).
  *
- * FOUNDATION CONTRACT (props) with a PLACEHOLDER body that reuses the existing MentorPanel.
- * The Mentor agent rebuilds it as the mockup's calm feed (`#mentor`); the Code screen places it.
+ * A calm feed with the composer at the bottom; the mockup hides the header
+ * (`.mentor .mh{display:none}`), so the panel is opened and closed from the Code screen's
+ * header icon and ⌘J, and Esc in the composer calls `onClose`. The Code screen places it and
+ * passes the props below; MentorFeed.tsx holds the behaviour.
  */
 import type { CodeContext } from "../prompts";
 import type { ModelSettingsHandle } from "../model_settings";
 import type { ChecksState } from "../checks";
 import type { Plan } from "../project_space";
-import { MentorPanel } from "./MentorPanel";
+import type { SavedFile } from "./ideas";
+import { MentorFeed } from "./MentorFeed";
 
-/** A file the person just saved, for the mentor's proactive "another way" ideas. */
-export interface SavedFile {
-  /** Absolute path. */
-  path: string;
-  text: string;
-  /** Date.now() when saved; a new value means a new save. */
-  at: number;
-}
+export type { SavedFile } from "./ideas";
 
+/** The Mentor sheet's contract with the Code screen. */
 export interface MentorSheetProps {
   open: boolean;
+  /** Called on Esc while the composer is focused. */
   onClose: () => void;
   models: ModelSettingsHandle;
   /** The open file (and cursor line) to send with each question, or null. */
@@ -49,10 +48,14 @@ export interface MentorSheetProps {
   onApply?: (path: string, fromLine: number, toLine: number, newText: string) => void;
 }
 
-export function MentorSheet({ open, models, getContext, focusSignal, onActivity }: MentorSheetProps) {
+/**
+ * The Mentor sheet. Stays mounted while closed (the `.on` class shows it), so the feed, a
+ * streaming answer and "Another way" checks keep going. Side effects: see MentorFeed.
+ */
+export function MentorSheet(props: MentorSheetProps) {
   return (
-    <aside className={`sheet mentor${open ? " on" : ""}`} aria-label="Mentor">
-      <MentorPanel models={models} getContext={getContext} focusSignal={focusSignal} onActivity={onActivity} />
+    <aside className={`sheet mentor${props.open ? " on" : ""}`} aria-label="Mentor" aria-hidden={!props.open}>
+      <MentorFeed {...props} />
     </aside>
   );
 }

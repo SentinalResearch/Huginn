@@ -1,8 +1,17 @@
-//! `git` module, Rust half: reads git status so the file tree can mark changed files.
+//! `git` module, Rust half: git status for the file tree's markers, and (in the files below)
+//! the changes and commits for the Commit page.
 //!
-//! Read-only for now: it never commits, stages or touches the network.
-//! Full module docs (both halves): src/modules/git/README.md.
-//! All libgit2 calls (the `git2` crate) are in this one file.
+//! - this file: `git_status`, `git_branch` (read-only);
+//! - `git/changes.rs`: `git_changes`, what changed since the last commit, with diffs;
+//! - `git/commit.rs`: `git_commit`, commits the files the person chose;
+//! - `git/head.rs`: `git_head_text`, `git_ahead`, read-only facts about the last commit.
+//!
+//! It never pushes, fetches or touches the network. All libgit2 calls (the `git2` crate) are
+//! in these files. Full module docs (both halves): src/modules/git/README.md.
+
+pub mod changes;
+pub mod commit;
+pub mod head;
 
 use git2::{Repository, Status, StatusOptions};
 use serde::Serialize;
@@ -85,6 +94,32 @@ fn status_label(status: Status) -> Option<&'static str> {
         Some("modified")
     } else {
         None
+    }
+}
+
+/// Helpers for the tests in this file and in `changes.rs` and `commit.rs`.
+#[cfg(test)]
+pub(crate) mod test_support {
+    use git2::{IndexAddOption, Repository, Signature};
+
+    /// A new, empty repository in a throwaway folder (kept alive by the returned `TempDir`).
+    pub fn new_repo() -> (tempfile::TempDir, Repository) {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = Repository::init(dir.path()).unwrap();
+        (dir, repo)
+    }
+
+    /// Stages every file and commits it, like `git add -A && git commit`.
+    pub fn commit_all(repo: &Repository, message: &str) {
+        let mut index = repo.index().unwrap();
+        index.add_all(["*"], IndexAddOption::DEFAULT, None).unwrap();
+        index.update_all(["*"], None).unwrap();
+        index.write().unwrap();
+        let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
+        let signature = Signature::now("Test", "test@example.com").unwrap();
+        let parent = repo.head().ok().and_then(|head| head.peel_to_commit().ok());
+        let parents: Vec<&git2::Commit> = parent.iter().collect();
+        repo.commit(Some("HEAD"), &signature, &signature, message, &tree, &parents).unwrap();
     }
 }
 

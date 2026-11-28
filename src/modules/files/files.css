@@ -1,0 +1,35 @@
+/*
+ * `files` module: small styles for states the mockup does not show. The tree and quick open
+ * themselves use the design's classes (`.ftl`, `.sheet.files`) from src/styles/design/.
+ * Imported by FileTree.tsx and QuickOpen.tsx; colours are design tokens.
+ */
+
+/* Long file names end with "…" instead of pushing the git letter out of the panel. */
+.ftl li {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A folder that could not be read. */
+.ftl li.tree-error {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mute);
+  white-space: normal;
+}
+
+/* Rows are focusable for the keyboard: show focus as the hover colour, not an outline ring. */
+.ftl li:focus-visible {
+  outline: none;
+  background: var(--hover);
+}
+
+/* Quick open with nothing matching the typed text. */
+.files li.qo-none {
+  color: var(--mute);
+  font-size: 13px;
+}
+.files li.qo-none:hover {
+  background: none;
+}

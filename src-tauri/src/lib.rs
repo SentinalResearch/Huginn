@@ -2,7 +2,8 @@
 //!
 //! What lives here: only the wiring. Each feature is its own module with its own README:
 //! - `files`    - list folders, read and save files (README: src/modules/files/README.md)
-//! - `git`      - git status for the file tree   (README: src/modules/git/README.md)
+//! - `git`      - git status, changes and commits (README: src/modules/git/README.md)
+//! - `checks`   - runs pytest and Ruff             (README: src/modules/checks/README.md)
 //! - `terminal` - real shell sessions             (README: src/modules/terminal/README.md)
 //! - `model_client`, `model_stream`, `model_server`, `model_settings` - local models: calls,
 //!   streamed answers, loading and unloading, and saved settings
@@ -11,12 +12,14 @@
 //! Every function marked `#[tauri::command]` in those modules is callable from the UI with
 //! `invoke("<name>", {...})`. A command only works if it is listed in `generate_handler!` below.
 
+pub mod checks;
 pub mod files;
 pub mod git;
 pub mod model_client;
 pub mod model_server;
 pub mod model_settings;
 pub mod model_stream;
+pub mod project_setup;
 pub mod terminal;
 
 /// Builds and starts the desktop app. Blocks until the last window closes.
@@ -37,6 +40,13 @@ pub fn run() {
             files::write_file,
             git::git_status,
             git::git_branch,
+            git::changes::git_changes,
+            git::commit::git_commit,
+            git::head::git_head_text,
+            git::head::git_ahead,
+            checks::checks_environment,
+            checks::checks_run_tests,
+            checks::checks_problems,
             model_client::model_list,
             model_client::model_chat,
             model_client::model_complete_code,
@@ -47,10 +57,15 @@ pub fn run() {
             model_server::model_unload,
             model_settings::model_settings_load,
             model_settings::model_settings_save,
+            project_setup::detect_pythons,
+            project_setup::detect_conda_envs,
+            project_setup::create_project,
+            project_setup::project_config,
             terminal::terminal_open,
             terminal::terminal_write,
             terminal::terminal_resize,
             terminal::terminal_close,
+            terminal::terminal_shell_name,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the Learn Editor app");

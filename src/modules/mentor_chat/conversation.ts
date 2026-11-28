@@ -1,6 +1,9 @@
 /**
  * `mentor_chat` module: the conversation and what gets sent to the model.
  *
+ * useMentorChat.ts turns the feed's questions and answers into ChatTurns and calls
+ * buildMessages; events, hints and ideas are never sent as history.
+ *
  * Pure functions; tested in conversation.test.ts.
  */
 

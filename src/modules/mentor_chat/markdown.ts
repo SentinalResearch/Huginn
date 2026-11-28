@@ -2,7 +2,9 @@
  * `mentor_chat` module: splits a model's Markdown answer into simple blocks to display.
  *
  * Models answer in Markdown. We support the parts that matter for teaching code: code blocks,
- * headings, bullet and numbered lists, and paragraphs; inside text, `code` and **bold**.
+ * headings, bullet and numbered lists, and paragraphs; inside text, `code`, **bold** and
+ * ==highlight== (drawn as the design's yellow <mark>; the Mentor prompt asks for it around the
+ * one key idea).
  * Anything else shows as plain text, which is always safe: nothing here becomes raw HTML.
  *
  * Pure functions; tested in markdown.test.ts. MarkdownView.tsx draws the blocks.
@@ -14,8 +16,8 @@ export type Block =
   | { type: "list"; ordered: boolean; items: string[] }
   | { type: "paragraph"; text: string };
 
-/** A piece of inline text: plain, `code`, or **bold**. */
-export type Inline = { type: "text" | "code" | "bold"; text: string };
+/** A piece of inline text: plain, `code`, **bold**, or ==mark== (highlighted). */
+export type Inline = { type: "text" | "code" | "bold" | "mark"; text: string };
 
 const FENCE = /^```(\w*)\s*$/;
 const HEADING = /^#{1,6}\s+(.*)$/;
@@ -65,17 +67,26 @@ export function parseBlocks(markdown: string): Block[] {
   return blocks;
 }
 
-/** Splits a line of text into plain, `code` and **bold** pieces. */
+/** Splits a line of text into plain, `code`, **bold** and ==mark== pieces. */
 export function parseInline(text: string): Inline[] {
   const pieces: Inline[] = [];
-  // Matches `code` or **bold**; everything between matches is plain text.
-  const pattern = /`([^`]+)`|\*\*([^*]+)\*\*/g;
+  // Matches `code`, **bold** or ==mark==; everything between matches is plain text.
+  // Code comes first, so `a == b` inside backticks stays code and is never a highlight. A
+  // highlight must touch its == marks (==word==), so plain "x == y and z == w" stays text.
+  const pattern = /`([^`]+)`|\*\*([^*]+)\*\*|==([^=\s](?:[^=]*[^=\s])?)==/g;
   let last = 0;
   for (const match of text.matchAll(pattern)) {
     if (match.index > last) pieces.push({ type: "text", text: text.slice(last, match.index) });
-    pieces.push(match[1] !== undefined ? { type: "code", text: match[1] } : { type: "bold", text: match[2] });
+    pieces.push(inlinePiece(match));
     last = match.index + match[0].length;
   }
   if (last < text.length) pieces.push({ type: "text", text: text.slice(last) });
   return pieces;
+}
+
+/** Which kind of piece one match of parseInline's pattern is (its capture groups say). */
+function inlinePiece(match: RegExpMatchArray): Inline {
+  if (match[1] !== undefined) return { type: "code", text: match[1] };
+  if (match[2] !== undefined) return { type: "bold", text: match[2] };
+  return { type: "mark", text: match[3] };
 }

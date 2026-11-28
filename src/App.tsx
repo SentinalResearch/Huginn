@@ -117,7 +117,14 @@ export default function App() {
       const key = event.key.toLowerCase();
       const handled = (() => {
         if (key === "m" && project) return navigate(screen === "project" ? "code" : "project"), true;
-        if (key === "n" || key === "o") return setStartChoice(key === "n" ? "new" : "open"), navigate("start"), true;
+        if (key === "n" || key === "o") {
+          // Clear first, then set on the next frame, so pressing the same key again still
+          // reaches the Start screen as a change and reopens the panel.
+          setStartChoice(null);
+          requestAnimationFrame(() => setStartChoice(key === "n" ? "new" : "open"));
+          navigate("start");
+          return true;
+        }
         if (key === "p" && project) return navigate("code"), setQuickOpenSignal((n) => n + 1), true;
         if (key === ",") return navigate(screen === "settings" ? beforeSettings : "settings"), true;
         return false;

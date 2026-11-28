@@ -3,7 +3,7 @@
  * the Terminal panel (Tests and Problems tabs), the Mentor, and the Project and Close pages.
  *
  * FOUNDATION CONTRACT: other screens build against these types. Change them only together with
- * every screen that reads them.
+ * every screen that reads them. Optional fields were added later; older readers can ignore them.
  */
 
 /** One test from a pytest run. */
@@ -26,6 +26,8 @@ export interface TestRun {
   failed: number;
   /** When it finished, as Date.now(). */
   ranAt: number;
+  /** The failing tests' tracebacks, trimmed, for the mentor. "" or missing when all passed. */
+  output?: string;
 }
 
 /** One problem from a linter or type checker. */
@@ -45,6 +47,15 @@ export interface ChecksState {
   problems: Problem[];
   /** True while tests run. */
   running: boolean;
+  /**
+   * Something to tell the person about the tests, or missing: "No tests found yet…", or
+   * "pytest isn't installed in .venv. Run: .venv/bin/pip install pytest".
+   */
+  note?: string;
+  /** Something to tell the person about problems, e.g. that Ruff isn't installed. */
+  problemsNote?: string;
+  /** Short name of the Python the checks use: ".venv", an environment name, or "python3". */
+  environment?: string;
   /** Runs the project's tests (pytest) and refreshes problems. */
   runTests: () => Promise<void>;
   /** Re-checks problems (Ruff) without running tests. */

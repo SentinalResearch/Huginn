@@ -1,5 +1,18 @@
 /**
  * `prompts` module: public entry point. See README.md in this folder.
  */
-export { MAX_CONTEXT_CHARS, PROMPTS_VERSION, mentorSystemPrompt, plannerSystemPrompt, trimCode } from "./prompts";
-export type { CodeContext } from "./prompts";
+export {
+  HINT_STEPS,
+  MAX_CONTEXT_CHARS,
+  MAX_IDEA_LINES,
+  PROMPTS_VERSION,
+  anotherWayPrompt,
+  hintLadderPrompt,
+  mentorSystemPrompt,
+  numberLines,
+  plannerSystemPrompt,
+  trimCode,
+} from "./prompts";
+export type { AnotherWayRequest, CodeContext, HintRequest, MentorExtras, PromptMessage } from "./prompts";
+export { PLANNING_PROMPTS_VERSION, planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage, starterFileSystemPrompt, starterFileUserMessage } from "./planning";
+export type { StarterFileRequest } from "./planning";

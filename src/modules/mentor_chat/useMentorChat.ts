@@ -1,0 +1,94 @@
+/**
+ * `mentor_chat` module: asking the Mentor a question and streaming its answer into the feed.
+ *
+ * Each question goes in as a `.u.you` bubble with its "habits.py:16" chip; the answer streams
+ * (shown live by MentorFeed.tsx) and is added as a `.m` item when it ends. The Mentor is sent
+ * the open file, the current task, and, when "Include terminal" is on, the latest failures.
+ *
+ * Uses model_settings (useStreamedAnswer, choiceFor("mentor")) and prompts, through their index.
+ */
+import { useCallback, useEffect } from "react";
+import type { ChecksState } from "../checks";
+import type { ModelSettingsHandle, StreamedAnswer } from "../model_settings";
+import { isActive, useStreamedAnswer } from "../model_settings";
+import type { Plan } from "../project_space";
+import type { CodeContext } from "../prompts";
+import { mentorSystemPrompt } from "../prompts";
+import { refLabel, taskLine, terminalSummary } from "./context";
+import { ChatTurn, buildMessages } from "./conversation";
+import { FeedItem, newItemId } from "./feed";
+import type { MentorFeedHandle } from "./useMentorFeed";
+
+/** What useMentorChat needs. */
+export interface MentorChatInput {
+  models: ModelSettingsHandle;
+  feed: MentorFeedHandle;
+  getContext: () => CodeContext | null;
+  checks?: ChecksState;
+  plan?: Plan | null;
+  /** The "Include terminal" toggle. */
+  includeTerminal: boolean;
+}
+
+/** What useMentorChat returns. */
+export interface MentorChat {
+  /** The live answer (phase, text so far); see model_settings' StreamState. */
+  answer: StreamedAnswer;
+  /** True while an answer streams. */
+  streaming: boolean;
+  /** Sends a question. Does nothing when it is blank, no Mentor model is chosen, or one is streaming. */
+  ask: (question: string) => Promise<void>;
+}
+
+/** The past conversation, from the feed, in the shape buildMessages wants. Events are left out. */
+function turnsFrom(items: FeedItem[]): ChatTurn[] {
+  const turns: ChatTurn[] = [];
+  for (const item of items) {
+    if (item.kind === "you") turns.push({ id: item.id, from: "you", role: "mentor", text: item.text });
+    if (item.kind === "mentor") turns.push({ id: item.id, from: "assistant", role: "mentor", text: item.text });
+  }
+  return turns;
+}
+
+/** The quiet line under an answer that ended early, or "". */
+function finishNote(finish: string): string {
+  if (finish === "cancelled") return "Stopped.";
+  if (finish === "length") return 'Cut off at the length limit. Raise "Max length" for the Mentor in Models.';
+  return "";
+}
+
+/**
+ * The Mentor's chat. Side effects: model calls (streaming), feed updates, and a re-check of the
+ * endpoint after each answer (servers load a model on first use, which changes its state).
+ */
+export function useMentorChat({ models, feed, getContext, checks, plan, includeTerminal }: MentorChatInput): MentorChat {
+  const answer = useStreamedAnswer();
+  const streaming = isActive(answer.state);
+  const { add, itemsRef } = feed;
+
+  // A failed answer becomes a quiet item with the error, so the feed keeps its order.
+  const { phase, error, text } = answer.state;
+  useEffect(() => {
+    if (phase === "failed") add({ id: newItemId(), at: Date.now(), kind: "mentor", text, reasoning: "", note: `Couldn't get an answer: ${error}` });
+  }, [phase, error, text, add]);
+
+  const ask = useCallback(
+    async (question: string) => {
+      const call = models.choiceFor("mentor");
+      if (!question.trim() || !call || streaming) return;
+      const context = getContext();
+      const asked: FeedItem = { id: newItemId(), at: Date.now(), kind: "you", text: question.trim(), ref: refLabel(context) };
+      const history = turnsFrom([...itemsRef.current, asked]);
+      add(asked);
+
+      const system = mentorSystemPrompt(context, { task: taskLine(plan), terminal: includeTerminal ? terminalSummary(checks) : "" });
+      const reply = await answer.start(call.endpoint, call.model, buildMessages(system, history), call.options);
+      models.recheck(call.endpoint);
+      if (!reply) return; // The effect above adds the error.
+      add({ id: newItemId(), at: Date.now(), kind: "mentor", text: reply.text, reasoning: reply.reasoning, note: finishNote(reply.finish) });
+    },
+    [models, streaming, getContext, itemsRef, add, plan, includeTerminal, checks, answer],
+  );
+
+  return { answer, streaming, ask };
+}

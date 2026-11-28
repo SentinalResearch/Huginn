@@ -1,6 +1,6 @@
 /** Tests for prompts.ts. */
 import { describe, expect, it } from "vitest";
-import { MAX_CONTEXT_CHARS, mentorSystemPrompt, plannerSystemPrompt, trimCode } from "./prompts";
+import { MAX_CONTEXT_CHARS, anotherWayPrompt, hintLadderPrompt, mentorSystemPrompt, numberLines, plannerSystemPrompt, trimCode } from "./prompts";
 
 describe("prompts", () => {
   const context = { fileName: "habits.py", language: "Python", code: "def add(): pass" };
@@ -24,5 +24,48 @@ describe("trimCode", () => {
     expect(trimCode("x = 1")).toBe("x = 1");
     const long = trimCode("x".repeat(MAX_CONTEXT_CHARS + 50));
     expect(long.endsWith("(rest of the file not shown)")).toBe(true);
+  });
+});
+
+describe("mentor extras", () => {
+  it("adds the cursor line, the task and the terminal when given", () => {
+    const prompt = mentorSystemPrompt(
+      { fileName: "habits.py", language: "Python", code: "x = 1", cursorLine: 16 },
+      { task: "T-7 Check in a habit", terminal: "FAILED test_checkin_new_habit: KeyError" },
+    );
+    expect(prompt).toContain("The cursor is on line 16.");
+    expect(prompt).toContain("T-7 Check in a habit");
+    expect(prompt).toContain("KeyError");
+  });
+
+  it("leaves out empty extras", () => {
+    expect(mentorSystemPrompt(null, { task: "", terminal: "" })).not.toContain("Latest tests");
+  });
+});
+
+describe("numberLines", () => {
+  it("numbers every line, padded to the same width", () => {
+    const code = Array.from({ length: 10 }, (_, i) => `line${i + 1}`).join("\n");
+    const numbered = numberLines(code).split("\n");
+    expect(numbered[0]).toBe(" 1| line1");
+    expect(numbered[9]).toBe("10| line10");
+  });
+});
+
+describe("hintLadderPrompt", () => {
+  it("asks for four graded hints as JSON and passes the failure on", () => {
+    const [system, user] = hintLadderPrompt({ context: null, terminal: "FAILED test_x", task: "", question: "" });
+    expect(system.content).toContain('{"hints"');
+    expect(system.content).toContain("A nudge");
+    expect(user.content).toContain("FAILED test_x");
+  });
+});
+
+describe("anotherWayPrompt", () => {
+  it("asks for strict JSON about the lines just changed", () => {
+    const [system, user] = anotherWayPrompt({ fileName: "habits.py", code: "a\nb", changed: { from: 2, to: 2 } });
+    expect(system.content).toContain('{"found": false}');
+    expect(user.content).toContain("2| b");
+    expect(user.content).toContain("lines 2 to 2");
   });
 });

@@ -31,6 +31,10 @@ git2 = { version = "0.20", default-features = false }
 # HTTP calls to local model servers (Ollama, LM Studio). TLS is left out on purpose: models run
 # on this Mac or the local network over plain http, and nothing goes to the internet.
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
+# Reads the JUnit XML report pytest writes, for the Tests tab. pytest's printed output changes
+# between versions; its XML report is a stable format. Already used inside Tauri, so it adds
+# no new code to the build.
+quick-xml = "0.42"
 
 [dev-dependencies]
 # Throwaway folders for unit tests.

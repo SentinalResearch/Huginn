@@ -1,0 +1,70 @@
+/*
+ * mentor_chat: styles for Mentor panel states the mockup does not show.
+ *
+ * Everything the mockup draws (.ev, .mini, .m, .sug, .udiff, .hint, .u.you, .comp2, .mstat)
+ * comes from src/styles/design/*.css, unchanged. This file adds only: Markdown pieces inside
+ * an answer (lists, code blocks, headings), quiet notes and errors, folded thinking, the
+ * composer's small text actions (Hint, Stop), the busy status dot, and disabled states.
+ * Design tokens only; 4 px grid; type 12/14 (the mockup's own 12.5 and 13 where it uses them).
+ * Imported by MentorFeed.tsx.
+ */
+
+/* Markdown inside a mentor answer: same calm sans, code in the mockup's sunk mono boxes. */
+.mentor .m .md > :last-child { margin-bottom: 0; }
+.mentor .m ul,
+.mentor .m ol { margin: 0 0 8px; padding-left: 20px; }
+.mentor .m li { margin: 0 0 4px; }
+.mentor .m h4 { margin: 8px 0 4px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.mentor .m pre.md-code {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--sunk);
+  font: 12px/20px var(--mono);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* The empty feed: one calm line in the mentor's voice. */
+.mentor .m.mempty { color: var(--sub); }
+
+/* Quiet lines: "Stopped.", errors, "Thinking of a first nudge…". */
+.mentor .mquiet,
+.mentor .hint p.mquiet { margin: 4px 0 0; font-size: 12px; line-height: 16px; color: var(--mute); }
+
+/* A thinking model's thinking: one folded line, never inline with the answer. */
+.mthink { margin-top: 4px; font-size: 12px; line-height: 16px; color: var(--mute); }
+.mthink summary { cursor: pointer; list-style: none; }
+.mthink summary::-webkit-details-marker { display: none; }
+.mthink summary::before { content: "› "; }
+.mthink[open] summary::before { content: "⌄ "; }
+.mthink p { margin: 4px 0 0; white-space: pre-wrap; max-height: 160px; overflow: auto; }
+
+/* Earlier hints of a ladder step back so the newest one reads first. */
+.hint p.was { color: var(--sub); }
+
+/* "Get a hint →" tucked under a failing test event, lined up with its text like .mini. */
+.links.ev-links { margin: -8px 0 0 20px; }
+
+/* Your question keeps its line breaks. */
+.mentor .u.you .q { white-space: pre-wrap; }
+
+/* Composer: small text actions (Hint, Stop) in the .crow, like the mockup's .links buttons. */
+.comp2 .mact {
+  border: 0;
+  background: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--sub);
+}
+.comp2 .mact:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.comp2 .mact:disabled { color: var(--faint); }
+
+/* While the mentor works, the status dot turns the one blue. */
+.mstat.busy i { background: var(--accent); }
+
+.comp2 .send:disabled { opacity: 0.3; }
+.comp2 textarea:disabled { cursor: not-allowed; }
+.comp2 textarea::placeholder { color: var(--mute); }

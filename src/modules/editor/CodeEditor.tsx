@@ -1,16 +1,33 @@
 /**
- * `editor` module: the Monaco code editor for the file in front.
+ * `editor` module: the Monaco code editor for the file in front, styled like the mockup's code
+ * (`pre.src` in docs/design/mentor-editor.html): JetBrains Mono 14 px on 28 px lines, quiet
+ * line numbers, the current line in var(--hover), and the design's code colours.
  *
  * Each file gets its own Monaco "model" (keyed by `path`), so switching tabs keeps each file's
  * undo history and cursor position. ⌘S calls `onSave`. Ghost text is registered separately
- * (ghost_text module) and appears here because `inlineSuggest` is on.
+ * (ghost_text module, from App.tsx) and appears here because `inlineSuggest` is on.
  *
- * All Monaco-specific code in the module is in this file and monacoSetup.ts.
+ * Extras drawn as Monaco decorations (styles in editor.css):
+ * - gutter marks for lines changed since the last commit, when the caller knows `baseText`;
+ * - a short highlight on a line the mentor points to (`reveal`).
+ *
+ * All Monaco-specific code in the module is in this file, monacoModels.ts and monacoSetup.ts.
+ * Used by the Code screen (src/screens/code).
  */
-import { useEffect, useRef } from "react";
+import { RefObject, useEffect, useRef, useState } from "react";
 import Editor, { OnMount } from "@monaco-editor/react";
-import { monaco } from "./monacoSetup";
+import { EDITOR_THEMES, monaco } from "./monacoSetup";
 import { languageFor } from "./languages";
+import { lineChanges } from "./lineChanges";
+import "./editor.css";
+
+/** A request to scroll to a line and highlight it. A new `id` means "do it again". */
+export interface RevealRequest {
+  path: string;
+  /** 1-based line number. */
+  line: number;
+  id: number;
+}
 
 /** What the editor needs from its parent. */
 export interface CodeEditorProps {
@@ -20,16 +37,60 @@ export interface CodeEditorProps {
   text: string;
   /** Called on every edit with the full new text. */
   onChange: (text: string) => void;
-  /** Called when the person presses ⌘S, with the exact text in the editor at that moment. */
+  /** Called when the person presses ⌘S inside the editor, with the exact text at that moment. */
   onSave: (text: string) => void;
-  /** Called when the cursor moves, with 1-based line and column, for the status bar. */
+  /** Called when the cursor moves, with 1-based line and column, for the footer and crumbs. */
   onCursorChange?: (line: number, column: number) => void;
-  /** "light" or "dark", following the system setting. */
+  /** "light" or "dark": picks the mentor-light or mentor-dark theme. */
   theme: "light" | "dark";
+  /**
+   * The file's text at the last commit, for the green/amber gutter marks; "" for a file git
+   * does not know yet (every line is new); null or missing when unknown (no marks).
+   */
+  baseText?: string | null;
+  /** Scroll to and briefly highlight a line of this file. Ignored when `path` differs. */
+  reveal?: RevealRequest | null;
 }
 
+/** Wait this long after typing stops before recomputing gutter marks (ms). */
+const GUTTER_DELAY_MS = 150;
+/** How long a revealed line stays highlighted (ms); matches the fade in editor.css. */
+const FLASH_MS = 2400;
+
+/** Monaco options that make the editor look like the mockup. Kept together so they are easy to compare. */
+const OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
+  fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace",
+  fontSize: 14,
+  lineHeight: 28, // `pre.src`: 14px/28px.
+  // Line numbers: 5 digits of JetBrains Mono at 14 px is about the mockup's 40 px column, and
+  // 22 px of decoration space after it brings the code to 64 px, where the mockup starts it.
+  lineNumbersMinChars: 5,
+  lineDecorationsWidth: 22,
+  glyphMargin: false,
+  folding: false, // The mockup has no fold arrows; fewer controls for learners.
+  minimap: { enabled: false },
+  scrollBeyondLastLine: false,
+  automaticLayout: true, // Resize when panels open and close around the editor.
+  tabSize: 4, // The Python standard (PEP 8).
+  insertSpaces: true,
+  renderLineHighlight: "all", // Number and line together, like `pre.src div.cur`.
+  occurrencesHighlight: "off", // No boxes around every copy of the word: calmer.
+  selectionHighlight: false,
+  padding: { top: 0, bottom: 48 },
+  inlineSuggest: { enabled: true }, // Shows ghost text from the ghost_text module.
+  quickSuggestions: false, // Monaco's own word popup would compete with ghost text.
+  overviewRulerLanes: 0,
+  overviewRulerBorder: false,
+  hideCursorInOverviewRuler: true,
+  cursorWidth: 2, // The mockup's caret is 2 px.
+  scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
+};
+
 /** Shows one file in Monaco. */
-export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme }: CodeEditorProps) {
+export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme, baseText, reveal }: CodeEditorProps) {
+  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+  // Monaco mounts a moment after the first render; effects below wait for it through this flag.
+  const [mounted, setMounted] = useState(false);
   // Monaco registers the ⌘S shortcut and cursor listener once, when it mounts. Refs let them
   // always call the newest callbacks, instead of the versions from the first render.
   const onSaveRef = useRef(onSave);
@@ -39,12 +100,17 @@ export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme
     onCursorRef.current = onCursorChange;
   }, [onSave, onCursorChange]);
 
+  useGutterMarks(editorRef, mounted, path, text, baseText ?? null);
+  useReveal(editorRef, mounted, path, reveal ?? null);
+
   const handleMount: OnMount = (editor) => {
+    editorRef.current = editor;
     // Read the text from Monaco itself, not from React state: if ⌘S comes right after a
     // keystroke, React may not have re-rendered yet and its copy would miss that keystroke.
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => onSaveRef.current(editor.getValue()));
     editor.onDidChangeCursorPosition((event) => onCursorRef.current?.(event.position.lineNumber, event.position.column));
     editor.focus();
+    setMounted(true);
   };
 
   return (
@@ -52,28 +118,54 @@ export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme
       path={path}
       value={text}
       language={languageFor(path)}
-      theme={theme === "dark" ? "xcode-dark" : "xcode-light"}
+      theme={EDITOR_THEMES[theme]}
       onChange={(value) => onChange(value ?? "")}
       onMount={handleMount}
-      options={{
-        fontFamily: "'SF Mono', ui-monospace, Menlo, 'JetBrains Mono', monospace",
-        fontSize: 13,
-        lineHeight: 23, // Airy lines, as in the mockup (1.8 × 13 px).
-        minimap: { enabled: false }, // Less clutter for learners.
-        scrollBeyondLastLine: false,
-        automaticLayout: true, // Resize with the window.
-        tabSize: 4, // The Python standard (PEP 8).
-        insertSpaces: true,
-        renderLineHighlight: "line",
-        // No boxes around every copy of the word under the cursor: calmer, as in the mockup.
-        occurrencesHighlight: "off",
-        selectionHighlight: false,
-        padding: { top: 14 },
-        inlineSuggest: { enabled: true }, // Shows ghost text from the ghost_text module.
-        quickSuggestions: false, // Monaco's own word popup would compete with ghost text.
-        overviewRulerBorder: false,
-        scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
-      }}
+      options={OPTIONS}
     />
   );
+}
+
+/** The Monaco editor instance, once it has mounted. */
+type EditorRef = RefObject<monaco.editor.IStandaloneCodeEditor | null>;
+
+/** Draws the green (added) and amber (modified) gutter bars, recomputed shortly after typing stops. */
+function useGutterMarks(editorRef: EditorRef, mounted: boolean, path: string, text: string, baseText: string | null) {
+  const collectionRef = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      collectionRef.current ??= editor.createDecorationsCollection();
+      if (baseText === null) return collectionRef.current.clear();
+      const changes = lineChanges(baseText, text);
+      const mark = (line: number, className: string): monaco.editor.IModelDeltaDecoration => ({
+        range: new monaco.Range(line, 1, line, 1),
+        options: { isWholeLine: true, linesDecorationsClassName: className },
+      });
+      collectionRef.current.set([
+        ...changes.added.map((line) => mark(line, "ed-gadd")),
+        ...changes.modified.map((line) => mark(line, "ed-gmod")),
+      ]);
+    }, GUTTER_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [editorRef, mounted, path, text, baseText]);
+}
+
+/** Scrolls to a requested line, puts the cursor there and highlights it for a moment. */
+function useReveal(editorRef: EditorRef, mounted: boolean, path: string, reveal: RevealRequest | null) {
+  const doneRef = useRef<number | null>(null);
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !reveal || reveal.path !== path || doneRef.current === reveal.id) return;
+    doneRef.current = reveal.id;
+    const line = Math.min(Math.max(reveal.line, 1), editor.getModel()?.getLineCount() ?? 1);
+    editor.revealLineInCenter(line, monaco.editor.ScrollType.Smooth);
+    editor.setPosition({ lineNumber: line, column: 1 });
+    editor.focus();
+    const flash = editor.createDecorationsCollection([
+      { range: new monaco.Range(line, 1, line, 1), options: { isWholeLine: true, className: "ed-flash" } },
+    ]);
+    setTimeout(() => flash.clear(), FLASH_MS);
+  }, [editorRef, mounted, path, reveal]);
 }

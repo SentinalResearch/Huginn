@@ -22,6 +22,53 @@ export function gitStatus(root: string): Promise<FileStatus[]> {
   return invoke<FileStatus[]>("git_status", { root });
 }
 
+/** One file changed since the last commit, as Rust's `git::changes::FileChange` sends it. */
+export interface FileChange {
+  /** Path relative to the project, e.g. "tests/test_habits.py". */
+  path: string;
+  /** For a rename, where the file was before; otherwise null. */
+  oldPath: string | null;
+  /** "M" modified, "A" added (new), "D" deleted, "R" renamed. */
+  kind: "M" | "A" | "D" | "R";
+  /** Lines added and removed. */
+  added: number;
+  removed: number;
+  /** Unified diff text, capped at 16 KB; "" for binary files. */
+  diff: string;
+  binary: boolean;
+}
+
+/**
+ * Lists what changed since the last commit (new files included, ignored files not), with a
+ * diff per file. Resolves to an empty list when `root` is not a git repository.
+ */
+export function gitChanges(root: string): Promise<FileChange[]> {
+  return invoke<FileChange[]>("git_changes", { root });
+}
+
+/**
+ * Commits exactly the files at `paths` (relative, as `gitChanges` lists them) with `message`,
+ * on the current branch. Resolves to the new commit's short hash. Never pushes.
+ * Rejects with a readable reason (empty message, no files, not a repository, git error).
+ */
+export function gitCommit(root: string, paths: string[], message: string): Promise<string> {
+  return invoke<string>("git_commit", { root, paths, message });
+}
+
+/**
+ * The text of `path` as it is in the last commit, or null when it is not there (no repository,
+ * no commit yet, a new, binary or very large file). `path` may be absolute inside `root`.
+ * Read-only; used by the Code screen for the gutter's changed-line marks.
+ */
+export function gitHeadText(root: string, path: string): Promise<string | null> {
+  return invoke<string | null>("git_head_text", { root, path });
+}
+
+/** How many commits the current branch is ahead of its upstream (as last fetched); 0 when there is none. */
+export function gitAhead(root: string): Promise<number> {
+  return invoke<number>("git_ahead", { root });
+}
+
 /** The current branch name, or null when there is none (no repo, no commits, or detached). */
 export function gitBranch(root: string): Promise<string | null> {
   return invoke<string | null>("git_branch", { root });

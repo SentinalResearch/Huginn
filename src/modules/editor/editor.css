@@ -1,0 +1,60 @@
+/*
+ * `editor` module: styles for what Monaco draws that the design stylesheet cannot reach.
+ * Imported by CodeEditor.tsx. Values copy the mockup (docs/design/mentor-editor.html):
+ * gutter marks are `pre.src div.gadd/gmod::after`, the revealed line is `pre.src div.flag`.
+ * Colours are design tokens, so light and dark follow html[data-mode] by themselves.
+ */
+
+/* Gutter marks: a 2 px bar just after the line numbers (the mockup puts it 6 px past the
+   40 px number column; Monaco's decoration column starts right after the numbers). */
+.monaco-editor .ed-gadd::after,
+.monaco-editor .ed-gmod::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 1px;
+  opacity: 0.55;
+}
+.monaco-editor .ed-gadd::after {
+  background: var(--ok);
+}
+.monaco-editor .ed-gmod::after {
+  background: var(--warn);
+}
+
+/* A line the mentor pointed to: the yellow highlight fading to the right, as `.flag`,
+   held for a moment and then faded out (2.4 s in all, FLASH_MS in CodeEditor.tsx). */
+.monaco-editor .ed-flash {
+  background: linear-gradient(90deg, var(--mark), transparent 60%);
+  animation: ed-flash 2.4s var(--ease) both;
+}
+@keyframes ed-flash {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Monaco's own focus outline would draw the global :focus-visible ring around the code. */
+.monaco-editor .inputarea:focus-visible,
+.monaco-editor textarea:focus-visible {
+  outline: none;
+}
+
+/* File tabs (`.ftabs`): the mockup hides × on the tab in front while it has unsaved changes.
+   On hover, swap the dot for × so that tab can still be closed, as most editors do. */
+.ftabs button.on:hover .mod {
+  display: none;
+}
+.ftabs button.on:hover .mod + .x {
+  display: grid;
+}

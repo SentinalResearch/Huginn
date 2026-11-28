@@ -1,0 +1,99 @@
+/*
+ * Code screen: the few rules the design stylesheet (src/styles/design/) does not cover.
+ * Imported by CodeScreen.tsx. Only design tokens, the 4 px grid and the design's type sizes.
+ */
+
+/* The mockup's code is a <pre> that scrolls with the view. Monaco scrolls by itself, so the
+   view stays still and the editor fills the space under the file tabs. */
+#v-code {
+  overflow: hidden;
+}
+#v-code .code {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+#v-code .page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cs-editor {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+/* Run with no runnable file in front. */
+.rg:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.rg:disabled:hover {
+  background: none;
+  color: var(--sub);
+}
+
+/* The fading note is a button here (so the keyboard can reach it); drop the button border. */
+button.mtoast {
+  border: 0;
+  text-align: left;
+}
+
+/* A file that could not be opened or saved, said quietly in the footer. */
+.sbar .cs-error {
+  color: var(--err);
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The Milestones view before there is a plan with files. */
+.ftl li.cs-quiet {
+  font-weight: 400;
+  line-height: 16px;
+  white-space: normal;
+}
+
+/* No file open. */
+.cs-nofile {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+}
+.cs-nofile b {
+  color: var(--sub);
+  font-weight: 500;
+}
+
+/* No project open. */
+.cs-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.cs-empty h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 500;
+}
+.cs-empty p {
+  margin: 0;
+  color: var(--sub);
+  font-size: 16px;
+  line-height: 24px;
+}

@@ -29,4 +29,14 @@ describe("parseInline", () => {
       { type: "text", text: " lookups" },
     ]);
   });
+
+  it("finds ==highlights== but leaves == inside code alone", () => {
+    expect(parseInline("Next is ==checking in== and `a == b`")).toEqual([
+      { type: "text", text: "Next is " },
+      { type: "mark", text: "checking in" },
+      { type: "text", text: " and " },
+      { type: "code", text: "a == b" },
+    ]);
+    expect(parseInline("if x == y and z == w")).toEqual([{ type: "text", text: "if x == y and z == w" }]);
+  });
 });

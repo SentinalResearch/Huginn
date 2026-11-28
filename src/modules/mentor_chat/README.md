@@ -1,25 +1,52 @@
 # mentor_chat
 
-The chat panel on the right of the editor: ask the Mentor or the Planner about your code.
+The Mentor panel docked on the right of the code: a calm feed of what happened (tests,
+milestones), your questions, the mentor's answers, graded hints, and the occasional "Another
+way" idea after you save. It follows the mockup's `#mentor` (`.sheet.mentor`) in
+`docs/design/mentor-editor.html`, with its exact class names.
 
 ## Why it exists
 
-Getting unstuck should not mean leaving the editor or pasting code somewhere else. The panel
-sends each question with the open file, so the answer is about your actual code. The Mentor is
-told to guide rather than write the solution (see the `prompts` module).
+Getting unstuck should not mean leaving the editor or pasting code somewhere else. The mentor
+sees the open file, the cursor line, the current task and the latest test failures, so its
+answers are about your actual code. It is told to guide rather than write the solution (see the
+`prompts` module), hints come one step at a time, and ideas are offered, never forced.
 
 ## How it behaves
 
-- **Mentor** answers quickly (thinking off by default). **Planner** thinks first (thinking on by
-  default). Both are set per role on the Models screen.
-- Answers **stream**: words appear as the model writes them, under a progress bar that shows the
-  phase (loading, thinking, writing), elapsed time and speed. **Stop** ends an answer early.
-- A thinking model's **thinking** shows folded above its answer, never mixed into it.
-- If the role's model is **not loaded**, the panel shows a Load button with a progress bar.
-- **⌘K** focuses the question box. **Enter** sends, **Shift+Enter** adds a line.
-- The last 10 messages are sent as history. **Clear** starts over. History is kept while the
-  project is open and is not saved to disk yet.
-- Answers are drawn from Markdown as React elements only, never raw HTML.
+- **Feed** (`.mb`), in time order:
+  - **Test runs** (`.ev`): "pytest · 4 passed, 1 failed" when a run finishes, with "just now",
+    "2 min"… The newest failing run offers **Get a hint →**.
+  - **Milestones** (`.ev` + `.mini`): "Milestone N done · name" when the plan shows a milestone
+    newly finished, with its tasks as ticks that fill one by one when the panel shows them.
+    Opening a plan never announces milestones that were already done.
+  - **Your questions** (`.u.you`) with a `.ref` chip such as "habits.py:16".
+  - **Mentor answers** (`.m`), streamed, drawn from Markdown: paragraphs, lists, code blocks,
+    `code`, **bold** and ==highlight== (the design's yellow `<mark>`). Thinking is never shown
+    inline; if a model sends any, it is one quiet folded line under the answer.
+  - **Hints** (`.hint`): "Hint 1 of 4", step bars, and **Next hint →**. The Mentor model writes
+    four hints in one call (nudge, concept, example, fix); only one more shows per click, so
+    the answer never comes first.
+  - **Another way** (`.sug`): see below.
+  - Empty feed: one calm line in the mentor's voice.
+- **Composer** (`.mf .comp2`): **Enter** sends, **Shift+Enter** adds a line, **Esc** calls
+  `onClose`. **Include terminal** (on by default) sends the latest test failures and problems
+  with your question. **Hint** asks for a hint ladder (about what you typed, if anything).
+  `.mstat` says "watching habits.py", or "thinking…" / "writing…" while the mentor works (the
+  same goes to `onActivity` as "Mentor writing…"). **Stop** ends an answer early.
+  `focusSignal` focuses the textarea.
+- **Another way**: after a save (`lastSaved.at` changes) of a Python file with at least 5 code
+  lines, at most once a minute and never while another idea is showing, the Mentor model is
+  asked (thinking off, strict JSON) whether ONE clearly simpler, safer or more idiomatic way
+  exists to write the lines just changed. If so, the card shows the function and line (a link
+  that calls `onReveal`), the old and new lines as a diff, one sentence on why, and
+  **I'll rewrite it** (dismiss and go to the line), **Apply** (calls `onApply`), **Not now**.
+  The old lines always come from the saved file, never from the model, so Apply replaces
+  exactly what the diff shows. While the panel is closed, `onNote("New idea for line N")` tells
+  the header; opening the panel or dismissing the card calls `onNote(null)`.
+- No header: the mockup hides it (`.mentor .mh{display:none}`). The Code screen opens and closes
+  the sheet (header icon, ⌘J).
+- The feed is kept in memory while the app runs (up to 200 items) and is not saved to disk.
 
 ## Public interface
 
@@ -27,23 +54,61 @@ From `src/modules/mentor_chat` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `MentorPanel` | Props: `models` (from `useModelSettings`), `getContext()` (the open file or null), `focusSignal` (a number that increases on ⌘K), optional `onActivity(text \| null)` (for example "Mentor writing…", for the toolbar). |
+| `MentorSheet` | The panel. Props (`MentorSheetProps`): `open`, `onClose` (Esc in the composer), `models` (from `useModelSettings`), `getContext()` (open file and cursor line, or null), `focusSignal`; optional `onActivity(text \| null)`, `onNote(text \| null)`, `checks`, `plan`, `lastSaved` (`SavedFile`: `path`, `text`, `at`), `onReveal(path, line)`, `onApply(path, fromLine, toLine, newText)`. |
+| `SavedFile` | The type of `lastSaved`. |
+| `MentorPanel` | Older name, kept so imports compile: the same feed always open, with `models`, `getContext`, `focusSignal`, `onActivity`. Nothing in the app uses it. |
+
+The `.ref` chip and "The cursor is on line N" need `cursorLine` in the `CodeContext` that
+`getContext()` returns; without it the chip shows the file name only.
 
 ## Files
 
-- `MentorPanel.tsx`: the panel. Start here.
-- `conversation.ts`: chat turns and what is sent to the model.
+- `MentorSheet.tsx`: the sheet and its props contract. Start here.
+- `MentorFeed.tsx`: wires the hooks to the feed and composer.
+- `FeedItems.tsx`: the look of each feed item (mockup markup). `Composer.tsx`: the composer.
+- `useMentorFeed.ts`: the feed list, and test-run and milestone events.
+- `useMentorChat.ts`: questions and streamed answers. `conversation.ts`: what history is sent.
+- `useHints.ts` / `hints.ts`: the hint ladder and reading its JSON.
+- `useIdeas.ts` / `ideas.ts`: when to look for "Another way", and trusting the model's JSON.
+- `feed.ts`: the feed item types, relative times, finished-milestone detection.
+- `context.ts`: the terminal summary, the current task line, the "habits.py:16" chip.
+- `modelJson.ts`: finds the JSON object in a model's answer (fences and chatter allowed).
 - `markdown.ts` / `MarkdownView.tsx`: turning answers into blocks and drawing them.
+- `mentorSheet.css`: only states the mockup does not show (Markdown pieces, quiet notes,
+  folded thinking, Hint and Stop buttons, the busy dot, disabled states).
 
 ## Depends on
 
-`model_settings` (streaming, model choice, loading), `prompts` (system prompts), `ui_kit`
-(progress bar), all through their `index.ts`.
+`model_settings` (`useStreamedAnswer`, `chat`, `choiceFor("mentor")`), `prompts` (Mentor,
+hint ladder and "Another way" prompts), `checks` (types), `project_space` (plan helpers), all
+through their `index.ts`. Styles come from `src/styles/design/` (the mockup's CSS).
 
 ## Data it owns
 
-The conversation, in memory only.
+The feed, in memory only.
+
+## Example
+
+```tsx
+import { MentorSheet } from "../../modules/mentor_chat";
+
+<MentorSheet
+  open={mentorOpen}
+  onClose={() => setMentorOpen(false)}
+  models={models}
+  getContext={() => editorContext()}
+  focusSignal={askSignal}
+  checks={checks}
+  plan={plan}
+  lastSaved={lastSaved}
+  onReveal={(path, line) => editor.reveal(path, line)}
+  onApply={(path, from, to, text) => editor.replaceLines(path, from, to, text)}
+  onNote={setMentorNote}
+  onActivity={setActivity}
+/>;
+```
 
 ## Tests
 
-`conversation.test.ts` and `markdown.test.ts`.
+`feed.test.ts`, `ideas.test.ts`, `hints.test.ts`, `context.test.ts`, `conversation.test.ts`,
+`markdown.test.ts`, and `FeedItems.test.ts` (checks the markup against the mockup's).

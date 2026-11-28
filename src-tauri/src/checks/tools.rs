@@ -1,0 +1,123 @@
+//! `checks` module, Rust half: finds the programs the checks run, the project's Python and Ruff.
+//!
+//! Where Python comes from, in order:
+//! 1. `<root>/.learneditor.json` with `{ "python": "/abs/path" }`, written by project setup;
+//! 2. the project's own `<root>/.venv/bin/python`;
+//! 3. `python3` on the search path.
+//!
+//! The app is started from Finder, which gives it a very short PATH (no Homebrew), so the
+//! search also looks in the usual install folders. Used only by `checks.rs`.
+
+use std::path::{Path, PathBuf};
+
+/// The settings file project setup writes into the project folder.
+pub const PROJECT_CONFIG_FILE: &str = ".learneditor.json";
+
+/// Folders searched after PATH, because apps opened from Finder do not get the shell's PATH.
+const EXTRA_SEARCH_DIRS: [&str; 4] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
+
+/// The Python the checks run with, and a short name for it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Python {
+    pub path: PathBuf,
+    /// Shown in the Terminal panel's "zsh · .venv": the environment folder name, or "python3".
+    pub label: String,
+}
+
+/// Picks the Python for the project at `root` (see the order at the top of this file).
+/// Never fails: when nothing is found it returns plain "python3", and running it reports why.
+pub fn find_python(root: &Path) -> Python {
+    if let Some(path) = configured_python(root) {
+        return Python { label: label_for(&path), path };
+    }
+    let venv_python = root.join(".venv/bin/python");
+    if venv_python.exists() {
+        return Python { path: venv_python, label: ".venv".to_string() };
+    }
+    let path = find_on_search_path("python3").unwrap_or_else(|| PathBuf::from("python3"));
+    Python { path, label: "python3".to_string() }
+}
+
+/// Finds Ruff: the project's `.venv` first (the version the project pinned), then the folder of
+/// the chosen Python, then the search path. `None` when Ruff is not installed anywhere.
+pub fn find_ruff(root: &Path, python: &Python) -> Option<PathBuf> {
+    let next_to_python = python.path.parent().map(|bin| bin.join("ruff"));
+    let candidates = [Some(root.join(".venv/bin/ruff")), next_to_python];
+    candidates.into_iter().flatten().find(|path| path.is_file()).or_else(|| find_on_search_path("ruff"))
+}
+
+/// Reads the `python` entry of `.learneditor.json`. A relative path counts from the project.
+fn configured_python(root: &Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(root.join(PROJECT_CONFIG_FILE)).ok()?;
+    let config: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let python = config["python"].as_str()?.trim();
+    if python.is_empty() {
+        return None;
+    }
+    Some(root.join(python))
+}
+
+/// A short name for an interpreter: its environment folder (".venv", "venv") when it lives in
+/// one, otherwise the program name ("python3.12").
+fn label_for(python: &Path) -> String {
+    // A virtual environment is a folder holding `pyvenv.cfg`, with Python in its `bin` folder.
+    let environment = python.parent().and_then(Path::parent);
+    if let Some(folder) = environment.filter(|folder| folder.join("pyvenv.cfg").exists()) {
+        if let Some(name) = folder.file_name() {
+            return name.to_string_lossy().into_owned();
+        }
+    }
+    python.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "python".to_string())
+}
+
+/// Looks for `program` in each PATH folder, then in `EXTRA_SEARCH_DIRS` and ~/.local/bin
+/// (where `uv tool` and `pipx` put programs like Ruff).
+fn find_on_search_path(program: &str) -> Option<PathBuf> {
+    let mut folders: Vec<PathBuf> = std::env::var_os("PATH").map(|path| std::env::split_paths(&path).collect()).unwrap_or_default();
+    folders.extend(EXTRA_SEARCH_DIRS.iter().map(PathBuf::from));
+    if let Some(home) = std::env::var_os("HOME") {
+        folders.push(Path::new(&home).join(".local/bin"));
+    }
+    folders.into_iter().map(|folder| folder.join(program)).find(|path| path.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn the_project_config_wins() {
+        let dir = tempfile::tempdir().unwrap();
+        let env = dir.path().join("envs/learn");
+        fs::create_dir_all(env.join("bin")).unwrap();
+        fs::write(env.join("pyvenv.cfg"), "home = /usr/bin\n").unwrap();
+        let config = format!("{{ \"python\": \"{}\" }}", env.join("bin/python").display());
+        fs::write(dir.path().join(PROJECT_CONFIG_FILE), config).unwrap();
+
+        let python = find_python(dir.path());
+        assert_eq!(python.path, env.join("bin/python"));
+        assert_eq!(python.label, "learn");
+    }
+
+    #[test]
+    fn a_venv_comes_next() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join(".venv/bin")).unwrap();
+        fs::write(dir.path().join(".venv/bin/python"), "").unwrap();
+        assert_eq!(find_python(dir.path()), Python { path: dir.path().join(".venv/bin/python"), label: ".venv".into() });
+    }
+
+    #[test]
+    fn otherwise_system_python3() {
+        let dir = tempfile::tempdir().unwrap();
+        let python = find_python(dir.path());
+        assert_eq!(python.label, "python3");
+        assert!(python.path.ends_with("python3"));
+    }
+
+    #[test]
+    fn a_program_outside_an_environment_is_named_by_its_file() {
+        assert_eq!(label_for(Path::new("/usr/bin/python3")), "python3");
+    }
+}

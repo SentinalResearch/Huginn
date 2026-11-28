@@ -72,7 +72,7 @@ pub fn terminal_open(
         .openpty(window_size(cols, rows))
         .map_err(|e| format!("Cannot open a terminal: {e}"))?;
 
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| FALLBACK_SHELL.to_string());
+    let shell = shell_path();
     let mut command = CommandBuilder::new(shell);
     // `-l` makes it a login shell, so the person's PATH (Homebrew, uv, pyenv) is loaded.
     command.arg("-l");
@@ -131,6 +131,23 @@ pub fn terminal_close(sessions: State<'_, TerminalSessions>, id: u32) -> Result<
         let _ = session.child.kill();
     }
     Ok(())
+}
+
+/// The name of the shell new terminals start, e.g. "zsh", for the panel's "zsh · .venv" label.
+/// Never fails: falls back to the macOS default shell.
+#[tauri::command]
+pub fn terminal_shell_name() -> String {
+    shell_name(&shell_path())
+}
+
+/// The person's shell from `$SHELL`, or zsh when it is not set.
+fn shell_path() -> String {
+    std::env::var("SHELL").unwrap_or_else(|_| FALLBACK_SHELL.to_string())
+}
+
+/// The last part of a shell path: "/bin/zsh" -> "zsh".
+fn shell_name(path: &str) -> String {
+    path.rsplit('/').next().unwrap_or(path).to_string()
 }
 
 /// Runs `action` on terminal `id` while holding the lock, so two commands never type at once.
@@ -193,6 +210,12 @@ fn take_complete_text(bytes: &mut Vec<u8>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shell_name_is_the_last_part_of_the_path() {
+        assert_eq!(shell_name("/bin/zsh"), "zsh");
+        assert_eq!(shell_name("/opt/homebrew/bin/fish"), "fish");
+    }
 
     #[test]
     fn complete_text_passes_through() {

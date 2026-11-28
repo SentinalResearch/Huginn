@@ -4,8 +4,9 @@ The code editor itself: Monaco, the tab row, and the list of open files.
 
 ## Why it exists
 
-This is where the person types. Later, the `ghost_text` and `mentor` modules will add
-completions and inline comments to this editor. For milestone 1 it edits and saves files.
+This is where the person types. The `ghost_text` module adds completions to it, and the Code
+screen (src/screens/code) places it under the file tabs, with the mentor able to point at and
+change lines through `reveal` and `applyLineEdit`.
 
 ## Public interface
 
@@ -13,9 +14,14 @@ From `src/modules/editor` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `CodeEditor` | Monaco for one file. Props: `path`, `text`, `onChange(text)`, `onSave(text)`, `onCursorChange(line, column)`, `theme`. ⌘S calls `onSave` with the editor's exact text. Shows ghost text when the ghost_text module is registered. |
+| `CodeEditor` | Monaco for one file, styled as the mockup's `pre.src` (JetBrains Mono 14/28, quiet line numbers, current line in `--hover`). Props: `path`, `text`, `onChange(text)`, `onSave(text)`, `onCursorChange(line, column)`, `theme`, optional `baseText` (text at the last commit, for green/amber gutter marks; `""` = new file, null = unknown) and `reveal` (`{ path, line, id }`: scroll there and flash the line). ⌘S calls `onSave` with the editor's exact text. Shows ghost text when the ghost_text module is registered. |
+| `applyLineEdit(path, text, from, to, newText)` | Replaces lines of a file's Monaco model as one undoable edit; returns the new text. |
+| `modelText(path)`, `disposeModel(path)` | The freshest text Monaco holds for a file; forget a closed file's model. |
+| `enclosingSymbol(text, line)` | The Python `def`/`class` around a line, for the crumbs. |
+| `lineChanges(base, current)` | Added and modified line numbers, for the gutter marks. |
+| `EDITOR_THEMES` | The Monaco theme names (`mentor-light`, `mentor-dark`). |
 | `monaco` | The Monaco instance (from `monacoSetup.ts`), for modules that register providers. |
-| `EditorTabs` | Tab row. Props: `files`, `activePath`, `onSelect(path)`, `onClose(path)`. |
+| `EditorTabs` | The `.ftabs` row: badge, unsaved dot, failing-test count, ×, and crumbs on the right. Props: `files`, `activePath`, `onSelect(path)`, `onClose(path)`, optional `failuresOf(path)` and `crumbs` (`{ project, file, symbol }`). |
 | `openFilesReducer`, `EMPTY_OPEN_FILES` | The tab state and every change it allows: `opened`, `selected`, `edited`, `saved`, `closed`, `closedAll`. |
 | `activeFile(state)`, `isDirty(file)` | Read helpers for that state. |
 | `languageFor(fileName)` | Monaco language id from a file name. |
@@ -25,14 +31,18 @@ From `src/modules/editor` (index.ts):
 - `openFiles.ts`: tab state as a pure reducer. Start here to learn how tabs behave.
 - `CodeEditor.tsx`: the Monaco component.
 - `monacoSetup.ts`: loads Monaco from node_modules (no CDN) and its background worker, and
-  defines the `xcode-light` and `xcode-dark` themes from the Mentor editor mockup.
-- `EditorTabs.tsx`: draws the tabs.
+  defines the `mentor-light` and `mentor-dark` themes from the design tokens
+  (src/styles/design/01-tokens.css; keep the two in sync).
+- `monacoModels.ts`: reads and edits files' Monaco models outside the visible editor.
+- `editor.css`: gutter marks, the revealed-line flash, and the tab hover rule.
+- `EditorTabs.tsx`: draws the tabs and crumbs.
+- `enclosingSymbol.ts`, `lineChanges.ts`: pure helpers for the crumbs and gutter marks.
 - `languages.ts`: file extension to highlighting language.
 
 ## Depends on
 
-Monaco (`monaco-editor`, `@monaco-editor/react`) and React. No Tauri calls: reading and saving
-are done by the caller through the `files` module.
+Monaco (`monaco-editor`, `@monaco-editor/react`), React, and the `files` module's `fileBadge`
+for tab badges. No Tauri calls: reading and saving are done by the caller through `files`.
 
 ## Data it owns
 
@@ -54,4 +64,4 @@ const file = activeFile(tabs);
 
 ## Tests
 
-`openFiles.test.ts` and `languages.test.ts`.
+`openFiles.test.ts`, `languages.test.ts`, `enclosingSymbol.test.ts` and `lineChanges.test.ts`.
