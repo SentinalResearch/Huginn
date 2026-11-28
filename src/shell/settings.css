@@ -1,0 +1,27 @@
+/*
+ * Settings page (⌘,): the page layout shared by its two parts, AppearanceSection (this folder)
+ * and the Models settings (modules/model_settings/ModelsView.tsx, styles in models-view.css).
+ *
+ * The mockup has no Settings screen, so this carries its language over: a centred column like
+ * the welcome, a serif 40/48 title, `.over` labels over an ink rule (`--line2`), and rows split
+ * by light rules (`--line`) instead of boxes. Only design tokens, on the 4 px grid.
+ */
+.setp{width:min(760px,100%);margin:0 auto;padding:0 24px}
+.setp.set-top{padding-top:64px}
+.setp>h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.setp>.lead{color:var(--sub);font-size:16px;line-height:24px;margin:0 0 48px}
+
+/* One settings section: a label over an ink rule, then rows. */
+.sets{margin-bottom:48px}
+.sets>.over{padding-bottom:8px;border-bottom:1px solid var(--line2);margin:0}
+.sets>.set-about{margin:12px 0 0;font-size:13px;line-height:20px;color:var(--mute)}
+
+/* One row: text on the left, controls on the right. */
+.setrow{display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.setrow .grow{flex:1;min-width:0}
+.setrow b{display:block;font-weight:500;font-size:14px;line-height:20px}
+.setrow small{display:block;font-size:12px;line-height:16px;color:var(--mute)}
+
+@media (prefers-reduced-motion: reduce){
+  #v-settings .rise{animation:none}
+}

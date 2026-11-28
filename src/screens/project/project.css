@@ -1,0 +1,38 @@
+/*
+ * Project screen: the few states the mockup does not show (empty page, waiting brief, quiet
+ * empty lists, the editable notes, clickable boxes and steps). Everything else comes from the
+ * mockup's own stylesheet (src/styles/design/11-commit-project.css and 12-zones-close.css).
+ */
+
+/* No project or no plan: the welcome's language, centred. */
+.pj-empty{min-height:100%;display:flex;flex-direction:column;justify-content:center;width:min(560px,100%);margin:0 auto;padding:48px 24px}
+.pj-empty h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.pj-empty .lead{color:var(--sub);font-size:16px;line-height:24px;margin:0 0 32px}
+
+/* A quiet line where a list has nothing yet. */
+.pj-quiet{margin:0;font-size:14px;line-height:20px;color:var(--mute)}
+.pj-pad{padding:12px 0}
+.brief .pj-quiet{font-size:14px;line-height:22px;color:var(--mute)}
+/* While the brief is being written, the line breathes softly. */
+.pj-wait{animation:pj-breathe 1.6s var(--ease) infinite alternate}
+@keyframes pj-breathe{from{opacity:.45}to{opacity:1}}
+
+/* Notes are a real text field, drawn exactly like the mockup's `.notes` text. */
+.pj-notes{display:block;width:100%;border:0;outline:0;background:none;resize:none;color:var(--sub)}
+.pj-notes::placeholder{color:var(--faint)}
+
+/* The task box is a button (it ticks the task); it keeps the `.bx` look. */
+.todo button.bx{padding:0;background:none;cursor:pointer}
+.todo button.bx:hover{border-color:var(--faint)}
+
+/* Steps on a ticket can be ticked. */
+.stp li.pj-step{cursor:pointer}
+.stp li.pj-step:hover span{color:var(--ink)}
+
+/* "Needs you" and Continue are buttons and links; keep the mockup's text look. */
+.pjgo button.btn{font:inherit;font-weight:500}
+
+@media (prefers-reduced-motion: reduce){
+  .pj-wait{animation:none}
+  #v-project .rise{animation:none}
+}

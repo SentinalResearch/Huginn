@@ -1,0 +1,63 @@
+/**
+ * Project screen: the top of the main column (`.pjtop`): overline, serif status sentence, lead,
+ * the Continue button, and "From your mentor" (`.pjbrief`). Display only; the brief's answer
+ * comes from ProjectScreen.tsx (useCachedAnswer + brief.ts).
+ */
+import type { ChecksState } from "../../modules/checks";
+import { Plan, nextTask } from "../../modules/project_space";
+import { BRIEF_WORDS, briefSegments, clipWords } from "./brief";
+import { headline, lead, overline } from "./projectText";
+import type { CachedAnswer } from "./useCachedAnswer";
+
+/** Props for ProjectTop. */
+export interface ProjectTopProps {
+  projectName: string;
+  plan: Plan;
+  checks: ChecksState;
+  brief: CachedAnswer;
+  /** Goes to the Code screen. */
+  onContinue: () => void;
+}
+
+/** The status block and the mentor's brief, side by side. */
+export function ProjectTop({ projectName, plan, checks, brief, onContinue }: ProjectTopProps) {
+  const next = nextTask(plan);
+  return (
+    <div className="pjtop">
+      <div className="pjhead">
+        <p className="over rise">{overline(projectName, plan)}</p>
+        <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}>{headline(plan)}</h1>
+        <p className="lead rise" style={{ "--i": 2 } as React.CSSProperties}>{lead(plan, checks.tests)}</p>
+        <div className="pjgo rise" style={{ "--i": 3 } as React.CSSProperties}>
+          <button className="btn pri" onClick={onContinue}>{next ? `Continue: ${next.title} →` : "Back to code →"}</button>
+          <span className="kb">⌘M back to code</span>
+        </div>
+      </div>
+      <div className="pjbrief rise" style={{ "--i": 2 } as React.CSSProperties}>
+        <p className="over">From your mentor</p>
+        <div className="brief">
+          <BriefBody brief={brief} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The brief's text, or a calm line while it is written or when no model is set. */
+function BriefBody({ brief }: { brief: CachedAnswer }) {
+  if (brief.state === "no-model") return <p className="pj-quiet">Choose a Mentor model in Settings (⌘,) and it will write a short brief here.</p>;
+  if (brief.state === "failed") return <p className="pj-quiet">The mentor could not be reached. It will try again next time you open this page.</p>;
+  if (brief.state !== "done") return <p className="pj-quiet pj-wait">The mentor is reading the project…</p>;
+  return <MarkedText text={clipWords(brief.text, BRIEF_WORDS)} />;
+}
+
+/** One paragraph with ==marks== drawn as <mark> and `code` as <code>. */
+export function MarkedText({ text }: { text: string }) {
+  return (
+    <p>
+      {briefSegments(text).map((segment, index) =>
+        segment.kind === "mark" ? <mark key={index}>{segment.text}</mark> : segment.kind === "code" ? <code key={index}>{segment.text}</code> : segment.text,
+      )}
+    </p>
+  );
+}

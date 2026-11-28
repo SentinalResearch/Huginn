@@ -30,6 +30,8 @@ export interface Task {
   status: "todo" | "doing" | "review" | "done";
   /** Set when the mentor (not the person) added it, e.g. "mentor found this". */
   tag?: string;
+  /** How many of `steps` the person has ticked so far on the ticket (Project page). */
+  stepsDone?: number;
 }
 
 /** One milestone: a user-facing outcome with its tasks. */

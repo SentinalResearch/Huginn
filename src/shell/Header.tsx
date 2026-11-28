@@ -56,12 +56,17 @@ export function Header(props: HeaderProps) {
     <header className={`title hd2${screen === "start" ? " bare" : ""}`} data-tauri-drag-region>
       <div className="hl" data-tauri-drag-region>
         <div className="where" style={{ opacity: screen === "start" ? 0 : 1 }} data-tauri-drag-region>
-          <button className="psw" title="Switch project" onClick={props.onSwitchProject}>
-            <b>{props.projectName}</b>
-            <svg viewBox="0 0 16 16" aria-hidden>
-              <path d="M5 6.5l3 3 3-3" />
-            </svg>
-          </button>
+          {/* No project open (e.g. Settings from Start): no switcher, rather than an empty one. */}
+          {props.projectName ? (
+            <button className="psw" title="Switch project" onClick={props.onSwitchProject}>
+              <b>{props.projectName}</b>
+              <svg viewBox="0 0 16 16" aria-hidden>
+                <path d="M5 6.5l3 3 3-3" />
+              </svg>
+            </button>
+          ) : (
+            screen === "settings" && <b>Settings</b>
+          )}
           {screen === "plan" && <span className="hstage">Planning</span>}
           {afterPlanning && (
             <nav className="hnav">

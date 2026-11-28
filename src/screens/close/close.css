@@ -1,0 +1,42 @@
+/*
+ * Close screen: the few states the mockup does not show (empty page, waiting review, the review's
+ * reasons, unfinished milestones, rows that are not possible yet). Everything else comes from the
+ * mockup's own stylesheet (src/styles/design/12-zones-close.css: "closing: wrap-up…").
+ */
+
+/* No project or plan: the welcome's language, centred. */
+.cl-empty{min-height:100%;display:flex;flex-direction:column;justify-content:center;width:min(560px,100%);margin:0 auto;padding:48px 24px}
+.cl-empty h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.cl-empty .lead{color:var(--sub);font-size:16px;line-height:24px;margin:0 0 32px}
+
+/* Quiet lines where real data is not there yet. */
+.cl-quiet{margin:0;font-size:14px;line-height:20px;color:var(--mute)}
+.brief .cl-quiet{line-height:22px}
+.cl-wait{animation:cl-breathe 1.6s var(--ease) infinite alternate}
+@keyframes cl-breathe{from{opacity:.45}to{opacity:1}}
+
+/* The line under the actions (export saved, or "press again to close"). */
+.cl-note{margin:12px 0 0;font-size:12px;line-height:16px;color:var(--mute);word-break:break-all}
+.pjtop .pjgo button.btn{font:inherit;font-weight:500}
+
+/* The review's verdict and reasons under the brief. */
+.cl-verdict{margin:12px 0 4px!important;font-size:12px!important;line-height:16px!important;color:var(--mute)!important;font-weight:500}
+.cl-reasons{margin:0;padding:0 0 0 16px;font-size:13px;line-height:20px;color:var(--sub)}
+
+/* Real data has any number of stats and milestones, not the mockup's five and four. */
+.cl .clstats{grid-template-columns:repeat(var(--n,5),1fr)}
+.cl .journey{grid-template-columns:repeat(var(--n,4),1fr)}
+@media(max-width:1100px){.cl .clstats{grid-template-columns:repeat(3,1fr)}.cl .journey{grid-template-columns:repeat(2,1fr);row-gap:16px}}
+
+/* A milestone not finished yet: grey line and dot instead of blue. */
+.journey li.cl-open::before,.journey li.cl-open i{background:var(--line2)}
+.journey li.cl-open b{color:var(--sub);font-weight:400}
+
+/* Ship it rows that are not possible yet. */
+.ship li.cl-off label{cursor:default;color:var(--mute)}
+.ship input:disabled{cursor:default}
+
+@media (prefers-reduced-motion: reduce){
+  .cl-wait{animation:none}
+  #v-close .rise{animation:none}
+}

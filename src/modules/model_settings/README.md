@@ -55,7 +55,7 @@ From `src/modules/model_settings` (index.ts):
 | Name | What it does |
 | --- | --- |
 | `useModelSettings()` | Hook, used once in App.tsx. Returns `settings`, `statuses`, `jobs`, `update`, `updateRole`, `recheck`, `setLoaded(endpoint, model, load)`, `choiceFor(role)` (endpoint, model, choice, request options), `isLoaded(role)`. |
-| `ModelsView` | The Models screen. Props: `handle` (from the hook), `onDone`. |
+| `ModelsView` | The Models part of the Settings page (⌘,): ghost-text help level (Line / Hint / Off), model servers, roles, and a try box. Props: `handle` (from the hook), `onDone`. Uses the page layout classes from `src/shell/settings.css`. |
 | `useStreamedAnswer()` | Hook for one streaming answer: `state`, `now`, `start(endpoint, model, messages, options)`, `stop()`. |
 | `describeProgress`, `progressOf`, `isActive`, `tokensSoFar` | Read a stream's state for display. |
 | `streamChat`, `chat`, `completeCode` | Calls: streamed chat, whole chat, fill-in-the-middle code. |
@@ -69,7 +69,7 @@ From `src/modules/model_settings` (index.ts):
 - `streamProgress.ts`: the life of a streaming answer, as pure functions.
 - `useModelSettings.ts`, `useStreamedAnswer.ts`: React hooks.
 - `api.ts`: every Tauri call in the module.
-- `ModelsView.tsx`: the screen.
+- `ModelsView.tsx`: the Settings view, with the help level. Its parts: `EndpointsSection.tsx` (servers, models, load and unload), `RolesSection.tsx` (a model and options per role, speed test), `TrySection.tsx` (any prompt, streamed), `viewParts.tsx` (shared labels, segmented control, progress line). Styles: `models-view.css`.
 
 ## The Rust half
 
