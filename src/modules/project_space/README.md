@@ -25,7 +25,7 @@ From `src/modules/project_space` (index.ts):
 | `emptyPlan(idea, now)` | A new plan for an idea. |
 | `milestoneProgress(m)`, `currentMilestoneIndex(plan)`, `nextTask(plan)` | Where the project stands. |
 | `planToMarkdown(plan)`, `parsePlan(json)` | Convert to and from saved text. |
-| `loadPlan(root)`, `savePlan(root, plan)` | Read and write the two files. `loadPlan` gives null when there is no plan file, and throws `PlanUnreadableError` when there is one it can't read: a damaged plan must never look like "no plan yet", or the next save would replace it. |
+| `loadPlan(root)`, `savePlan(root, plan)` | Read and write the two files. Saves of one project run one after another, so `PLAN.md` always matches the JSON. `loadPlan` gives null when there is no plan file, and throws `PlanUnreadableError` when there is one it can't read: a damaged plan must never look like "no plan yet", or the next save would replace it. |
 | `setBrokenPlanAside(root, now)` | Renames an unreadable plan file to `project.plan.broken-<date>.json`, so planning can start again without losing it. App.tsx does this when opening a project, and tells the person. |
 | `parsePlanReply(text)` | Reads the Planner's JSON reply into a `PlanDraft`, even with prose, fences, thinking tags or trailing commas around it. Null if nothing usable. |
 | `extractJsonObject(text)` | Finds and parses the first JSON object in a model reply. |

@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** The fake project folder: path → file text. */
 const disk = new Map<string, string>();
+/** How long each write takes, in ms, by the order writes start (0, 1, 2, …); 0 when not set. */
+let writeDelays: number[] = [];
+let writesStarted = 0;
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async (command: string, args: Record<string, string>) => {
@@ -14,7 +17,10 @@ vi.mock("@tauri-apps/api/core", () => ({
       if (text === undefined) throw new Error(`Cannot read ${args.path}`);
       return text;
     }
-    if (command === "write_file") return void disk.set(args.path, args.contents);
+    if (command === "write_file") {
+      await new Promise((resolve) => setTimeout(resolve, writeDelays[writesStarted++] ?? 0));
+      return void disk.set(args.path, args.contents);
+    }
     if (command === "list_dir") {
       const prefix = args.path + "/";
       return [...disk.keys()].filter((p) => p.startsWith(prefix)).map((p) => ({ name: p.slice(prefix.length), path: p, isDir: false }));
@@ -30,7 +36,11 @@ vi.mock("@tauri-apps/api/core", () => ({
 import { PlanUnreadableError, loadPlan, savePlan, setBrokenPlanAside } from "./api";
 import { emptyPlan } from "./plan";
 
-beforeEach(() => disk.clear());
+beforeEach(() => {
+  disk.clear();
+  writeDelays = [];
+  writesStarted = 0;
+});
 
 describe("loadPlan", () => {
   it("gives null for a folder without a plan", async () => {
@@ -56,5 +66,26 @@ describe("setBrokenPlanAside", () => {
     expect(name).toBe("project.plan.broken-2026-11-28-143005.json");
     expect(disk.get("/p/" + name)).toBe("{ not json");
     expect(await loadPlan("/p")).toBeNull();
+  });
+});
+
+describe("savePlan", () => {
+  it("runs quick saves one after another, so PLAN.md matches project.plan.json", async () => {
+    const one = { ...emptyPlan("habits", new Date()), title: "Version one" };
+    const two = { ...emptyPlan("habits", new Date()), title: "Version two" };
+    // The first save's PLAN.md write is slow (the disk is busy).
+    writeDelays = [0, 30];
+    const first = savePlan("/p", one);
+    const second = savePlan("/p", two);
+    await Promise.all([first, second]);
+    expect(JSON.parse(disk.get("/p/project.plan.json") ?? "").title).toBe("Version two");
+    expect(disk.get("/p/PLAN.md")).toContain("Version two");
+  });
+
+  it("still saves after an earlier save failed", async () => {
+    const failing = savePlan("/p", null as never); // JSON.stringify(null) works, planToMarkdown(null) throws
+    await expect(failing).rejects.toThrow();
+    await savePlan("/p", { ...emptyPlan("habits", new Date()), title: "After" });
+    expect(disk.get("/p/PLAN.md")).toContain("After");
   });
 });

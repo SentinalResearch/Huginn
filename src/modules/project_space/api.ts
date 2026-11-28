@@ -71,8 +71,30 @@ export async function setBrokenPlanAside(root: string, now: Date): Promise<strin
   return name;
 }
 
-/** Saves the plan as JSON and Markdown. Side effect: writes two files in the project folder. */
-export async function savePlan(root: string, plan: Plan): Promise<void> {
+/**
+ * The latest save started for each project. Each new save waits for the one before it: two
+ * saves running side by side could finish out of order and leave PLAN.md showing the older plan
+ * while project.plan.json had the newer one (seen when the person ticked tasks quickly).
+ */
+const savesInProgress = new Map<string, Promise<void>>();
+
+/**
+ * Saves the plan as JSON and Markdown, after any save of the same project still in progress.
+ * Side effect: writes two files in the project folder. Rejects when a write fails; a failed save
+ * does not stop the next one.
+ */
+export function savePlan(root: string, plan: Plan): Promise<void> {
+  const before = savesInProgress.get(root) ?? Promise.resolve();
+  const save = before.catch(() => undefined).then(() => writePlanFiles(root, plan));
+  savesInProgress.set(root, save);
+  // Forget the save once it is the last one and has finished, so the map doesn't grow.
+  const forget = () => savesInProgress.get(root) === save && savesInProgress.delete(root);
+  save.then(forget, forget);
+  return save;
+}
+
+/** Writes the two plan files, JSON first (the app reads it), then the Markdown. */
+async function writePlanFiles(root: string, plan: Plan): Promise<void> {
   await invoke("write_file", { path: inProject(root, PLAN_JSON), contents: JSON.stringify(plan, null, 2) + "\n" });
   await invoke("write_file", { path: inProject(root, PLAN_MD), contents: planToMarkdown(plan) });
 }
