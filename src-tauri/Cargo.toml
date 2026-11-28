@@ -16,7 +16,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # AppKit access for src/window_buttons.rs (keeping the window buttons in the header). Tauri
 # already builds these exact crates; naming them here only lets our code call them.
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSNotification", "NSOperation", "NSString", "NSGeometry", "NSObject", "NSArray"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSNotification", "NSOperation", "NSString", "NSGeometry", "NSObject", "NSArray", "NSTimer", "NSDate", "block2"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWindow", "NSView", "NSResponder", "NSButton", "NSControl", "NSColor", "NSScreen", "NSApplication", "NSMenu"] }
 block2 = "0.6"
 

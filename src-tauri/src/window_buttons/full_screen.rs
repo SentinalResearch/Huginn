@@ -21,7 +21,7 @@ use std::ptr::NonNull;
 use block2::RcBlock;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSApplication, NSColor, NSView, NSWindow, NSWindowDidMoveNotification};
-use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue};
+use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue, NSTimer};
 
 use super::{move_button, BUTTONS_X, BUTTON_SPACING, HEADER_HEIGHT};
 
@@ -37,6 +37,10 @@ thread_local! {
     static LAST_REPORTED: Cell<f64> = Cell::new(0.0);
     /// Where the bar's top was last time (see `report_position`), to tell its direction.
     static LAST_TOP_GAP: Cell<f64> = Cell::new(f64::MIN);
+    /// Measured minus estimated slide from the last reveal (points); see `settle_after_slide`.
+    static CORRECTION: Cell<f64> = Cell::new(0.0);
+    /// Address of the main window's close button, for measuring (set by `fit_bar`).
+    static CLOSE_BUTTON: Cell<usize> = Cell::new(0);
     /// Address of the bar window we already observe (macOS may make a new one per full screen).
     static WATCHED_BAR: Cell<usize> = Cell::new(0);
 }
@@ -49,6 +53,7 @@ pub fn set_reveal_listener(listener: impl Fn(f64) + 'static) {
 /// Makes `bar` see-through, puts the buttons in its middle, and starts watching it slide.
 /// Called by `place` every time the buttons move while in full screen.
 pub fn fit_bar(bar: &NSWindow, buttons: [&NSView; 3]) {
+    CLOSE_BUTTON.with(|close| close.set(buttons[0] as *const NSView as usize));
     make_see_through(bar);
     // Window coordinates count y upwards, so "22 pt below the bar's top" is `height - 22`.
     let middle = bar.frame().size.height - button_drop(bar);
@@ -125,11 +130,56 @@ fn report_position(bar: &NSWindow) {
     if !(moving_down && on_screen) {
         return report(0.0);
     }
-    // Slide so the header's middle line meets the buttons' middle. When the bar is too short
-    // for the buttons to come down 22 pt, the header's top tucks under the menu bar by the
+    // Slide so the header's middle line meets the buttons' middle. Where the buttons really
+    // sit is measured (macOS may lay them out differently from what we asked); when they sit
+    // higher than 22 pt below the bar's top, the header's top tucks under the menu bar by the
     // difference (a few points; the header's content sits well inside its 44 pt).
-    let tuck = HEADER_HEIGHT / 2.0 - button_drop(bar);
-    report((menu_bar_height() - tuck).max(0.0));
+    let estimate = menu_bar_height() + button_drop(bar) - HEADER_HEIGHT / 2.0;
+    let correction = CORRECTION.with(Cell::get);
+    report((estimate + correction).max(0.0));
+    settle_after_slide(bar, estimate);
+}
+
+/// Once macOS's slide has finished, measures where the buttons really are on screen and moves
+/// the header to match exactly. The difference from the estimate is kept as `CORRECTION`, so
+/// the next reveal starts at the right place and needs no second move.
+///
+/// Why: the estimate relies on the menu bar's height and on macOS leaving the buttons where we
+/// put them; on some Macs one of those is a few points off, which left the buttons visibly high.
+fn settle_after_slide(bar: &NSWindow, estimate: f64) {
+    /// Long enough for macOS's slide (about a quarter of a second) to finish.
+    const SLIDE_SECONDS: f64 = 0.4;
+    let bar_address = bar as *const NSWindow as usize;
+    let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
+        // SAFETY: as in `watch_bar`: the bar outlives the slide, and timers fire on the main thread.
+        let bar = unsafe { &*(bar_address as *const NSWindow) };
+        if LAST_REPORTED.with(Cell::get) <= 0.0 {
+            return; // The bar already went away again.
+        }
+        let Some(actual) = measured_slide(bar) else { return };
+        CORRECTION.with(|correction| correction.set(actual - estimate));
+        report(actual.max(0.0));
+    });
+    // SAFETY: a one-shot timer on the main run loop; the block owns everything it uses.
+    unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(SLIDE_SECONDS, false, &block) };
+}
+
+/// The slide that puts the header's middle line exactly on the close button's middle, measured
+/// on screen (points from the screen's top edge, minus the 22 pt to the header's middle).
+fn measured_slide(bar: &NSWindow) -> Option<f64> {
+    let close_address = CLOSE_BUTTON.with(Cell::get);
+    if close_address == 0 {
+        return None;
+    }
+    // SAFETY: the close button lives as long as the main window (the app's lifetime).
+    let close = unsafe { &*(close_address as *const NSView) };
+    let holder = super::parent_of(close)?;
+    let screen = bar.screen()?;
+    let in_bar = holder.convertRect_toView(close.frame(), None);
+    let on_screen = bar.convertRectToScreen(in_bar);
+    let screen_top = screen.frame().origin.y + screen.frame().size.height;
+    let middle_from_top = screen_top - (on_screen.origin.y + on_screen.size.height / 2.0);
+    Some(middle_from_top - HEADER_HEIGHT / 2.0)
 }
 
 /// How far below the bar's top the buttons' middle goes (points): the header's middle line
