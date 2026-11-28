@@ -10,6 +10,7 @@
  * (`parsePlan` keeps unknown fields, so it survives a save and a reload). See TaskWithSteps.
  */
 import type { Milestone, Plan, Task } from "../../modules/project_space";
+import { currentMilestoneIndex } from "../../modules/project_space";
 
 /** A task with the optional number of suggested steps already ticked (0 when missing). */
 export type TaskWithSteps = Task & { stepsDone?: number };
@@ -113,4 +114,13 @@ export function addTask(plan: Plan, milestoneIndex: number, draft: TaskDraft, to
     index === milestoneIndex ? withDoneDate({ ...milestone, tasks: [...milestone.tasks, task] }, today) : milestone,
   );
   return { ...plan, milestones };
+}
+
+/**
+ * Adds a new task to the milestone with id `milestoneId`, or to the current milestone when that
+ * one is gone (a revision removed it while the model was mapping the task). See `addTask`.
+ */
+export function addTaskToMilestone(plan: Plan, milestoneId: string | undefined, draft: TaskDraft, today: Date): Plan {
+  const index = plan.milestones.findIndex((milestone) => milestone.id === milestoneId);
+  return addTask(plan, index === -1 ? currentMilestoneIndex(plan) : index, draft, today);
 }

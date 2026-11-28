@@ -80,6 +80,25 @@ export interface Plan {
   layoutFiles?: string[];
 }
 
+/**
+ * A change to the plan: either the whole new plan, or a function that makes the new plan from
+ * the latest one. Use the function form when the change is decided after waiting (for example
+ * for a model), so it applies to the plan as it is then, not as it was when the wait began.
+ */
+export type PlanChange = Plan | ((latest: Plan) => Plan);
+
+/**
+ * Applies a `PlanChange` to the latest plan.
+ *
+ * @param latest The plan as it is now, or null when there is none.
+ * @param change A whole plan, or a function of the latest plan.
+ * @returns The new plan, or null when `change` is a function and there is no plan to apply it to.
+ */
+export function applyPlanChange(latest: Plan | null, change: PlanChange): Plan | null {
+  if (typeof change !== "function") return change;
+  return latest ? change(latest) : null;
+}
+
 /** A new, empty plan for an idea. */
 export function emptyPlan(idea: string, now: Date): Plan {
   return {

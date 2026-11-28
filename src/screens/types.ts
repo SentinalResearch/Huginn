@@ -6,7 +6,7 @@
  * design's `.view.on` class, so state (an open terminal, a chat) survives switching screens.
  */
 import type { ModelSettingsHandle } from "../modules/model_settings";
-import type { Plan } from "../modules/project_space";
+import type { Plan, PlanChange } from "../modules/project_space";
 import type { ChecksState } from "../modules/checks";
 import type { RecentProject } from "../shell/recentProjects";
 import type { Screen } from "../shell/Header";
@@ -47,8 +47,12 @@ export interface ScreenProps {
   project: Project | null;
   /** The project's plan, or null before planning. */
   plan: Plan | null;
-  /** Replaces the plan and saves it to project.plan.json and PLAN.md. */
-  onPlanChange: (plan: Plan) => void;
+  /**
+   * Changes the plan and saves it to project.plan.json and PLAN.md. Pass the new plan, or a
+   * function that makes it from the latest plan: use the function after any wait, so edits made
+   * meanwhile (a ticked task) are not undone. A function is ignored while there is no plan.
+   */
+  onPlanChange: (change: PlanChange) => void;
   models: ModelSettingsHandle;
   checks: ChecksState;
   /** Moves to another screen. */

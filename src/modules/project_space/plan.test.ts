@@ -1,6 +1,6 @@
 /** Tests for plan.ts. */
 import { describe, expect, it } from "vitest";
-import { Milestone, Plan, currentMilestoneIndex, emptyPlan, milestoneProgress, nextTask, parsePlan, planToMarkdown } from "./plan";
+import { Milestone, Plan, applyPlanChange, currentMilestoneIndex, emptyPlan, milestoneProgress, nextTask, parsePlan, planToMarkdown } from "./plan";
 
 /** A milestone with tasks in the given states. */
 function milestone(name: string, statuses: ("todo" | "doing" | "done")[]): Milestone {
@@ -50,5 +50,26 @@ describe("saving", () => {
     expect(md).toContain("## 1. Add habits");
     expect(md).toContain("- [x] T-0 Add habits 0");
     expect(md).toContain("- [ ] T-1 Add habits 1");
+  });
+});
+
+describe("applyPlanChange", () => {
+  it("takes a whole plan as it is", () => {
+    const next = plan(milestone("a", ["todo"]));
+    expect(applyPlanChange(null, next)).toBe(next);
+  });
+
+  it("applies a function to the latest plan, so an earlier edit is kept", () => {
+    // The person ticks a task while a slower change (adding a task) is still on its way.
+    const start = plan(milestone("a", ["todo", "todo"]));
+    const ticked = { ...start, milestones: [{ ...start.milestones[0], tasks: start.milestones[0].tasks.map((t, i) => (i === 1 ? { ...t, status: "done" as const } : t)) }] };
+    const addTask = (latest: Plan): Plan => ({ ...latest, notes: "task added" });
+    const result = applyPlanChange(ticked, addTask);
+    expect(result?.milestones[0].tasks[1].status).toBe("done");
+    expect(result?.notes).toBe("task added");
+  });
+
+  it("ignores a function when there is no plan", () => {
+    expect(applyPlanChange(null, (latest) => latest)).toBeNull();
   });
 });

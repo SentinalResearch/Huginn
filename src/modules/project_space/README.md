@@ -23,6 +23,7 @@ From `src/modules/project_space` (index.ts):
 | --- | --- |
 | `Plan`, `Milestone`, `Task` | The plan's shape. |
 | `emptyPlan(idea, now)` | A new plan for an idea. |
+| `PlanChange`, `applyPlanChange(latest, change)` | A change is a whole plan or a function of the latest plan; App applies it. Screens use the function form after any wait, so edits made meanwhile are kept. |
 | `milestoneProgress(m)`, `currentMilestoneIndex(plan)`, `nextTask(plan)` | Where the project stands. |
 | `planToMarkdown(plan)`, `parsePlan(json)` | Convert to and from saved text. |
 | `loadPlan(root)`, `savePlan(root, plan)` | Read and write the two files. Saves of one project run one after another, so `PLAN.md` always matches the JSON. `loadPlan` gives null when there is no plan file, and throws `PlanUnreadableError` when there is one it can't read: a damaged plan must never look like "no plan yet", or the next save would replace it. |

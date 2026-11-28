@@ -1,7 +1,7 @@
 /** Tests for planEdit.ts: the plan changes made from the Project page. */
 import { describe, expect, it } from "vitest";
 import { milestone, planWith, task } from "./fixtures.test-helpers";
-import { addTask, findTask, nextTaskId, setStepsDone, startTask, stepsDoneOf, toggleTaskDone } from "./planEdit";
+import { addTask, addTaskToMilestone, findTask, nextTaskId, setStepsDone, startTask, stepsDoneOf, toggleTaskDone } from "./planEdit";
 
 const today = new Date(2026, 10, 27, 12);
 
@@ -53,5 +53,11 @@ describe("project plan edits", () => {
     expect(plan.milestones[0].tasks.at(-1)).toMatchObject({ id: "T-4", title: "Count streaks", status: "todo" });
     expect(plan.milestones[0].doneAt).toBeUndefined();
     expect(addTask(done, 5, draft, today)).toBe(done);
+  });
+
+  it("adds a mapped task to its milestone by id, or to the current one if that milestone is gone", () => {
+    const draft = { title: "Count streaks", what: "", doneWhen: [], steps: [], files: [], learn: [] };
+    expect(addTaskToMilestone(twoTaskPlan(), "M-2", draft, today).milestones[1].tasks.at(-1)?.title).toBe("Count streaks");
+    expect(addTaskToMilestone(twoTaskPlan(), "M-9", draft, today).milestones[0].tasks.at(-1)?.title).toBe("Count streaks");
   });
 });

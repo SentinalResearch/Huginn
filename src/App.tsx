@@ -26,7 +26,9 @@ import { chat, completeCode, ModelsView, useModelSettings } from "./modules/mode
 import { effectiveLevel, registerGhostText } from "./modules/ghost_text";
 import {
   Plan,
+  PlanChange,
   PlanUnreadableError,
+  applyPlanChange,
   currentMilestoneIndex,
   loadPlan,
   milestoneProgress,
@@ -177,9 +179,16 @@ export default function App() {
     setScreen(then ?? (loaded ? "code" : "plan"));
   }, []);
 
-  /** Replaces the plan and saves it into the project folder. */
+  /**
+   * Changes the plan (a whole plan, or a function of the latest one) and saves it into the
+   * project folder. `planRef` is updated at once, so two changes in a row both apply even before
+   * React has drawn the first one.
+   */
   const changePlan = useCallback(
-    (next: Plan) => {
+    (change: PlanChange) => {
+      const next = applyPlanChange(planRef.current, change);
+      if (!next) return;
+      planRef.current = next;
       setPlan(next);
       if (project) savePlan(project.root, next).catch((error) => console.error("Could not save the plan:", error));
     },

@@ -12,8 +12,10 @@
  *
  * Changes the person makes here (tick a task, tick a step, add a task, edit notes, open a task
  * in code) go through planEdit.ts and `onPlanChange`, which saves project.plan.json and PLAN.md.
+ * Each change is passed as a function of the latest plan, so a change that finishes later (a
+ * task the model is still mapping) never undoes one made meanwhile (a task ticked while waiting).
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chat } from "../../modules/model_settings";
 import { Plan, currentMilestoneIndex, nextTask } from "../../modules/project_space";
 import type { ScreenProps } from "../types";
@@ -22,7 +24,7 @@ import { NeedsYou } from "./NeedsYou";
 import { NeedAction, needsYou } from "./needs";
 import { askAboutTask } from "./ticket";
 import { newTaskPrompt, parseTaskReply, plainTask } from "./newTask";
-import { addTask, setStepsDone, startTask, toggleTaskDone } from "./planEdit";
+import { addTaskToMilestone, setStepsDone, startTask, toggleTaskDone } from "./planEdit";
 import { ProjectRail } from "./ProjectRail";
 import { ProjectSide } from "./ProjectSide";
 import { learnedChips, planActivity, standing } from "./projectText";
@@ -54,24 +56,32 @@ export function ProjectScreen({ active, project, plan, onPlanChange, models, che
   const factsText = plan && facts.ready ? briefFacts(plan, checks.tests, facts.changes) : null;
   const brief = useCachedAnswer(models, "mentor", factsText, () => briefPrompt(factsText ?? ""), BRIEF_OPTIONS, active && plan !== null);
 
-  /** Saves a change made from this page. */
-  const change = useCallback((edit: (plan: Plan) => Plan) => plan && onPlanChange(edit(plan)), [plan, onPlanChange]);
+  /** Saves a change made from this page, applied to the latest plan. */
+  const change = useCallback((edit: (plan: Plan) => Plan) => onPlanChange(edit), [onPlanChange]);
 
-  /** Asks the model to map a sentence into a task, then adds it to the current milestone. */
+  // The open project, read after the model answers: a task mapped for one project must not be
+  // added to another that was opened meanwhile.
+  const projectRoot = useRef(project?.root);
+  projectRoot.current = project?.root;
+
+  /** Asks the model to map a sentence into a task, then adds it to the milestone that was current. */
   const addFromSentence = useCallback(
     async (sentence: string) => {
       if (!plan) return;
-      const index = currentMilestoneIndex(plan);
+      const root = project?.root;
+      const milestone = plan.milestones[currentMilestoneIndex(plan)];
       const call = models.choiceFor("mentor") ?? models.choiceFor("planner");
       let draft = plainTask(sentence);
       if (call) {
-        const messages = newTaskPrompt(plan, plan.milestones[index]?.name ?? "", sentence);
+        const messages = newTaskPrompt(plan, milestone?.name ?? "", sentence);
         const reply = await chat(call.endpoint, call.model, messages, { ...call.options, ...NEW_TASK_OPTIONS }).catch(() => null);
         draft = (reply && parseTaskReply(reply.text, sentence)) ?? draft;
       }
-      onPlanChange(addTask(plan, index, draft, new Date()));
+      if (projectRoot.current !== root) return;
+      // Applied to the plan as it is now: anything ticked while the model worked stays ticked.
+      onPlanChange((latest) => addTaskToMilestone(latest, milestone?.id, draft, new Date()));
     },
-    [plan, models, onPlanChange],
+    [plan, project?.root, models, onPlanChange],
   );
 
   const closeTicket = useCallback(() => setTicketId(null), []);

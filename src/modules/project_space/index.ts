@@ -1,8 +1,8 @@
 /**
  * `project_space` module: public entry point. See README.md in this folder.
  */
-export { PLAN_VERSION, currentMilestoneIndex, emptyPlan, milestoneProgress, nextTask, parsePlan, planToMarkdown } from "./plan";
-export type { Milestone, Plan, Task } from "./plan";
+export { PLAN_VERSION, applyPlanChange, currentMilestoneIndex, emptyPlan, milestoneProgress, nextTask, parsePlan, planToMarkdown } from "./plan";
+export type { Milestone, Plan, PlanChange, Task } from "./plan";
 export { PLAN_JSON, PLAN_MD, PlanUnreadableError, loadPlan, savePlan, setBrokenPlanAside } from "./api";
 export { extractJsonObject, parsePlanReply, planSummary, planToDraftJson } from "./planDraft";
 export type { DraftMilestone, DraftTask, PlanDraft } from "./planDraft";
