@@ -3,7 +3,9 @@
  * navigation and status", class `hd2`).
  *
  *   start    nothing but empty space (macOS draws the traffic lights)
- *   plan     project name · "Planning" (first plan), or [Plan | Code | Project] once it has one
+ *   plan     project name · "Planning" · "Skip planning" (first plan), or [Plan | Code | Project]
+ *            once it has one. "Skip planning" is the way out when the Planner model is down or
+ *            keeps failing: it goes to Code without a plan (planning is offered again next time).
  *   code     project ▾ · [Plan | Code | Project]   [ Search files, run a command, ask ⌘P ]   milestones · run/tests · mentor
  *   project  project ▾ · [Code | Project]   [ search ]
  *   close    project name
@@ -77,7 +79,14 @@ export function Header(props: HeaderProps) {
           ) : (
             screen === "settings" && <b>Settings</b>
           )}
-          {screen === "plan" && !props.hasPlan && <span className="hstage">Planning</span>}
+          {screen === "plan" && !props.hasPlan && (
+            <>
+              <span className="hstage">Planning</span>
+              <button className="hskip" title="Start coding without a plan" onClick={() => props.onNavigate("code")}>
+                Skip planning
+              </button>
+            </>
+          )}
           {showNav && (
             <nav className="hnav">
               {(props.hasPlan ? (["plan", "code", "project"] as const) : (["code", "project"] as const)).map((target) => (

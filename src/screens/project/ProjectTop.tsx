@@ -1,12 +1,13 @@
 /**
  * Project screen: the top of the main column (`.pjtop`): overline, serif status sentence, lead,
- * the Continue button, and "From your mentor" (`.pjbrief`). Display only; the brief's answer
+ * the Continue button (or, once every milestone is done, "Wrap up the project", which opens the
+ * Close page), and "From your mentor" (`.pjbrief`). Display only; the brief's answer
  * comes from ProjectScreen.tsx (useCachedAnswer + brief.ts).
  */
 import type { ChecksState } from "../../modules/checks";
 import { Plan, nextTask } from "../../modules/project_space";
 import { BRIEF_WORDS, briefSegments, clipWords } from "./brief";
-import { headline, lead, overline } from "./projectText";
+import { allMilestonesDone, headline, lead, overline } from "./projectText";
 import type { CachedAnswer } from "./useCachedAnswer";
 
 /** Props for ProjectTop. */
@@ -17,11 +18,15 @@ export interface ProjectTopProps {
   brief: CachedAnswer;
   /** Goes to the Code screen. */
   onContinue: () => void;
+  /** Goes to the Close page (the wrap-up). Offered first once every milestone is done. */
+  onWrapUp: () => void;
 }
 
 /** The status block and the mentor's brief, side by side. */
-export function ProjectTop({ projectName, plan, checks, brief, onContinue }: ProjectTopProps) {
+export function ProjectTop({ projectName, plan, checks, brief, onContinue, onWrapUp }: ProjectTopProps) {
   const next = nextTask(plan);
+  // The lead says "The wrap-up page is ready when you are", so the button must take them there.
+  const finished = allMilestonesDone(plan);
   return (
     <div className="pjtop">
       <div className="pjhead">
@@ -29,7 +34,14 @@ export function ProjectTop({ projectName, plan, checks, brief, onContinue }: Pro
         <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}>{headline(plan)}</h1>
         <p className="lead rise" style={{ "--i": 2 } as React.CSSProperties}>{lead(plan, checks.tests)}</p>
         <div className="pjgo rise" style={{ "--i": 3 } as React.CSSProperties}>
-          <button className="btn pri" onClick={onContinue}>{next ? `Continue: ${next.title} →` : "Back to code →"}</button>
+          {finished ? (
+            <>
+              <button className="btn pri" onClick={onWrapUp}>Wrap up the project →</button>
+              <button className="btn ghost" onClick={onContinue}>Back to code</button>
+            </>
+          ) : (
+            <button className="btn pri" onClick={onContinue}>{next ? `Continue: ${next.title} →` : "Back to code →"}</button>
+          )}
           <span className="kb">⌘M back to code</span>
         </div>
       </div>

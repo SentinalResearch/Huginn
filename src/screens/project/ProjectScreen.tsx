@@ -91,7 +91,7 @@ export function ProjectScreen({ active, project, plan, onPlanChange, models, che
       <div className="pj" key={visit}>
         <ProjectRail plan={plan} checks={checks} facts={facts} />
         <main className="pjc">
-          <ProjectTop projectName={project.name} plan={plan} checks={checks} brief={brief} onContinue={() => navigate("code")} />
+          <ProjectTop projectName={project.name} plan={plan} checks={checks} brief={brief} onContinue={() => navigate("code")} onWrapUp={() => navigate("close")} />
           <NeedsYou items={needsYou(checks.tests, facts.changes, checks.problems, plan)} onAction={onNeed} />
           <StandSection standing={memo.standing} />
           <div className="pjgrid">

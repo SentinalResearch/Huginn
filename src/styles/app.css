@@ -82,3 +82,22 @@ html.resizing-terminal * {
   cursor: row-resize !important;
   user-select: none;
 }
+
+/* App-only: "Skip planning" next to the header's "Planning" label during the first planning
+   (shell/Header.tsx). The mockup has no such link; it is the way out when the Planner model is
+   down. Drawn like an unselected .hnav link so it reads as navigation, not a big button. */
+.hskip {
+  margin-left: 8px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--mute);
+  cursor: pointer;
+}
+.hskip:hover {
+  color: var(--ink);
+}
