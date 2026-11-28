@@ -7,10 +7,14 @@
  */
 import type { Problem, TestRun } from "../../modules/checks";
 import type { Plan } from "../../modules/project_space";
+import type { CodeRequest } from "../types";
 import { count } from "./projectText";
 
-/** What pressing an item's link does: go to code, go to code to commit, or open a ticket. */
-export type NeedAction = { kind: "code" } | { kind: "commit" } | { kind: "ticket"; taskId: string };
+/**
+ * What pressing an item's link does: show something on the Code screen (the first failing
+ * test, the Commit page, the first problem's line; see CodeRequest), or open a ticket here.
+ */
+export type NeedAction = { kind: "code"; request: CodeRequest } | { kind: "ticket"; taskId: string };
 
 /** One "Needs you" item. */
 export interface NeedItem {
@@ -37,16 +41,20 @@ const MAX_TAGGED_TASKS = 3;
 /** The failing-tests item, or null when nothing fails. */
 function failingItem(tests: TestRun | null): NeedItem | null {
   if (!tests || tests.failed === 0) return null;
-  const names = tests.tests.filter((t) => !t.passed).map((t) => t.name);
+  const failing = tests.tests.filter((t) => !t.passed);
+  const names = failing.map((t) => t.name);
   const title = `${count(tests.failed, "test")} ${tests.failed === 1 ? "fails" : "fail"}`;
-  return { tone: "err", title, detail: names.slice(0, 2).join(", "), link: "Open", action: { kind: "code" } };
+  // "Open" goes to the first failing test; if the run named none, to the Tests tab.
+  const first = failing[0];
+  const request: CodeRequest = first ? { kind: "test", file: first.file, name: first.name } : { kind: "tests" };
+  return { tone: "err", title, detail: names.slice(0, 2).join(", "), link: "Open", action: { kind: "code", request } };
 }
 
 /** The uncommitted-changes item, or null when everything is committed. */
 function changesItem(changes: ChangeSummary | null): NeedItem | null {
   if (!changes || changes.files === 0) return null;
   const title = `${count(changes.files, "change")} not committed`;
-  return { tone: "warn", title, detail: `+${changes.added} −${changes.removed}`, link: "Commit…", action: { kind: "commit" } };
+  return { tone: "warn", title, detail: `+${changes.added} −${changes.removed}`, link: "Commit…", action: { kind: "code", request: { kind: "commit" } } };
 }
 
 /** The Ruff item, or null when there are no errors or warnings (hints are left out). */
@@ -55,7 +63,8 @@ function problemsItem(problems: Problem[]): NeedItem | null {
   if (serious.length === 0) return null;
   const first = serious[0];
   const title = serious.length === 1 ? first.message : `${count(serious.length, "problem")} in the code`;
-  return { tone: "", title, detail: `${first.file}:${first.line}`, link: "See", action: { kind: "code" } };
+  const request: CodeRequest = { kind: "file", path: first.file, line: first.line };
+  return { tone: "", title, detail: `${first.file}:${first.line}`, link: "See", action: { kind: "code", request } };
 }
 
 /** Open tasks the mentor added, which the person has not looked at yet. */

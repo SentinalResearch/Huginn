@@ -15,7 +15,7 @@
  * This file only wires the parts together; each part has its own file in this folder:
  * usePanels (room for panels), useOpenFiles (tabs, save, apply), useProjectStatus (git and
  * Python), useMentorNote (pip, note, nudge), useCodeKeys (shortcuts), CodeArea (tabs, editor,
- * nudge), HeaderControls, StatusFooter, FilesPanel. The Terminal, Mentor, Commit and quick
+ * nudge), HeaderControls, StatusFooter, FilesPanel, useCodeRequest (links from other screens). The Terminal, Mentor, Commit and quick
  * open panels come from their modules.
  *
  * The screen stays mounted when another screen shows (`active` false), so open panels, tabs,
@@ -31,13 +31,14 @@ import { TerminalCommand, TerminalSheet, shellQuote } from "../../modules/termin
 import { FeedStorage, MentorSheet } from "../../modules/mentor_chat";
 import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import type { CodeContext } from "../../modules/prompts";
-import { usePanels } from "./usePanels";
+import { TERMINAL_HEIGHT, usePanels } from "./usePanels";
 import { useOpenFiles } from "./useOpenFiles";
 import { useProjectStatus } from "./useProjectStatus";
 import { useMentorNote } from "./useMentorNote";
 import { useCodeKeys } from "./useCodeKeys";
 import { useSavedTabs } from "./useSavedTabs";
 import { useTreeActions } from "./useTreeActions";
+import { useCodeRequest } from "./useCodeRequest";
 import { laterMilestoneOf } from "./milestoneGroups";
 import { runFileCommand } from "./runCommand";
 import { CodeArea } from "./CodeArea";
@@ -71,7 +72,8 @@ type ProjectCodeProps = CodeScreenProps & { project: Project };
 function ProjectCode(props: ProjectCodeProps) {
   const { active, project, plan, checks, theme, models } = props;
   const root = project.root;
-  const { panels, toggle, set } = usePanels(active);
+  const panelsHandle = usePanels(active);
+  const { panels, toggle, set } = panelsHandle;
   const status = useProjectStatus(root);
   const kindOf = useCallback(
     (path: string) => (status.statuses ? (status.statuses.find((s) => s.path === path)?.status ?? null) : undefined),
@@ -91,13 +93,15 @@ function ProjectCode(props: ProjectCodeProps) {
   const readMentionFile = useCallback((relative: string) => readFile(`${root.replace(/\/+$/, "")}/${relative}`), [root]);
   const files = useOpenFiles(kindOf, headText);
   // Reopen the tabs and panels as they were left (session store).
-  useSavedTabs(root, files, { panels, toggle, set });
+  useSavedTabs(root, files, panelsHandle);
   const note = useMentorNote(panels.mentor);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [quickOpen, setQuickOpen] = useState(false);
   const [commitOpen, setCommitOpen] = useState(false);
   const [command, setCommand] = useState<TerminalCommand | null>(null);
   const [mentorFocus, setMentorFocus] = useState(0);
+  // A question another screen wrote for the Mentor's box (a ticket's "Ask the mentor").
+  const [mentorDraft, setMentorDraft] = useState<{ text: string; id: number } | undefined>();
   // A new value opens the Files panel's New file box.
   const [newFileSignal, setNewFileSignal] = useState(0);
   const [mentorActivity, setMentorActivity] = useState<string | null>(null);
@@ -120,14 +124,40 @@ function ProjectCode(props: ProjectCodeProps) {
     set("mentor", true);
     setMentorFocus((n) => n + 1);
   }, [set]);
+  /**
+   * Like askMentor, with `question` waiting in the box. A separate function on purpose:
+   * askMentor is used straight as an onClick, which would pass the click event as a question.
+   */
+  const askMentorAbout = (question?: string) => {
+    if (question) setMentorDraft({ text: question, id: Date.now() });
+    askMentor();
+  };
   const toggleMentor = () => (panels.mentor ? set("mentor", false) : askMentor());
+  const showShell = () => {
+    set("terminal", true);
+    setTerminalTab({ tab: "terminal", id: Date.now() });
+  };
+  const showTests = () => {
+    set("terminal", true);
+    setTerminalTab({ tab: "tests", id: Date.now() });
+  };
+
+  // "Commit…", a failing test or "Ask the mentor" pressed on another screen lands here.
+  const showInCode = useCodeRequest(props.codeRequest, {
+    root,
+    openCommit: () => setCommitOpen(true),
+    openFile: (path, line) => (line ? files.revealLine(path, line) : files.openFile(path).then(() => undefined)),
+    readFile,
+    showTests,
+    askMentor: askMentorAbout,
+  });
 
   /** Saves the file in front when it has changes, then runs it in the terminal. */
   const runFile = async () => {
     if (!current || !runText) return;
     const text = modelText(current.path) ?? current.text;
     if (text !== current.savedText && !(await files.saveFile(current.path, text))) return;
-    set("terminal", true);
+    showShell(); // The output appears in the shell, even if Tests was the tab in front.
     setCommand({ id: Date.now(), text: runText });
   };
   const runTests = () => void checks.runTests();
@@ -141,7 +171,7 @@ function ProjectCode(props: ProjectCodeProps) {
     refresh: status.refresh,
     files,
     openInTerminal: (folder) => {
-      set("terminal", true);
+      showShell();
       setCommand({ id: Date.now(), text: `cd ${shellQuote(folder)}` });
     },
   });
@@ -236,6 +266,11 @@ function ProjectCode(props: ProjectCodeProps) {
         onRunFile={runText ? () => void runFile() : undefined}
         tabSignal={terminalTab}
         onAskMentor={askMentor}
+        onOpenTest={(file, name) => showInCode({ kind: "test", file, name })}
+        onOpenProblem={(file, line) => showInCode({ kind: "file", path: file, line })}
+        height={panelsHandle.terminalHeight}
+        onResize={panelsHandle.setTerminalHeight}
+        onResetHeight={() => panelsHandle.setTerminalHeight(TERMINAL_HEIGHT)}
       />
       <MentorSheet
         open={active && panels.mentor}
@@ -243,6 +278,7 @@ function ProjectCode(props: ProjectCodeProps) {
         models={models}
         getContext={() => contextRef.current}
         focusSignal={mentorFocus}
+        draftSignal={mentorDraft}
         onActivity={setMentorActivity}
         onNote={note.onNote}
         checks={checks}
@@ -292,10 +328,7 @@ function ProjectCode(props: ProjectCodeProps) {
         onRun={() => void runFile()}
         tests={checks.tests}
         testsRunning={checks.running}
-        onShowTests={() => {
-          set("terminal", true);
-          setTerminalTab({ tab: "tests", id: Date.now() });
-        }}
+        onShowTests={showTests}
         mentorOpen={panels.mentor}
         mentorActivity={mentorActivity}
         onToggleMentor={toggleMentor}

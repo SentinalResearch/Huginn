@@ -20,6 +20,7 @@ import type { ScreenProps } from "../types";
 import { briefFacts, briefPrompt } from "./brief";
 import { NeedsYou } from "./NeedsYou";
 import { NeedAction, needsYou } from "./needs";
+import { askAboutTask } from "./ticket";
 import { newTaskPrompt, parseTaskReply, plainTask } from "./newTask";
 import { addTask, setStepsDone, startTask, toggleTaskDone } from "./planEdit";
 import { ProjectRail } from "./ProjectRail";
@@ -39,7 +40,7 @@ const BRIEF_OPTIONS = { reasoningEffort: "none", maxTokens: 240 };
 const NEW_TASK_OPTIONS = { reasoningEffort: "none", maxTokens: 700, temperature: 0.2 };
 
 /** The Project screen. Props: see ScreenProps in ../types.ts. */
-export function ProjectScreen({ active, project, plan, onPlanChange, models, checks, navigate }: ScreenProps) {
+export function ProjectScreen({ active, project, plan, onPlanChange, models, checks, navigate, openInCode }: ScreenProps) {
   const facts = useProjectFacts(project?.root ?? null, active);
   const [ticketId, setTicketId] = useState<string | null>(null);
   // Counts visits, so the page's `.rise` entrance plays each time it is shown (it stays mounted).
@@ -82,8 +83,8 @@ export function ProjectScreen({ active, project, plan, onPlanChange, models, che
   if (!project || !plan || !memo) return <EmptyProject active={active} hasProject={project !== null} onPlan={() => navigate(project ? "plan" : "start")} />;
 
   const milestone = plan.milestones[currentMilestoneIndex(plan)];
-  /** What a "Needs you" link does. The Code screen has no way yet to open its commit page or test tab from here. */
-  const onNeed = (action: NeedAction) => (action.kind === "ticket" ? setTicketId(action.taskId) : navigate("code"));
+  /** What a "Needs you" link does: a ticket opens here; the rest go to their place on the Code screen. */
+  const onNeed = (action: NeedAction) => (action.kind === "ticket" ? setTicketId(action.taskId) : openInCode(action.request));
 
   return (
     <section className={`view${active ? " on" : ""}`} id="v-project" aria-hidden={!active}>
@@ -119,7 +120,10 @@ export function ProjectScreen({ active, project, plan, onPlanChange, models, che
           added={facts.added}
           onClose={closeTicket}
           onSteps={(id, count) => change((p) => setStepsDone(p, id, count, new Date()))}
-          onAsk={() => navigate("code")}
+          onAsk={(id) => {
+            setTicketId(null);
+            openInCode({ kind: "mentor", question: askAboutTask(plan, id) });
+          }}
           onOpenInCode={(id) => {
             change((p) => startTask(p, id, new Date()));
             setTicketId(null);

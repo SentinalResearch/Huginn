@@ -8,7 +8,7 @@
  */
 import type { TestRun } from "../../modules/checks";
 import type { Plan, Task } from "../../modules/project_space";
-import { TaskWithSteps, stepsDoneOf } from "./planEdit";
+import { TaskWithSteps, findTask, stepsDoneOf } from "./planEdit";
 import { lineState, testsForLine } from "./taskTests";
 
 /** The five stages of the mockup's `.flow`, with their small line. */
@@ -72,6 +72,8 @@ export interface FileLine {
   path: string;
   /** The first file is the hub: the one the person changes. */
   hub: boolean;
+  /** A data file the code reads or writes (`.json`, `.csv`…), not code: drawn quieter (mockup `.nt`). */
+  data: boolean;
   about: string;
   /** Right-hand note and its colour: "p" lines added (green), "e" failing (red), "" plain. */
   note: string;
@@ -81,15 +83,21 @@ export interface FileLine {
 /** Lines added per changed file (relative path → count), from the git module's changes. */
 export type AddedLines = Record<string, number>;
 
+/** File endings of data a program reads or writes while it runs, rather than code. */
+const DATA_FILE = /\.(json|csv|tsv|txt|db|sqlite|sqlite3|yaml|yml|xml|pickle|pkl)$/i;
+
 /** The task's files, with what git and the tests say about each. */
 export function fileLines(task: Task, run: TestRun | null, added: AddedLines): FileLine[] {
   return task.files.map((path, index) => {
+    const hub = index === 0;
+    const data = !hub && DATA_FILE.test(path);
     const failing = run?.tests.filter((t) => t.file === path && !t.passed).length ?? 0;
     const isTest = run?.tests.some((t) => t.file === path) || /(^|\/)test_[^/]*\.py$|_test\.py$/.test(path);
-    const about = index === 0 ? "you change this" : isTest ? "checks this ticket" : "also touched";
-    if (failing > 0) return { path, hub: index === 0, about, note: `${failing} ${failing === 1 ? "fails" : "fail"}`, tone: "e" };
-    if (added[path]) return { path, hub: index === 0, about, note: `+${added[path]}`, tone: "p" };
-    return { path, hub: index === 0, about, note: "", tone: "" };
+    const about = hub ? "you change this" : isTest ? "checks this ticket" : data ? "data it uses" : "also touched";
+    if (failing > 0) return { path, hub, data, about, note: `${failing} ${failing === 1 ? "fails" : "fail"}`, tone: "e" };
+    if (added[path]) return { path, hub, data, about, note: `+${added[path]}`, tone: "p" };
+    // The mockup marks a data file "runtime": it matters when the program runs, not in the diff.
+    return { path, hub, data, about, note: data ? "runtime" : "", tone: "" };
   });
 }
 
@@ -113,4 +121,17 @@ export function connectedTasks(plan: Plan, taskId: string): LinkLine[] {
   if (at > 0) links.push({ relation: "before", task: all[at - 1].task, where: where(all[at - 1].milestoneIndex) });
   if (at < all.length - 1) links.push({ relation: "after", task: all[at + 1].task, where: where(all[at + 1].milestoneIndex) });
   return links;
+}
+
+/**
+ * The question "Ask the mentor" puts in the Mentor's box for a task, e.g. "Help me get started
+ * on T-3, “Handle a missing file”: …". The person reads and sends it; asking for a nudge, not
+ * the code, matches how the Mentor teaches. "" when the task is not in the plan. No side effects.
+ */
+export function askAboutTask(plan: Plan, taskId: string): string {
+  const place = findTask(plan, taskId);
+  if (!place) return "";
+  const { task } = place;
+  const what = task.what ? ` ${task.what}` : "";
+  return `Help me get started on ${task.id}, “${task.title}”.${what} What should I think about first?`;
 }

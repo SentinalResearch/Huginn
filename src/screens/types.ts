@@ -19,6 +19,25 @@ export interface Project {
   name: string;
 }
 
+/**
+ * Something another screen wants the Code screen to show, so a link lands on its real
+ * destination instead of just the Code screen. Paths are relative to the project folder.
+ *
+ * - `commit`: the Commit page.
+ * - `test`: the failing test `name` in `file`: the file opens at the test's `def` line and the
+ *   Terminal panel shows its Tests tab.
+ * - `tests`: the Terminal panel's Tests tab.
+ * - `file`: `path` opens, at `line` (1-based) when given.
+ * - `mentor`: the Mentor panel opens with the cursor in its question box, holding `question`
+ *   when given (not sent: the person reads it, edits it and sends it).
+ */
+export type CodeRequest =
+  | { kind: "commit" }
+  | { kind: "test"; file: string; name: string }
+  | { kind: "tests" }
+  | { kind: "file"; path: string; line?: number }
+  | { kind: "mentor"; question?: string };
+
 /** Props every screen gets. */
 export interface ScreenProps {
   /** True when this screen is the one showing. Start animations only while active. */
@@ -34,6 +53,8 @@ export interface ScreenProps {
   checks: ChecksState;
   /** Moves to another screen. */
   navigate: (screen: Screen) => void;
+  /** Moves to the Code screen and shows what `request` names there (see CodeRequest). */
+  openInCode: (request: CodeRequest) => void;
 }
 
 /** Extra props for the Start screen. */
@@ -51,6 +72,8 @@ export interface StartScreenProps extends ScreenProps {
 export interface CodeScreenProps extends ScreenProps {
   /** Increases on each ⌘P (or a click on the header search): open quick open. */
   quickOpenSignal: number;
+  /** The latest `openInCode` request; a new `id` (Date.now()) asks for it to be shown. Null at first. */
+  codeRequest: { request: CodeRequest; id: number } | null;
 }
 
 /** Extra props for the Close screen. */

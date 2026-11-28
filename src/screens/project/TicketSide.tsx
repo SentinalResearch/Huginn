@@ -31,7 +31,7 @@ export function TicketSide({ plan, task, files, links }: TicketSideProps) {
       ) : (
         <ul className="fx">
           {files.map((file) => (
-            <li key={file.path} className={file.hub ? "hub" : undefined}>
+            <li key={file.path} className={file.hub ? "hub" : file.data ? "nt" : undefined}>
               <span className="fi">{badge(file.path)}</span>
               <div>
                 {file.path}

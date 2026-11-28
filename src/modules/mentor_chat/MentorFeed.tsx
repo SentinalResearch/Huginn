@@ -64,6 +64,13 @@ export function MentorFeed(props: MentorSheetProps) {
     onActivity?.(phaseWord ? `Mentor ${phaseWord}` : null);
   }, [phaseWord, onActivity]);
 
+  // A question written elsewhere ("Ask the mentor" on a ticket): put it in the box, unsent.
+  const draftId = props.draftSignal?.id;
+  useEffect(() => {
+    if (props.draftSignal) setDraft(props.draftSignal.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftId]);
+
   // ⌘J, the header icon or "Ask →": focus the composer.
   useEffect(() => {
     if (focusSignal > 0) inputRef.current?.focus();

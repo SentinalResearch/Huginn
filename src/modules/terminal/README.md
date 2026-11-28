@@ -20,6 +20,9 @@ without giving the fix. Later, the `run_records` module will record each run her
 - **Tests**: ✓ name and time, ✕ name and the one-line reason (row tinted). Before any run:
   "No test run yet. Run tests ⌘U", or the checks note (for example how to install pytest).
 - **Problems**: "habits.py:16  message  Ruff · hint", or "No problems found." / the Ruff note.
+  A click (or Enter) on a test or problem row opens the test or the problem's line.
+- **Top edge**: drag to make the panel taller or shorter; double-click for the normal 208 px.
+  The edge shows a thin accent line on hover and while dragging.
 - **"Mentor read this run: …  Ask →"**: after a failing run, one line (≤ 30 words) from the
   Mentor model with thinking off. "Ask →" calls `onAskMentor`. No model, no line.
 
@@ -29,7 +32,7 @@ From `src/modules/terminal` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `TerminalSheet` | The whole panel. Props: `cwd`, optional `startCommand`, `theme`, `open`, `onClose`, `command`, `checks`, `onAskMentor`, and optional `onRunFile` (the run file button; disabled when missing), `models` (for the mentor line) and `tabSignal` (`{ tab: "terminal" | "tests" | "problems", id }`; a new `id` switches to that tab). |
+| `TerminalSheet` | The whole panel. Props: `cwd`, optional `startCommand`, `theme`, `open`, `onClose`, `command`, `checks`, `onAskMentor`, and optional `onRunFile` (the run file button; disabled when missing), `models` (for the mentor line), `tabSignal` (`{ tab: "terminal" | "tests" | "problems", id }`; a new `id` switches to that tab), `onOpenTest(file, name)` and `onOpenProblem(file, line)` (a row click), and `height` with `onResize(px)` / `onResetHeight()` for the draggable top edge (`ResizeEdge.tsx`; no edge without them). |
 | `TerminalPanel` | Just the shell. Props: `cwd`, `theme`, `command` (`{ id, text, raw? }`; a new `id` runs it), optional `clearSignal` (a new value clears the screen) and `startCommand` (typed into each new shell once, e.g. `source .venv/bin/activate` or `conda activate ai_env`, so the project's environment is active; the Code screen gets it from the project's `.learneditor.json`). Starts a shell on mount, stops it on unmount or when `cwd` changes. |
 | `STOP_KEY` | Ctrl+C, for a Stop command (`{ id, text: STOP_KEY, raw: true }`). |
 | `runCommandFor(path, hasVenv)` | The Run file command: `python3 '<path>'`, or `.venv/bin/python` when the project has a `.venv`. Null for files it can't run. |

@@ -38,7 +38,7 @@ export function CloseScreen(props: CloseScreenProps) {
 }
 
 /** The page for an open project with a plan. */
-function WrapUpPage({ active, plan, root, name, models, checks, navigate, onCloseProject }: CloseScreenProps & { plan: Plan; root: string; name: string }) {
+function WrapUpPage({ active, plan, root, name, models, checks, navigate, openInCode, onCloseProject }: CloseScreenProps & { plan: Plan; root: string; name: string }) {
   const facts = useCloseFacts(root, active);
   const visit = useVisits(active);
   const [drafting, setDrafting] = useState<Record<string, DocState>>({});
@@ -140,7 +140,7 @@ function WrapUpPage({ active, plan, root, name, models, checks, navigate, onClos
             testsLine={tests && tests.failed === 0 && tests.passed > 0 ? `${count(tests.passed, "test")} ${tests.passed === 1 ? "passes" : "pass"}` : ""}
             skills={skills(plan)}
           />
-          <DocsSection docs={DOCS} states={docStates} onOpen={() => navigate("code")} onDraft={draftDoc} />
+          <DocsSection docs={DOCS} states={docStates} onOpen={(doc) => openInCode({ kind: "file", path: doc.path })} onDraft={draftDoc} />
           <ShipSection />
           <NextSection wrapUp={wrapUp} onPlan={() => navigate("plan")} />
         </main>

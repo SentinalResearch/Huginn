@@ -10,7 +10,8 @@ panels docked around it, a footer bar, quick open, and the screen's controls in 
 
 | File | What it does |
 | --- | --- |
-| `usePanels.ts` | Which panels are open; writes `--lw/--rw/--bw` on `#win` (240 / 400 / 208 px) so the view makes room, as the mockup's `panels()`. |
+| `usePanels.ts` | Which panels are open and the Terminal's height (208 px until its top edge is dragged; 120 px up to the window minus 160 px); writes `--lw/--rw/--bw` and `--term-h` on `#win` so the view makes room, as the mockup's `panels()`. The height is saved per project with the tabs (`useSavedTabs.ts`). |
+| `useCodeRequest.ts` | Carries out a `CodeRequest` from another screen (Commit page, a failing test at its `def` line with the Tests tab, a file at a line, the Mentor with a question waiting), and the same for the Tests and Problems rows. |
 | `useOpenFiles.ts` | Tabs (editor module's reducer) plus open, save, close with an unsaved prompt, apply a mentor edit (one undo step), reveal a line, last saved file, and the committed text per file for gutter marks. |
 | `useProjectStatus.ts` | Git status and branch, and the project's Python; refreshed on open, on window focus, after save and commit. |
 | `pythonEnv.ts` | Pure: `.learneditor.json` (via project_setup's `projectConfig`) or `.venv/pyvenv.cfg` → interpreter and the footer label "Python 3.12 (.venv)". |
@@ -53,4 +54,6 @@ field where the item will appear. A name may contain folders (`utils/helpers.py`
 folders are created and nothing is overwritten. The field and menu live in the `files` module;
 `useTreeActions.ts` here does the work behind them: create (and open a new file), rename (closing
 and reopening any tabs inside), Move to Trash (asks first, recoverable from the Trash), Reveal in
-Finder, and Open in Terminal (sends `cd` to the terminal panel).
+Finder, and Open in Terminal (sends `cd` to the terminal panel, on its Terminal tab). Move to
+Trash uses Apple's NSFileManager (no "control Finder" permission), and a failed Trash or Reveal
+shows a small alert instead of failing silently.

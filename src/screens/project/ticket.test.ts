@@ -1,7 +1,7 @@
 /** Tests for ticket.ts and taskTests.ts: what a ticket shows. */
 import { describe, expect, it } from "vitest";
 import { milestone, planWith, run, task } from "./fixtures.test-helpers";
-import { connectedTasks, doneWhenLines, fileLines, flowClasses, stepLines, stepsAfterClick } from "./ticket";
+import { askAboutTask, connectedTasks, doneWhenLines, fileLines, flowClasses, stepLines, stepsAfterClick } from "./ticket";
 import { lineNamesTest, testsForTask } from "./taskTests";
 
 const tests = run([["test_checkin_new_habit", "tests/test_habits.py", false], ["test_save", "tests/test_habits.py", true]]);
@@ -44,9 +44,29 @@ describe("ticket", () => {
     ]);
   });
 
+  it("marks data files quieter, as runtime", () => {
+    const lines = fileLines(task("T", "t", { files: ["habits.py", "habits.json"] }), null, {});
+    expect(lines.map((l) => [l.data, l.about, l.note])).toEqual([
+      [false, "you change this", ""],
+      [true, "data it uses", "runtime"],
+    ]);
+  });
+
   it("connects the tasks before and after, across milestones", () => {
     const plan = planWith([milestone("M-1", "a", [task("T-1", "one")]), milestone("M-2", "b", [task("T-2", "two"), task("T-3", "three")])]);
     expect(connectedTasks(plan, "T-2").map((l) => [l.relation, l.task.id, l.where])).toEqual([["before", "T-1", "M1"], ["after", "T-3", ""]]);
     expect(connectedTasks(plan, "nope")).toEqual([]);
+  });
+});
+
+describe("askAboutTask", () => {
+  it("writes a first question about the task for the Mentor's box", () => {
+    const plan = planWith([milestone("M-1", "One", [task("T-1", "Handle a missing file")])]);
+    expect(askAboutTask(plan, "T-1")).toContain("T-1, “Handle a missing file”");
+  });
+
+  it("is empty for a task that is not in the plan", () => {
+    const plan = planWith([milestone("M-1", "One", [])]);
+    expect(askAboutTask(plan, "T-9")).toBe("");
   });
 });

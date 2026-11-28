@@ -3,18 +3,22 @@
  * `.sheet.term`), with Terminal, Tests and Problems tabs.
  *
  * - Terminal: the real shell (TerminalPanel.tsx), kept running while the panel is hidden.
- * - Tests and Problems: what the `checks` module found (CheckPanes.tsx).
+ * - Tests and Problems: what the `checks` module found (CheckPanes.tsx); a row opens its
+ *   test or the problem's line.
  * - Icon actions: run file, run tests, new terminal (a fresh shell), clear, close.
  * - After a failing test run, a "Mentor read this run: …" line from the Mentor model
  *   (useRunReading.ts), with "Ask →" to open the Mentor about it.
  *
- * The Code screen places it and owns whether it is open.
+ * - Top edge: drag to change the height, double-click to reset (ResizeEdge.tsx).
+ *
+ * The Code screen places it and owns whether it is open and how tall it is.
  */
 import { useEffect, useState } from "react";
 import type { ChecksState } from "../checks";
 import type { ModelSettingsHandle } from "../model_settings";
 import { shellName } from "./api";
 import { ProblemsPane, TestsPane } from "./CheckPanes";
+import { ResizeEdge } from "./ResizeEdge";
 import { problemsTabCount, sessionLabel, TabCount, testsTabCount } from "./sheetText";
 import { TerminalCommand, TerminalPanel } from "./TerminalPanel";
 import { useRunReading } from "./useRunReading";
@@ -42,6 +46,16 @@ export interface TerminalSheetProps {
   models?: ModelSettingsHandle;
   /** Optional: a new `id` switches to `tab` (for example the header's tests button opens Tests). */
   tabSignal?: { tab: "terminal" | "tests" | "problems"; id: number };
+  /** Optional: a click on a test row opens that test (`file` relative to the project). */
+  onOpenTest?: (file: string, name: string) => void;
+  /** Optional: a click on a problem row opens its file at `line` (`file` relative to the project). */
+  onOpenProblem?: (file: string, line: number) => void;
+  /** Optional: the panel's height in px, for dragging its top edge. Without it there is no edge. */
+  height?: number;
+  /** Optional: a drag on the top edge asks for this height in px (the caller keeps it in range). */
+  onResize?: (height: number) => void;
+  /** Optional: a double-click on the top edge asks for the normal height. */
+  onResetHeight?: () => void;
 }
 
 /** The three tabs, by the mockup's `data-t` names. */
@@ -56,6 +70,7 @@ const DEFAULT_SHELL_NAME = "zsh";
 /** The Terminal panel. Side effects: runs a shell; Run tests runs the project's tests. */
 export function TerminalSheet(props: TerminalSheetProps) {
   const { cwd, startCommand, theme, open, onClose, command, checks, onAskMentor, onRunFile, models, tabSignal } = props;
+  const { height, onResize, onResetHeight } = props;
   const [tab, setTab] = useState<Tab>("sh");
   // A new key gives TerminalPanel a fresh mount: the old shell stops and a new one starts.
   const [sessionKey, setSessionKey] = useState(0);
@@ -80,6 +95,9 @@ export function TerminalSheet(props: TerminalSheetProps) {
 
   return (
     <section className={`sheet term${open ? " on" : ""}`} id="term" aria-label="Terminal" aria-hidden={!open}>
+      {height !== undefined && onResize && (
+        <ResizeEdge height={height} onResize={onResize} onReset={() => onResetHeight?.()} />
+      )}
       <div className="th">
         <span className="ttabs" id="ttabs" role="tablist">
           <TabButton tab="sh" current={tab} onPick={setTab} label="Terminal" count={null} />
@@ -110,10 +128,10 @@ export function TerminalSheet(props: TerminalSheetProps) {
         <TerminalPanel key={sessionKey} cwd={cwd} startCommand={startCommand} theme={theme} command={command} clearSignal={clearSignal} />
       </div>
       <div className={`tpane${tab === "tests" ? " on" : ""}`} data-t="tests" role="tabpanel">
-        <TestsPane checks={checks} onRunTests={runTests} />
+        <TestsPane checks={checks} onRunTests={runTests} onOpen={props.onOpenTest} />
       </div>
       <div className={`tpane${tab === "probs" ? " on" : ""}`} data-t="probs" role="tabpanel">
-        <ProblemsPane checks={checks} />
+        <ProblemsPane checks={checks} onOpen={props.onOpenProblem} />
       </div>
       {reading && (
         <div className="seen">

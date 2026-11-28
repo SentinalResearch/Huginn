@@ -27,6 +27,11 @@ export interface MentorSheetProps {
   getContext: () => CodeContext | null;
   /** Increases when the person asks to talk (⌘J, header icon, "Ask →"): focus the composer. */
   focusSignal: number;
+  /**
+   * Optional: a new `id` puts `text` in the question box (replacing what was there) for the
+   * person to read, edit and send. It is never sent by itself. Used by "Ask the mentor" links.
+   */
+  draftSignal?: { text: string; id: number };
   /** What the mentor is doing ("Mentor writing…"), or null when idle. */
   onActivity?: (activity: string | null) => void;
   /**

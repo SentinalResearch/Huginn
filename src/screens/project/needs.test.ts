@@ -20,4 +20,14 @@ describe("needs you", () => {
     ]);
     expect(items[3].action).toEqual({ kind: "ticket", taskId: "T-1" });
   });
+
+  it("links each item to its real place on the Code screen", () => {
+    const problems = [{ file: "habits.py", line: 8, message: "Undefined name", source: "Ruff · error", severity: "error" as const }];
+    const items = needsYou(run([["test_new", "t.py", false]]), { files: 3, added: 34, removed: 2 }, problems, null);
+    expect(items.map((i) => i.action)).toEqual([
+      { kind: "code", request: { kind: "test", file: "t.py", name: "test_new" } },
+      { kind: "code", request: { kind: "commit" } },
+      { kind: "code", request: { kind: "file", path: "habits.py", line: 8 } },
+    ]);
+  });
 });

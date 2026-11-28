@@ -10,7 +10,9 @@
  *
  * This file holds no feature logic. It owns the top-level state every screen shares (which
  * screen shows, the open project and its plan, model settings, test results, appearance) and
- * passes it down. Screens never import each other.
+ * passes it down. Screens never import each other: when one wants to show something on the
+ * Code screen (a commit, a failing test, the Mentor), it calls `openInCode`, and App hands the
+ * request to the Code screen (CodeRequest in screens/types.ts).
  *
  * Global keys: ⌘M Code ⇄ Project, ⌘N new project, ⌘O open project, ⌘P quick open. ⌘, (settings)
  * is the Mac menu's Huginn ▸ Settings… item, which sends the "open-settings" event.
@@ -35,7 +37,7 @@ import { PlanScreen } from "./screens/plan";
 import { CodeScreen } from "./screens/code";
 import { ProjectScreen } from "./screens/project";
 import { CloseScreen } from "./screens/close";
-import type { Project, ScreenProps } from "./screens/types";
+import type { CodeRequest, Project, ScreenProps } from "./screens/types";
 
 /** Token limit for a line of code from ghost text. */
 const COMPLETION_TOKENS = 64;
@@ -61,6 +63,8 @@ export default function App() {
   const [recent, setRecent] = useState<RecentProject[]>(loadRecent);
   const [startChoice, setStartChoice] = useState<"new" | "open" | null>(null);
   const [quickOpenSignal, setQuickOpenSignal] = useState(0);
+  // What another screen last asked the Code screen to show (a commit, a failing test, the Mentor).
+  const [codeRequest, setCodeRequest] = useState<{ request: CodeRequest; id: number } | null>(null);
   const checks = useChecks(project?.root ?? null);
   // Logs work time while a project is open (Project page "Time", Close page "sessions").
   useWorkSession(project?.root ?? null);
@@ -95,6 +99,15 @@ export default function App() {
       setScreen(next);
     },
     [screen],
+  );
+
+  /** Shows the Code screen and hands it `request` (see CodeRequest in screens/types.ts). */
+  const openInCode = useCallback(
+    (request: CodeRequest) => {
+      setCodeRequest({ request, id: Date.now() });
+      navigate("code");
+    },
+    [navigate],
   );
 
   /** Makes `root` the open project and loads its plan. Remembers it in Recent. */
@@ -163,7 +176,7 @@ export default function App() {
   }, [toggleSettings]);
 
   const milestones = useMemo(() => plan?.milestones.map(milestoneProgress) ?? [], [plan]);
-  const shared: Omit<ScreenProps, "active"> = { theme, project, plan, onPlanChange: changePlan, models, checks, navigate };
+  const shared: Omit<ScreenProps, "active"> = { theme, project, plan, onPlanChange: changePlan, models, checks, navigate, openInCode };
 
   return (
     <div className="win" id="win">
@@ -191,7 +204,7 @@ export default function App() {
           onProjectCreated={(root) => openProject(root, "plan")}
         />
         <PlanScreen {...shared} active={screen === "plan"} />
-        <CodeScreen {...shared} active={screen === "code"} quickOpenSignal={quickOpenSignal} />
+        <CodeScreen {...shared} active={screen === "code"} quickOpenSignal={quickOpenSignal} codeRequest={codeRequest} />
         <ProjectScreen {...shared} active={screen === "project"} />
         <CloseScreen
           {...shared}
