@@ -41,6 +41,14 @@ DATA_FILE = re.compile(r"^[\w./ -]+\.(json|csv|tsv|txt|db|sqlite|sqlite3|yaml|ym
 WRITE_CALLS = {"dump", "write", "write_text", "write_bytes", "writerow", "writerows", "writelines", "to_csv", "to_json", "savetxt"}
 READ_CALLS = {"load", "read", "read_text", "read_bytes", "readlines", "readline", "reader", "DictReader", "read_csv", "read_json", "loadtxt"}
 
+# Methods of lists, dicts, sets and strings: a call to one of these is never matched to a
+# project method of the same name (see ProjectIndex.resolve).
+CONTAINER_METHODS = {
+    "append", "extend", "insert", "remove", "pop", "clear", "copy", "count", "index", "sort", "reverse",
+    "get", "items", "keys", "values", "update", "setdefault", "add", "discard", "join", "split",
+    "strip", "replace", "format", "lower", "upper", "startswith", "endswith", "read", "write", "close",
+}
+
 # Standard modules a learner meets, shown as a concept when a function uses them.
 KNOWN_MODULES = {
     "json": "json", "csv": "csv", "sqlite3": "sqlite3", "random": "random", "math": "math",
@@ -161,6 +169,8 @@ class ProjectIndex:
         self.methods = {}
         # Function name -> ids of every non-test, top-level function with that name.
         self.by_name = {}
+        # Method name -> ids of every non-test method with that name, in any class.
+        self.methods_by_name = {}
         for module in modules:
             self.add(module)
 
@@ -183,19 +193,44 @@ class ProjectIndex:
                 self.methods[module.path][node.name] = {
                     item.name: f"{module.path}::{node.name}.{item.name}" for item in node.body if is_function(item)
                 }
+                if not module.is_test:
+                    for name, method_id in self.methods[module.path][node.name].items():
+                        self.methods_by_name.setdefault(name, []).append(method_id)
 
     def resolve(self, module, class_name, call):
         """The id of the function a call goes to, or None when it is not one of the project's."""
         target = call.func
         if isinstance(target, ast.Name):
             return self.resolve_name(module, target.id)
-        if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+        if not isinstance(target, ast.Attribute):
+            return None
+        if isinstance(target.value, ast.Name):
             owner = target.value.id
             if owner in ("self", "cls") and class_name:
                 return self.methods[module.path].get(class_name, {}).get(target.attr)
             if owner in module.module_aliases:
                 path = self.module_files.get(module.module_aliases[owner])
                 return self.functions.get(path, {}).get(target.attr) if path else None
+            methods = self.class_methods(module, owner)
+            if methods is not None:
+                return methods.get(target.attr)
+        # `library.add_book()` on an object: the variable's class is unknown without running the
+        # code, so the call counts only when exactly one class of the project has that method.
+        # Dunder names and common container methods are left out, so `books.append()` is not
+        # mistaken for a project method named append.
+        if target.attr.startswith("__") or target.attr in CONTAINER_METHODS:
+            return None
+        matches = self.methods_by_name.get(target.attr, [])
+        return matches[0] if len(matches) == 1 else None
+
+    def class_methods(self, module, name):
+        """The methods of class `name` as seen from `module` (its own class or an imported one), or None."""
+        if name in self.methods.get(module.path, {}):
+            return self.methods[module.path][name]
+        if name in module.imported_names:
+            module_name, original = module.imported_names[name]
+            path = self.module_files.get(module_name) or self.module_files.get(module_name.rsplit(".", 1)[-1])
+            return self.methods.get(path, {}).get(original) if path else None
         return None
 
     def resolve_name(self, module, name):
@@ -203,7 +238,10 @@ class ProjectIndex:
         if name in module.imported_names:
             module_name, original = module.imported_names[name]
             path = self.module_files.get(module_name) or self.module_files.get(module_name.rsplit(".", 1)[-1])
-            return self.functions.get(path, {}).get(original) if path else None
+            if not path:
+                return None
+            # An imported class, called to make an object, runs its __init__.
+            return self.functions[path].get(original) or self.methods[path].get(original, {}).get("__init__")
         if name in self.functions.get(module.path, {}):
             return self.functions[module.path][name]
         # Calling a class makes an object: that runs its __init__, if it has one.
@@ -219,11 +257,17 @@ def is_function(node):
 
 
 def describe_functions(module, index):
-    """Every top-level function and method of one module, described for the map."""
+    """Every top-level function and method of one module, described for the map.
+
+    In a test file only the tests themselves are kept: helpers and fixtures there are not the
+    person's program, and on the map they would only add boxes between a test and what it checks.
+    """
     if module.tree is None:
         return []
     found = []
     for node in module.tree.body:
+        if is_function(node) and module.is_test and not node.name.startswith("test"):
+            continue
         if is_function(node):
             found.append(describe(module, index, node, None))
         elif isinstance(node, ast.ClassDef):
@@ -254,7 +298,8 @@ def describe(module, index, node, class_name):
         "doc": first_doc_line(node),
         "isTest": module.is_test and node.name.startswith("test"),
         "calls": calls,
-        "data": data_uses(module, node),
+        # A test's temporary files are not the program's data.
+        "data": [] if module.is_test else data_uses(module, node),
         "concepts": concepts(module, node, own_id, class_name),
         "source": "\n".join(module.lines[node.lineno - 1 : shown_end]),
     }

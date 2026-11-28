@@ -19,8 +19,12 @@ depends on it, and which test checks it, without reading every file.
   with Python's `ast`; it never imports or runs the person's code. It skips hidden folders,
   environments (any folder with `pyvenv.cfg`), `__pycache__`, `build`, `dist`, at most 300 files.
 - **Calls** are matched by name: an imported name, then a function in the same file, then the
-  one function with that name anywhere (`self.x()` finds the method). A call through a variable
-  is not seen.
+  one function with that name anywhere. `self.x()` and `Library.open()` find the method;
+  `library.add_book()` on an object counts when exactly one class of the project has an
+  `add_book` (list and dict method names such as `append` never match). A call through a
+  variable holding a function is not seen.
+- **Test files** add only their `test…` functions; helpers and fixtures there are left out, and
+  a test's temporary files are not counted as the program's data.
 - **Data files** are string literals that look like file names (`"habits.json"`), used directly,
   through a module constant, or as a default argument. "reads" / "writes" comes from `open()`
   modes and calls such as `json.load` / `json.dump`.

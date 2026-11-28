@@ -179,6 +179,20 @@ mod tests {
     }
 
     #[test]
+    fn finds_method_calls_and_leaves_out_test_helpers() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("shelf.py"), "class Shelf:\n    def __init__(self):\n        self.books = []\n    def shelve(self, title):\n        self.books.append(title)\n").unwrap();
+        std::fs::write(dir.path().join("main.py"), "from shelf import Shelf\n\ndef run():\n    shelf = Shelf()\n    shelf.shelve(\"Dune\")\n").unwrap();
+        std::fs::create_dir(dir.path().join("tests")).unwrap();
+        std::fs::write(dir.path().join("tests/test_shelf.py"), "from shelf import Shelf\n\ndef make():\n    return Shelf()\n\ndef test_add():\n    make().shelve(\"Emma\")\n").unwrap();
+        let Some(map) = code_map_build(dir.path().to_string_lossy().into_owned()).map else { return };
+        let run = map.functions.iter().find(|f| f.id == "main.py::run").unwrap();
+        // Shelf() runs __init__; shelf.shelve() is the only project method named shelve.
+        assert_eq!(run.calls, vec!["shelf.py::Shelf.__init__", "shelf.py::Shelf.shelve"]);
+        assert!(!map.functions.iter().any(|f| f.name == "make"));
+    }
+
+    #[test]
     fn an_analyzer_error_becomes_a_note() {
         let report = report_from("{\"error\": \"ValueError: bad\"}", "");
         assert_eq!(report.note.as_deref(), Some("The code could not be read: ValueError: bad"));
