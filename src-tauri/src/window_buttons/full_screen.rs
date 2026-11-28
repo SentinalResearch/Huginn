@@ -7,6 +7,8 @@
 //! strip over the app's header. Safari instead shows its buttons inside its address bar row.
 //! To do the same:
 //! - the bar's painted background views are hidden, so only the three buttons show;
+//! - an empty toolbar is added while in full screen, so macOS makes the bar's row taller and
+//!   centres the buttons in it (see `add_toolbar_soon`);
 //! - whenever the bar moves, the listener gets how far the header must move down so that the
 //!   header's middle line meets the buttons' middle (the UI slides the header by that much, see
 //!   src/shell/useFullscreen.ts).
@@ -19,16 +21,18 @@ use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
 use block2::RcBlock;
-use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
-use objc2_app_kit::{NSApplication, NSColor, NSLayoutAttribute, NSTitlebarAccessoryViewController, NSView, NSWindow, NSWindowDidMoveNotification};
-use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue, NSPoint, NSRect, NSSize, NSTimer};
+use objc2_app_kit::{NSApplication, NSColor, NSToolbar, NSWindowToolbarStyle, NSView, NSWindow, NSWindowDidMoveNotification};
+use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue, NSString, NSTimer};
 
-use super::{move_button, BUTTONS_X, BUTTON_SPACING, HEADER_HEIGHT};
+use super::HEADER_HEIGHT;
 
 /// Words in the class names of the views that paint the bar's background (AppKit's own private
 /// classes, such as NSTitlebarBackgroundView and NSVisualEffectView). Hiding these leaves the
 /// buttons. If a macOS update renames them, the bar is simply painted again; nothing breaks.
+/// Identifier of the empty full-screen toolbar (AppKit wants one; nothing else uses it).
+const TOOLBAR_ID: &str = "huginn.fullscreen";
+
 const PAINTED_VIEW_WORDS: [&str; 3] = ["Background", "VisualEffect", "Separator"];
 
 thread_local! {
@@ -42,11 +46,10 @@ thread_local! {
     static CORRECTION: Cell<f64> = Cell::new(0.0);
     /// Address of the main window's close button, for measuring (set by `fit_bar`).
     static CLOSE_BUTTON: Cell<usize> = Cell::new(0);
-    /// The empty title bar accessory that makes the full-screen bar header-tall (see
-    /// `make_room_soon`), while in full screen.
-    static ROOM: RefCell<Option<Retained<NSTitlebarAccessoryViewController>>> = RefCell::new(None);
-    /// True while `make_room_soon` has a timer waiting, so only one is ever scheduled.
-    static ROOM_PENDING: Cell<bool> = Cell::new(false);
+    /// True while the full-screen toolbar is on the window (see `add_toolbar_soon`).
+    static TOOLBAR_ADDED: Cell<bool> = Cell::new(false);
+    /// True while `add_toolbar_soon` has a timer waiting, so only one is ever scheduled.
+    static TOOLBAR_PENDING: Cell<bool> = Cell::new(false);
     /// Address of the bar window we already observe (macOS may make a new one per full screen).
     static WATCHED_BAR: Cell<usize> = Cell::new(0);
 }
@@ -56,69 +59,67 @@ pub fn set_reveal_listener(listener: impl Fn(f64) + 'static) {
     REVEAL_LISTENER.with(|slot| *slot.borrow_mut() = Some(Box::new(listener)));
 }
 
-/// Makes `bar` see-through, puts the buttons in its middle, and starts watching it slide.
+/// Makes `bar` see-through, gives it a taller row for the buttons, and starts watching it slide.
 /// Called by `place` every time the buttons move while in full screen.
 pub fn fit_bar(window: &NSWindow, bar: &NSWindow, buttons: [&NSView; 3]) {
     CLOSE_BUTTON.with(|close| close.set(buttons[0] as *const NSView as usize));
-    make_room_soon(window, bar.frame().size.height);
+    add_toolbar_soon(window);
     make_see_through(bar);
-    // Window coordinates count y upwards, so "22 pt below the bar's top" is `height - 22`.
-    let middle = bar.frame().size.height - button_drop(bar);
-    for (index, button) in buttons.into_iter().enumerate() {
-        move_button(button, BUTTONS_X + index as f64 * BUTTON_SPACING, middle);
-    }
     watch_bar(bar);
     report_position(bar);
-    // The buttons moved while the bar is in (for example the extra room arrived): line the
+    // The buttons moved while the bar is in (for example the toolbar arrived): line the
     // header up with where they are now.
     if bar_is_in(bar) {
         settle_after_slide(bar, estimated_slide(bar));
     }
 }
 
-/// Tells the listener the bar is gone (out of full screen), once, and takes away the extra
-/// title bar room `make_room_soon` added (it is only wanted in full screen).
+/// Tells the listener the bar is gone (out of full screen), once, and takes away the toolbar
+/// `add_toolbar_soon` added (it is only wanted in full screen).
 pub fn report_gone() {
     report(0.0);
-    let Some(accessory) = ROOM.with(|room| room.borrow_mut().take()) else { return };
+    if !TOOLBAR_ADDED.with(|added| added.replace(false)) {
+        return;
+    }
     // Removed a moment later, like it was added: never inside AppKit's own layout callbacks.
     let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
-        accessory.removeFromParentViewController();
-        // Taking the accessory away lays the title bar out again, which puts the buttons back
-        // in macOS's default place; put them back on the header's line straight after.
+        if let Some(window) = super::main_window() {
+            window.setToolbar(None);
+        }
+        // Taking the toolbar away lays the title bar out again, which puts the buttons back in
+        // macOS's default place; put them back on the header's line straight after.
         super::place_again();
     });
-    // SAFETY: a one-shot timer on the main run loop; the block owns the accessory.
+    // SAFETY: a one-shot timer on the main run loop; the block owns everything it uses.
     unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
 }
 
-/// Makes macOS's full-screen bar tall enough for the buttons to sit on the header's middle line.
+/// Gives the window an empty toolbar while in full screen, so macOS's bar has a taller row with
+/// the buttons centred in it, as in Safari.
 ///
-/// The bar is only about 28 pt tall, so the buttons could not come down the 22 pt to the 44 pt
-/// header's middle. Resizing AppKit's title bar views directly crashed (endless re-layout), so
-/// this uses Apple's supported way to make a title bar taller: an empty, see-through title bar
-/// accessory view under it. It is added a moment later (a zero-second timer), not inside the
-/// frame-change callback that noticed full screen, so AppKit is never re-laid-out mid-layout.
-fn make_room_soon(window: &NSWindow, bar_height: f64) {
-    if bar_height >= HEADER_HEIGHT || ROOM.with(|room| room.borrow().is_some()) || ROOM_PENDING.with(|pending| pending.replace(true)) {
+/// Why a toolbar: on its own the bar is a short title row (about 28 pt) and the buttons sit
+/// near its top, so the header had to tuck under the menu bar to line up with them, which made
+/// it look smaller. Moving the buttons further down got them clipped or put back, and resizing
+/// AppKit's title bar views crashed (endless re-layout). With a toolbar ("unified" style) macOS
+/// itself makes the row taller and centres the buttons in it, the supported way.
+/// It is added a moment later (a zero-second timer), never inside AppKit's layout callbacks.
+fn add_toolbar_soon(window: &NSWindow) {
+    if TOOLBAR_ADDED.with(Cell::get) || TOOLBAR_PENDING.with(|pending| pending.replace(true)) {
         return;
     }
-    let extra = HEADER_HEIGHT - bar_height;
     let window_address = window as *const NSWindow as usize;
     let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
-        ROOM_PENDING.with(|pending| pending.set(false));
+        TOOLBAR_PENDING.with(|pending| pending.set(false));
         // SAFETY: our main window lives as long as the app; timers fire on the main thread.
         let window = unsafe { &*(window_address as *const NSWindow) };
         if !window.styleMask().contains(objc2_app_kit::NSWindowStyleMask::FullScreen) {
             return; // Left full screen in the meantime.
         }
         let Some(main_thread) = MainThreadMarker::new() else { return };
-        let accessory = NSTitlebarAccessoryViewController::new(main_thread);
-        let empty = NSView::initWithFrame(NSView::alloc(main_thread), NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1.0, extra)));
-        accessory.setView(&empty);
-        accessory.setLayoutAttribute(NSLayoutAttribute::Bottom);
-        window.addTitlebarAccessoryViewController(&accessory);
-        ROOM.with(|room| *room.borrow_mut() = Some(accessory));
+        let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(main_thread), &NSString::from_str(TOOLBAR_ID));
+        window.setToolbar(Some(&toolbar));
+        window.setToolbarStyle(NSWindowToolbarStyle::Unified);
+        TOOLBAR_ADDED.with(|added| added.set(true));
     });
     // SAFETY: a one-shot timer on the main run loop; the block owns everything it uses.
     unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
@@ -170,7 +171,7 @@ fn watch_bar(bar: &NSWindow) {
 /// slide, so this reports the *end* of the move as soon as it starts, never the frames between
 /// (chasing each frame made the header stutter):
 /// - the bar moving down (coming in): the header slides down by the menu bar's height, less any
-///   tuck needed to line its middle up with the buttons (see below and `button_drop`);
+///   tuck needed to line its middle up with the buttons (see `estimated_slide`);
 /// - the bar moving up (going away), or fully above the screen: back to 0.
 ///
 /// Screen coordinates count y upwards; `top_gap` is how far the bar's top is below the screen's
@@ -202,7 +203,8 @@ fn report_position(bar: &NSWindow) {
 
 /// The slide worked out from the menu bar's height and where we asked macOS to put the buttons.
 fn estimated_slide(bar: &NSWindow) -> f64 {
-    menu_bar_height() + button_drop(bar) - HEADER_HEIGHT / 2.0
+    // With the toolbar, macOS centres the buttons in the bar.
+    menu_bar_height() + bar.frame().size.height / 2.0 - HEADER_HEIGHT / 2.0
 }
 
 /// Once macOS's slide has finished, measures where the buttons really are on screen and moves
@@ -254,17 +256,6 @@ fn measured_slide(bar: &NSWindow) -> Option<f64> {
     Some(middle_from_top - HEADER_HEIGHT / 2.0)
 }
 
-/// How far below the bar's top the buttons' middle goes (points): the header's middle line
-/// (22 pt), so they line up with it once the header has slid down by the menu bar's height.
-/// If the bar is too short for that, as low as it allows without cutting the 14 pt buttons off.
-///
-/// Never resize macOS's bar or its title bar views to make room: in full screen AppKit lays
-/// them out itself, and changing their frames sent it into endless re-layout (a crash).
-/// Moving only the buttons is safe.
-fn button_drop(bar: &NSWindow) -> f64 {
-    const HALF_BUTTON: f64 = 7.0;
-    (HEADER_HEIGHT / 2.0).min(bar.frame().size.height - HALF_BUTTON)
-}
 
 /// The menu bar's height (points), which the bar comes to rest under. 24 if it can't be read.
 fn menu_bar_height() -> f64 {

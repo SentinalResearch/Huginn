@@ -17,7 +17,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # already builds these exact crates; naming them here only lets our code call them.
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSNotification", "NSOperation", "NSString", "NSGeometry", "NSObject", "NSArray", "NSTimer", "NSDate", "block2"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWindow", "NSView", "NSResponder", "NSButton", "NSControl", "NSColor", "NSScreen", "NSApplication", "NSMenu", "NSTitlebarAccessoryViewController", "NSViewController", "NSLayoutConstraint"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWindow", "NSView", "NSResponder", "NSButton", "NSControl", "NSColor", "NSScreen", "NSApplication", "NSMenu", "NSToolbar"] }
 block2 = "0.6"
 
 [build-dependencies]

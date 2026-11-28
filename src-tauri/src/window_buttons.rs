@@ -62,6 +62,13 @@ thread_local! {
     static MAIN_WINDOW: std::cell::Cell<usize> = std::cell::Cell::new(0);
 }
 
+/// The main window, once `keep_in_header` has run. Main thread only.
+pub(crate) fn main_window() -> Option<&'static NSWindow> {
+    let address = MAIN_WINDOW.with(std::cell::Cell::get);
+    // SAFETY: set from our main window, which lives until the app quits.
+    (address != 0).then(|| unsafe { &*(address as *const NSWindow) })
+}
+
 /// Puts the buttons back in place now. For moments macOS moves them without a frame-change
 /// notice we can see: after leaving full screen, on resize and on focus (`lib.rs` calls it
 /// from Tauri's window events). Must run on the main thread. Does nothing before setup.
