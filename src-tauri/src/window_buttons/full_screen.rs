@@ -69,6 +69,11 @@ pub fn fit_bar(window: &NSWindow, bar: &NSWindow, buttons: [&NSView; 3]) {
     }
     watch_bar(bar);
     report_position(bar);
+    // The buttons moved while the bar is in (for example the extra room arrived): line the
+    // header up with where they are now.
+    if bar_is_in(bar) {
+        settle_after_slide(bar, estimated_slide(bar));
+    }
 }
 
 /// Tells the listener the bar is gone (out of full screen), once, and takes away the extra
@@ -175,19 +180,29 @@ fn report_position(bar: &NSWindow) {
     let screen_top = screen.frame().origin.y + screen.frame().size.height;
     let frame = bar.frame();
     let top_gap = screen_top - (frame.origin.y + frame.size.height);
-    let moving_down = LAST_TOP_GAP.with(|last| top_gap > last.replace(top_gap));
+    let last_gap = LAST_TOP_GAP.with(|last| last.replace(top_gap));
+    // Only the top edge says which way the bar is going. A move with the top where it was is
+    // macOS (or our extra room) changing the bar's height: keep the header where it is.
+    if top_gap == last_gap {
+        return;
+    }
     let on_screen = frame.origin.y < screen_top;
-    if !(moving_down && on_screen) {
+    if top_gap < last_gap || !on_screen {
         return report(0.0);
     }
     // Slide so the header's middle line meets the buttons' middle. Where the buttons really
     // sit is measured (macOS may lay them out differently from what we asked); when they sit
     // higher than 22 pt below the bar's top, the header's top tucks under the menu bar by the
     // difference (a few points; the header's content sits well inside its 44 pt).
-    let estimate = menu_bar_height() + button_drop(bar) - HEADER_HEIGHT / 2.0;
+    let estimate = estimated_slide(bar);
     let correction = CORRECTION.with(Cell::get);
     report((estimate + correction).max(0.0));
     settle_after_slide(bar, estimate);
+}
+
+/// The slide worked out from the menu bar's height and where we asked macOS to put the buttons.
+fn estimated_slide(bar: &NSWindow) -> f64 {
+    menu_bar_height() + button_drop(bar) - HEADER_HEIGHT / 2.0
 }
 
 /// Once macOS's slide has finished, measures where the buttons really are on screen and moves
@@ -203,7 +218,7 @@ fn settle_after_slide(bar: &NSWindow, estimate: f64) {
     let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
         // SAFETY: as in `watch_bar`: the bar outlives the slide, and timers fire on the main thread.
         let bar = unsafe { &*(bar_address as *const NSWindow) };
-        if LAST_REPORTED.with(Cell::get) <= 0.0 {
+        if !bar_is_in(bar) {
             return; // The bar already went away again.
         }
         let Some(actual) = measured_slide(bar) else { return };
@@ -212,6 +227,13 @@ fn settle_after_slide(bar: &NSWindow, estimate: f64) {
     });
     // SAFETY: a one-shot timer on the main run loop; the block owns everything it uses.
     unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(SLIDE_SECONDS, false, &block) };
+}
+
+/// True when the bar has slid in: its top edge is at or below the screen's top edge.
+fn bar_is_in(bar: &NSWindow) -> bool {
+    let Some(screen) = bar.screen() else { return false };
+    let screen_top = screen.frame().origin.y + screen.frame().size.height;
+    bar.frame().origin.y + bar.frame().size.height <= screen_top + 0.5
 }
 
 /// The slide that puts the header's middle line exactly on the close button's middle, measured
