@@ -50,7 +50,6 @@ pub fn set_reveal_listener(listener: impl Fn(f64) + 'static) {
 /// Called by `place` every time the buttons move while in full screen.
 pub fn fit_bar(bar: &NSWindow, buttons: [&NSView; 3]) {
     make_see_through(bar);
-    make_header_tall(bar, buttons[0]);
     // Window coordinates count y upwards, so "22 pt below the bar's top" is `height - 22`.
     let middle = bar.frame().size.height - button_drop(bar);
     for (index, button) in buttons.into_iter().enumerate() {
@@ -96,11 +95,6 @@ fn watch_bar(bar: &NSWindow) {
         // SAFETY: AppKit keeps the bar window alive while it can move, and the main queue runs
         // this block on the main thread.
         let bar = unsafe { &*(address as *const NSWindow) };
-        // macOS may give the bar its own height back as it slides; the buttons' frame observer
-        // then re-places them in the taller bar.
-        if let Some(close) = bar.standardWindowButton(objc2_app_kit::NSWindowButton::CloseButton) {
-            make_header_tall(bar, &close);
-        }
         report_position(bar);
     });
     let center = NSNotificationCenter::defaultCenter();
@@ -115,10 +109,8 @@ fn watch_bar(bar: &NSWindow) {
 /// The UI animates to the reported place with one smooth transition, in step with macOS's own
 /// slide, so this reports the *end* of the move as soon as it starts, never the frames between
 /// (chasing each frame made the header stutter):
-/// - the bar moving down (coming in): the whole header slides down by the menu bar's height, so
-///   it sits fully under the menu bar at its normal 44 pt (sliding less tucked its top under the
-///   menu bar, which looked like the header shrinking); the buttons are placed 22 pt below the
-///   bar's top (`button_drop`), on the header's middle line;
+/// - the bar moving down (coming in): the header slides down by the menu bar's height, less any
+///   tuck needed to line its middle up with the buttons (see below and `button_drop`);
 /// - the bar moving up (going away), or fully above the screen: back to 0.
 ///
 /// Screen coordinates count y upwards; `top_gap` is how far the bar's top is below the screen's
@@ -133,34 +125,20 @@ fn report_position(bar: &NSWindow) {
     if !(moving_down && on_screen) {
         return report(0.0);
     }
-    report(menu_bar_height());
-}
-
-/// Makes the bar (and the title bar views inside it) at least as tall as the header, keeping
-/// its top edge where macOS put it. macOS's bar is shorter than our 44 pt header, so without
-/// this the buttons could not reach the header's middle line and sat a few points high.
-/// The bar is see-through, so the extra height shows nothing of its own.
-fn make_header_tall(bar: &NSWindow, close: &NSView) {
-    let mut frame = bar.frame();
-    if frame.size.height < HEADER_HEIGHT {
-        frame.origin.y -= HEADER_HEIGHT - frame.size.height; // Grow downwards: the top stays put.
-        frame.size.height = HEADER_HEIGHT;
-        bar.setFrame_display(frame, false);
-    }
-    let Some(container) = super::title_bar_container(close) else { return };
-    let Some(holder) = super::parent_of(close) else { return };
-    let bar_height = bar.frame().size.height;
-    if let Some(content) = super::parent_of(&container) {
-        super::hang_from_top(&container, content.frame().size.height, HEADER_HEIGHT);
-    } else {
-        super::hang_from_top(&container, bar_height, HEADER_HEIGHT);
-    }
-    super::hang_from_top(&holder, container.frame().size.height, HEADER_HEIGHT);
+    // Slide so the header's middle line meets the buttons' middle. When the bar is too short
+    // for the buttons to come down 22 pt, the header's top tucks under the menu bar by the
+    // difference (a few points; the header's content sits well inside its 44 pt).
+    let tuck = HEADER_HEIGHT / 2.0 - button_drop(bar);
+    report((menu_bar_height() - tuck).max(0.0));
 }
 
 /// How far below the bar's top the buttons' middle goes (points): the header's middle line
 /// (22 pt), so they line up with it once the header has slid down by the menu bar's height.
 /// If the bar is too short for that, as low as it allows without cutting the 14 pt buttons off.
+///
+/// Never resize macOS's bar or its title bar views to make room: in full screen AppKit lays
+/// them out itself, and changing their frames sent it into endless re-layout (a crash).
+/// Moving only the buttons is safe.
 fn button_drop(bar: &NSWindow) -> f64 {
     const HALF_BUTTON: f64 = 7.0;
     (HEADER_HEIGHT / 2.0).min(bar.frame().size.height - HALF_BUTTON)
