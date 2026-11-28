@@ -156,8 +156,16 @@ export default function App() {
     [navigate],
   );
 
-  /** Makes `root` the open project and loads its plan. Remembers it in Recent. */
+  // Counts project openings. Opening waits on git and the disk, so a slow first choice could
+  // finish after a quicker second one and open the project the person moved away from.
+  const openingCount = useRef(0);
+
+  /**
+   * Makes `root` the open project and loads its plan. Remembers it in Recent. If another project
+   * is opened before this one has finished loading, this one gives way.
+   */
   const openProject = useCallback(async (root: string, then?: Screen) => {
+    const opening = ++openingCount.current;
     // The open project's waiting saves (chat, tabs) are written before another one opens.
     await flushStateSaves();
     // Every project uses git (commits are checkpoints; markers, gutter and Commit page need it).
@@ -173,7 +181,9 @@ export default function App() {
       void message(`Huginn could not open this project's plan: ${error}`, { title: "That didn't work", kind: "error" });
       return;
     }
+    if (opening !== openingCount.current) return; // The person chose another project meanwhile.
     setProject({ root, name: folderName(root) });
+    planRef.current = loaded; // So a plan change right away applies to this project's plan.
     setPlan(loaded);
     setRecent((list) => {
       const updated = addRecent(list, root, Date.now());
