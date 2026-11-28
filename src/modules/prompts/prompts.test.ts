@@ -69,3 +69,13 @@ describe("anotherWayPrompt", () => {
     expect(user.content).toContain("lines 2 to 2");
   });
 });
+
+describe("the Mentor always has the file", () => {
+  it("is told never to ask for pasted code, and reminded in the newest message", async () => {
+    const { mentorSystemPrompt, fileReminder } = await import("./prompts");
+    const context = { fileName: "data_loader.py", language: "Python", code: "x = 1" };
+    expect(mentorSystemPrompt(context)).toContain("Never ask them to paste");
+    expect(fileReminder(context)).toContain("data_loader.py");
+    expect(fileReminder(null)).toBe("");
+  });
+});

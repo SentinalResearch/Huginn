@@ -25,7 +25,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CodeScreenProps, Project } from "../types";
 import { enclosingSymbol, languageFor, modelText } from "../../modules/editor";
-import { DirEntry, QuickCommand, QuickOpen, baseName, relativePath } from "../../modules/files";
+import { DirEntry, QuickCommand, QuickOpen, baseName, readFile, relativePath, writeFile } from "../../modules/files";
 import { CommitSheet, gitHeadText, markerFor } from "../../modules/git";
 import { TerminalCommand, TerminalSheet, shellQuote } from "../../modules/terminal";
 import { MentorSheet } from "../../modules/mentor_chat";
@@ -82,6 +82,8 @@ function ProjectCode(props: ProjectCodeProps) {
   const [commitOpen, setCommitOpen] = useState(false);
   const [command, setCommand] = useState<TerminalCommand | null>(null);
   const [mentorFocus, setMentorFocus] = useState(0);
+  // A new value opens the Files panel's New file box.
+  const [newFileSignal, setNewFileSignal] = useState(0);
   const [mentorActivity, setMentorActivity] = useState<string | null>(null);
   // A new id asks the Terminal panel to show that tab (the header's tests button uses it).
   const [terminalTab, setTerminalTab] = useState<{ tab: "terminal" | "tests" | "problems"; id: number } | undefined>();
@@ -113,6 +115,28 @@ function ProjectCode(props: ProjectCodeProps) {
     setCommand({ id: Date.now(), text: runText });
   };
   const runTests = () => void checks.runTests();
+
+  /**
+   * Creates an empty file at `relativePath` (missing folders too), refreshes the tree and opens
+   * it. Never overwrites: an existing file is reported instead. Resolves to an error or null.
+   */
+  const createFile = async (relativePath: string): Promise<string | null> => {
+    const path = `${root.replace(/\/+$/, "")}/${relativePath}`;
+    const exists = await readFile(path).then(() => true, () => false);
+    if (exists) return `${relativePath} already exists.`;
+    try {
+      await writeFile(path, "");
+    } catch (reason) {
+      return String(reason);
+    }
+    await status.refresh();
+    await files.openFile(path);
+    return null;
+  };
+  const startNewFile = () => {
+    set("files", true);
+    setNewFileSignal((n) => n + 1);
+  };
   const save = async () => {
     if (await files.saveCurrent()) status.refresh();
   };
@@ -135,6 +159,7 @@ function ProjectCode(props: ProjectCodeProps) {
   });
 
   const commands: QuickCommand[] = [
+    { label: "New file…", keys: "", run: startNewFile },
     { label: "Run tests", keys: "⌘U", run: runTests },
     { label: "Models and settings", keys: "⌘,", run: () => props.navigate("settings") },
     { label: "Run file", keys: "⌘R", run: () => void runFile() },
@@ -187,6 +212,8 @@ function ProjectCode(props: ProjectCodeProps) {
         laterOf={laterOf}
         treeSignal={status.treeSignal}
         onOpenCommit={() => setCommitOpen(true)}
+        onCreateFile={createFile}
+        newFileSignal={newFileSignal}
       />
       <TerminalSheet
         cwd={root}

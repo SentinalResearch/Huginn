@@ -112,3 +112,10 @@ import { MentorSheet } from "../../modules/mentor_chat";
 
 `feed.test.ts`, `ideas.test.ts`, `hints.test.ts`, `context.test.ts`, `conversation.test.ts`,
 `markdown.test.ts`, and `FeedItems.test.ts` (checks the markup against the mockup's).
+
+## Conversation layout
+
+Questions are plain blocks divided by a thin line, like Zed's assistant (no bubbles); answers
+follow as plain text. Code blocks wrap rather than scroll sideways. Each question sent to the
+model carries `fileReminder()` (from prompts) so the Mentor reads the current file instead of
+asking for pasted code.

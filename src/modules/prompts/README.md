@@ -16,6 +16,7 @@ From `src/modules/prompts` (index.ts):
 | --- | --- |
 | `mentorSystemPrompt(context)` | The Mentor's instructions plus the open file. Rule one: guide, don't take over. |
 | `plannerSystemPrompt(context)` | The Planner's instructions plus the open file: small scope, clear finish lines. |
+| `fileReminder(context)` | A line added to the newest question: the Mentor already has the file, so it must not ask for it. |
 | `trimCode(code)`, `MAX_CONTEXT_CHARS` | Cuts long files to about 3k tokens, marking the cut. |
 | `PROMPTS_VERSION` | Bump when a prompt's meaning changes. |
 

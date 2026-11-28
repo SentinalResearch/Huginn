@@ -44,3 +44,9 @@ return a file's text at HEAD.
 ## Tests
 
 `pythonEnv.test.ts`, `runCommand.test.ts`, `milestoneGroups.test.ts`.
+
+## New files
+
+The "+" in the Files panel (or "New file…" in quick open) opens a box for a path relative to the
+project, e.g. `utils/helpers.py`. Missing folders are created; an existing file is never
+overwritten. The path is checked by `newFilePath.ts` (tested); the box is `NewFileBox.tsx`.

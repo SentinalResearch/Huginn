@@ -21,8 +21,10 @@
   border-radius: 8px;
   background: var(--sunk);
   font: 12px/20px var(--mono);
-  overflow-x: auto;
-  white-space: pre;
+  /* Wrap long lines instead of scrolling sideways: in a 400 px panel a horizontal scrollbar sat
+     on top of the next paragraph. Wrapped code stays readable and nothing overlaps. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* The empty feed: one calm line in the mentor's voice. */
@@ -68,3 +70,53 @@
 .comp2 .send:disabled { opacity: 0.3; }
 .comp2 textarea:disabled { cursor: not-allowed; }
 .comp2 textarea::placeholder { color: var(--mute); }
+
+/*
+ * Conversation layout, like Zed's assistant: no bubbles. Each question you ask is a plain block
+ * with a thin line above it that divides one exchange from the next; the mentor's answer follows
+ * as plain text. Overrides the mockup's `.u.you` bubble, which the person found cluttered in a
+ * long conversation (asked for on 2026-11-28).
+ */
+.mentor .u.you {
+  align-self: stretch;
+  max-width: none;
+  margin-top: 8px;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.mentor .u.you .ref {
+  background: var(--sunk);
+  border-color: transparent;
+  font-weight: 400;
+}
+
+/* The first question at the top of the feed needs no divider. */
+.mentor .mb > .u.you:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Composer row: each control on one line; the "watching <file>" status shortens instead. */
+.mentor .comp2 .crow {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.mentor .comp2 .tog,
+.mentor .comp2 .mact {
+  white-space: nowrap;
+  flex: none;
+}
+
+.mentor .comp2 .mstat {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

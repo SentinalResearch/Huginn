@@ -9,6 +9,7 @@ export {
   anotherWayPrompt,
   hintLadderPrompt,
   mentorSystemPrompt,
+  fileReminder,
   numberLines,
   plannerSystemPrompt,
   trimCode,

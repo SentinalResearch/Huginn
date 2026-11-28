@@ -1,13 +1,13 @@
 /**
  * Plan screen: creates the plan's files when the person presses "Start coding →".
  *
- * Every file in the plan's layout that does not exist yet is created; existing files are never
- * touched. With "Starter files" off, a file gets only a header comment (its purpose and a TODO,
- * from project_space's `fileHeader`). With it on, the Planner model (or the Completions model)
- * writes a small, explained starting point; if that fails, the header is used.
+ * Only when "Starter files" is on: every file in the plan's layout that does not exist yet is
+ * created (existing files are never touched), with a small, explained starting point written by
+ * the Planner model (or the Completions model), or just a header comment (purpose and a TODO,
+ * from project_space's `fileHeader`) if that fails. With "Starter files" off, nothing is created:
+ * the person makes their files themselves, which is the point of learning mode.
  *
- * Files inside folders that don't exist yet are skipped: the `write_file` command refuses to
- * create folders, and there is no "make folder" command yet. They are reported as skipped.
+ * Missing folders are fine: the `write_file` command creates them.
  *
  * Side effects: lists folders and writes files in the project (files module); model calls.
  */
@@ -68,20 +68,23 @@ async function starterText(call: RoleCall, plan: Plan, path: string): Promise<st
  * Creates the plan's missing files in the project folder.
  *
  * @param root Absolute path of the project folder.
- * @param plan The plan; `starterFiles` decides between headers and model-written starts.
+ * @param plan The plan; with `starterFiles` off, nothing is created.
  * @param call The model for starter files, or null to write headers only.
  * @param onFile Called with each path before it is written, to show progress.
  * @returns Which files were created and which were skipped. Never rejects for one bad file.
  */
 export async function setUpFiles(root: string, plan: Plan, call: RoleCall | null, onFile: (path: string) => void): Promise<SetupResult> {
   const result: SetupResult = { created: [], skipped: [] };
+  // The person did not ask for files: create none.
+  if (!plan.starterFiles) return result;
   const namesIn = folderReader(root);
   for (const path of plannedFiles(plan)) {
     const names = await namesIn(folderOf(path));
     const name = path.slice(path.lastIndexOf("/") + 1);
     if (names?.has(name)) continue; // Already there: never overwrite the person's work.
     const header = fileHeader(path, fileBrief(plan, path));
-    if (!names || header === null) {
+    // A folder that doesn't exist yet (names === null) is fine: write_file creates it.
+    if (header === null) {
       result.skipped.push(path);
       continue;
     }

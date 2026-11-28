@@ -65,3 +65,9 @@ const file = activeFile(tabs);
 ## Tests
 
 `openFiles.test.ts`, `languages.test.ts`, `enclosingSymbol.test.ts` and `lineChanges.test.ts`.
+
+## Many open tabs
+
+`EditorTabs` never squeezes tabs: they keep their width, as many as fit are shown, the front tab
+is kept in view, and a "⌄ N" button lists every open file when some don't fit. The crumbs shorten
+first.

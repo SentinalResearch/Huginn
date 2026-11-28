@@ -13,7 +13,7 @@ import type { ModelSettingsHandle, StreamedAnswer } from "../model_settings";
 import { isActive, useStreamedAnswer } from "../model_settings";
 import type { Plan } from "../project_space";
 import type { CodeContext } from "../prompts";
-import { mentorSystemPrompt } from "../prompts";
+import { fileReminder, mentorSystemPrompt } from "../prompts";
 import { refLabel, taskLine, terminalSummary } from "./context";
 import { ChatTurn, buildMessages } from "./conversation";
 import { FeedItem, newItemId } from "./feed";
@@ -82,7 +82,11 @@ export function useMentorChat({ models, feed, getContext, checks, plan, includeT
       add(asked);
 
       const system = mentorSystemPrompt(context, { task: taskLine(plan), terminal: includeTerminal ? terminalSummary(checks) : "" });
-      const reply = await answer.start(call.endpoint, call.model, buildMessages(system, history), call.options);
+      const messages = buildMessages(system, history);
+      // Remind the model, in the newest message only, that it already has the file (not shown in the chat).
+      const last = messages[messages.length - 1];
+      if (last?.role === "user") last.content += fileReminder(context);
+      const reply = await answer.start(call.endpoint, call.model, messages, call.options);
       models.recheck(call.endpoint);
       if (!reply) return; // The effect above adds the error.
       add({ id: newItemId(), at: Date.now(), kind: "mentor", text: reply.text, reasoning: reply.reasoning, note: finishNote(reply.finish) });

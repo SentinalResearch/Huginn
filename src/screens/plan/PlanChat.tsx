@@ -130,7 +130,12 @@ export function PlanChat(props: PlanChatProps) {
             <button className="tog" aria-pressed={props.learningMode} onClick={() => props.onToggle("learningMode")}>
               <i></i>Learning mode
             </button>
-            <button className="tog" aria-pressed={props.starterFiles} onClick={() => props.onToggle("starterFiles")}>
+            <button
+              className="tog"
+              aria-pressed={props.starterFiles}
+              onClick={() => props.onToggle("starterFiles")}
+              title="On: Start coding creates the planned files with a small starting point. Off: you create every file yourself."
+            >
               <i></i>Starter files
             </button>
             <button className="send" aria-label="Send" onClick={send} disabled={busy || !draft.trim()}>

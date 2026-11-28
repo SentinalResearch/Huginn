@@ -16,8 +16,19 @@
  * Bumped whenever a prompt's meaning changes.
  * 2: the Mentor sees the cursor line, test failures and the current task; hint ladder and
  *    "Another way" prompts added.
+ * 3: the Mentor is told plainly that it always sees the current file (it used to ask the student
+ *    to paste code it already had).
  */
-export const PROMPTS_VERSION = 2;
+export const PROMPTS_VERSION = 3;
+
+/**
+ * A short reminder added to the end of the student's newest message before it goes to the
+ * Mentor (never shown in the chat). Small models follow the latest message most closely, and an
+ * earlier answer in the history may have asked for pasted code; this keeps them reading the file.
+ */
+export function fileReminder(context: CodeContext | null): string {
+  return context ? `\n\n(My current ${context.fileName} is in your instructions, so read it there; don't ask me to paste it.)` : "";
+}
 
 /** What the assistant can see of the person's work, passed into every chat. */
 export interface CodeContext {
@@ -68,7 +79,7 @@ export function numberLines(code: string): string {
 function fileBlock(context: CodeContext | null): string {
   if (!context) return "\n\nNo file is open right now.";
   const cursor = context.cursorLine ? ` The cursor is on line ${context.cursorLine}.` : "";
-  return `\n\nThe student is working on ${context.fileName} (${context.language}).${cursor}\n\`\`\`\n${numberLines(trimCode(context.code))}\n\`\`\``;
+  return `\n\nThe student's file ${context.fileName} (${context.language}) exactly as it is right now, unsaved edits included; it is refreshed with every message.${cursor}\n\`\`\`\n${numberLines(trimCode(context.code))}\n\`\`\``;
 }
 
 /** The task and terminal lines added to the Mentor's prompt; empty parts are left out. */
@@ -94,7 +105,9 @@ export function mentorSystemPrompt(context: CodeContext | null, extras?: MentorE
     "1. Guide first. Prefer a hint, a question, or a small example over writing their whole solution.\n" +
     "2. When you show code, keep it short and explain why it works in one or two plain sentences.\n" +
     "3. Name the concept involved (for example: dictionaries, loops, file I/O) so they can learn it.\n" +
-    "4. Be brief and friendly. Use Markdown, with code in ``` blocks. Wrap the one key idea in ==double equals== to highlight it." +
+    "4. Be brief and friendly. Use Markdown, with code in ``` blocks. Wrap the one key idea in ==double equals== to highlight it.\n" +
+    "5. You can always see the student's current file below. Never ask them to paste or share their code: " +
+    "when they ask you to check it, read the file below and check it yourself." +
     fileBlock(context) +
     extrasBlock(extras)
   );
