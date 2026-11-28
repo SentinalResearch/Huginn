@@ -72,34 +72,45 @@
 .comp2 textarea::placeholder { color: var(--mute); }
 
 /*
- * Conversation layout, like Zed's assistant: no bubbles. Each question you ask is a plain block
- * with a thin line above it that divides one exchange from the next; the mentor's answer follows
- * as plain text. Overrides the mockup's `.u.you` bubble, which the person found cluttered in a
- * long conversation (asked for on 2026-11-28).
+ * Conversation layout, like Zed's assistant. A thin line divides one exchange from the next
+ * (asked for on 2026-11-28). Your own question then sits in a soft, full-width card tinted with
+ * the design's own "you" colour (--you), so it is easy to tell apart from the mentor's answer,
+ * which follows as plain text with no card (asked for later on 2026-11-28). Overrides the
+ * mockup's right-aligned `.u.you` chat bubble, which was found cluttered in a long conversation.
  */
 .mentor .u.you {
+  position: relative;
   align-self: stretch;
   max-width: none;
   margin-top: 8px;
-  padding: 16px 0 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--you);
   color: var(--ink);
-  font-weight: 500;
+}
+
+/* The divider, drawn in the middle of the space above the card (8 px margin + the feed's 14 px
+   gap, so 11 px up). A pseudo-element, because a border on the card itself would hug its tint. */
+.mentor .u.you::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -11px;
+  height: 1px;
+  background: var(--line);
 }
 
 .mentor .u.you .ref {
-  background: var(--sunk);
-  border-color: transparent;
   font-weight: 400;
 }
 
 /* The first question at the top of the feed needs no divider. */
 .mentor .mb > .u.you:first-child {
   margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
+}
+.mentor .mb > .u.you:first-child::before {
+  content: none;
 }
 
 /* Composer row: each control on one line; the "watching <file>" status shortens instead. */

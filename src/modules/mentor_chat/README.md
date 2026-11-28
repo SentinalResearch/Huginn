@@ -115,8 +115,9 @@ import { MentorSheet } from "../../modules/mentor_chat";
 
 ## Conversation layout
 
-Questions are plain blocks divided by a thin line, like Zed's assistant (no bubbles); answers
-follow as plain text. Code blocks wrap rather than scroll sideways. Each question sent to the
+A thin line divides one exchange from the next, like Zed's assistant. Your own question sits in
+a soft full-width card tinted with the design's `--you` colour; the mentor's answer follows as
+plain text with no card, so the two are easy to tell apart. Code blocks wrap rather than scroll sideways. Each question sent to the
 model carries `fileReminder()` (from prompts) so the Mentor reads the current file instead of
 asking for pasted code.
 
