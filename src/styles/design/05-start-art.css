@@ -1,0 +1,58 @@
+/*
+ * Design stylesheet, part 05-start-art: start screen art, corner actions, new project steps.
+ *
+ * Copied verbatim from docs/design/mentor-editor.html, lines 180-229, so the app matches the
+ * mockup exactly. Do not edit values here to "fix" the look: change the mockup first, or add an
+ * override in src/styles/app.css with a comment saying why. Files load in number order
+ * (see src/styles/index.css); later rules refine earlier ones, as in the mockup.
+ */
+/* START: living concept art of a program being written, actions in the bottom right */
+.start2{position:absolute;inset:0;overflow:hidden}
+.art{position:absolute;inset:0;width:100%;height:100%;display:block}
+.veil{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 45%,var(--bg) 92%),linear-gradient(90deg,var(--bg) 0,transparent 8%,transparent 92%,var(--bg) 100%)}
+.hello{position:absolute;left:48px;bottom:40px;max-width:440px}
+.hello .logo{margin-bottom:16px}
+.hello h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.hello .lead{font-size:16px;line-height:24px;color:var(--sub);margin:0 0 24px}
+.models{display:flex;gap:16px;flex-wrap:wrap;margin:0;font-size:12px;line-height:16px;color:var(--mute)}
+.corner{position:absolute;right:24px;bottom:24px;width:min(480px,calc(100% - 48px));display:flex;flex-direction:column;align-items:stretch}
+.corner .pick{grid-template-columns:1fr 1fr}
+.corner .opt{background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(12px)}
+.corner .more>div{overflow:hidden}
+.corner .panel{margin-bottom:12px;padding:12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.corner .ideabox{margin:0;box-shadow:none;border-color:var(--line)}
+.corner .recent{margin:0}
+.corner .recent a{margin:0;grid-template-columns:minmax(0,1fr) 64px 64px}
+@media(max-width:900px){.hello{top:auto;bottom:auto;position:relative;left:auto;padding:32px 24px 0}.start2{display:flex;flex-direction:column;overflow:auto}.corner{position:relative;right:auto;bottom:auto;width:auto;margin:24px}.art{opacity:.5}}
+@media(max-width:560px){.corner .pick{grid-template-columns:1fr}}
+
+/* bottom-right actions as a quiet vertical text list */
+.corner{width:min(400px,calc(100% - 48px));right:48px;bottom:40px}
+.corner .pick{display:flex;flex-direction:column;gap:0;border-top:1px solid var(--line2)}
+.corner .opt{background:none!important;backdrop-filter:none;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:16px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;align-items:baseline;transform:none!important;box-shadow:none!important}
+.corner .opt .ic{display:none}
+.corner .opt b{font:400 28px/36px var(--serif);letter-spacing:-.01em;display:flex;align-items:center;gap:12px;transition:color .2s}
+.corner .opt b::after{content:'→';font:400 20px var(--sans);color:var(--accent-fg);opacity:0;transform:translateX(-8px);transition:all .3s var(--ease)}
+.corner .opt:hover b::after,.corner .opt.on b::after{opacity:1;transform:none}
+.corner .opt>span:not(.ic){grid-column:1;color:var(--mute);font-size:14px;line-height:20px}
+.corner .opt kbd{position:static;grid-column:2;grid-row:1;align-self:center}
+.corner .opt.on b{color:var(--accent-fg)}
+.corner .opt:hover{background:none}
+
+/* new project steps */
+.nstep{display:none;flex-direction:column;gap:12px}
+.nstep.on{display:flex;animation:rise .4s var(--ease)}
+.nstep .over{display:flex;align-items:center;gap:8px;margin:0}
+.back{border:0;background:none;color:var(--mute);padding:0 4px;font-size:16px;line-height:16px;border-radius:4px}
+.back:hover{color:var(--ink);background:var(--hover)}
+.fld{display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.fld>span{color:var(--mute);font-size:13px}
+.fld input{border:0;outline:0;background:none;font:14px/24px var(--mono);padding:0}
+.fld .path{font:400 14px/24px var(--mono)}
+.btn.sm{height:24px;font-size:12px;padding:0 8px}
+.made{margin:0;font-size:12px;line-height:16px;color:var(--mute)}
+.made code{font-size:12px;line-height:16px}
+.next{align-self:flex-end;border:0;background:none;text-decoration:none;font:400 20px/28px var(--serif);color:var(--ink);display:flex;gap:8px;align-items:center;padding:4px 0}
+.next i{font:400 16px var(--sans);color:var(--accent-fg);font-style:normal;transition:transform .3s var(--ease)}
+.next:hover i{transform:translateX(4px)}
+

@@ -1,0 +1,52 @@
+/*
+ * Design stylesheet, part 04-chat: chat style shared by planning and the mentor.
+ *
+ * Copied verbatim from docs/design/mentor-editor.html, lines 136-179, so the app matches the
+ * mockup exactly. Do not edit values here to "fix" the look: change the mockup first, or add an
+ * override in src/styles/app.css with a comment saying why. Files load in number order
+ * (see src/styles/index.css); later rules refine earlier ones, as in the mockup.
+ */
+/* CHAT (planning and the mentor share one chat style) */
+.chat{display:flex;flex-direction:column;gap:24px}
+.m{font:400 16px/28px var(--serif);color:var(--ink);max-width:62ch}
+.m p{margin:0 0 8px}.m p:last-child{margin:0}
+.u{align-self:flex-end;max-width:80%;background:var(--sunk);border-radius:14px;padding:8px 16px;font-size:14px;line-height:24px}
+.who{display:flex;align-items:center;gap:8px;font:500 12px/16px var(--sans);color:var(--mute);margin-bottom:4px}
+.who i{width:16px;height:16px;border-radius:5px;background:var(--ink);display:grid;place-items:center}
+.who i::after{content:'';width:6px;height:6px;border-radius:50%;background:var(--bg)}
+.typing{display:inline-flex;gap:4px;padding:8px 0}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--faint);animation:tp 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes tp{30%{transform:translateY(-4px);background:var(--mute)}}
+.card{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:16px;font-size:14px;line-height:20px}
+.card .hd{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.card .hd b{font-weight:600}
+.card .hd small{margin-left:auto;color:var(--mute);font-size:12px}
+.live{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--accent-fg);font-weight:500}
+.live::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.checks li{display:flex;align-items:center;gap:12px;color:var(--sub);transition:color .3s}
+.checks li .bx{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--line2);flex:none;display:grid;place-items:center;transition:all .3s var(--ease)}
+.checks li .bx svg{width:10px;height:10px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.5);transition:all .3s var(--ease)}
+.checks li.ok{color:var(--ink)}
+.checks li.ok .bx{background:var(--accent);border-color:var(--accent)}
+.checks li.ok .bx svg{opacity:1;transform:none}
+.checks li small{margin-left:auto;color:var(--mute);font-size:12px}
+.diff{display:grid;gap:8px}
+.diff .lab{font-size:12px;line-height:16px;color:var(--mute);font-weight:500}
+.diff pre{margin:0;padding:12px;border-radius:8px;background:var(--sunk);font:13px/20px var(--mono);overflow-x:auto}
+.diff pre.new{background:var(--accent-soft)}
+.acts{display:flex;gap:8px;margin-top:16px}
+.ladder{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ladder li{display:flex;gap:12px;color:var(--faint)}
+.ladder li span{font:500 12px/20px var(--mono);width:16px}
+.ladder li.on{color:var(--ink)}
+.ladder li.on span{color:var(--accent-fg)}
+.runc{display:flex;gap:12px;align-items:center;font:13px/20px var(--mono)}
+.runc .ok{color:var(--ok)}.runc .bad{color:var(--err)}
+.comp{border:1px solid var(--line2);border-radius:14px;background:var(--surface);padding:8px 8px 8px 16px;display:flex;align-items:flex-end;gap:8px;box-shadow:var(--shadow)}
+.comp textarea{flex:1;border:0;outline:0;background:none;resize:none;height:24px;line-height:24px;padding:4px 0}
+.comp .send{width:32px;height:32px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;flex:none}
+.comp .send svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+

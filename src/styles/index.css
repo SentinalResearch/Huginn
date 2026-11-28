@@ -1,0 +1,23 @@
+/*
+ * All app styles, in cascade order.
+ *
+ * 1. The design stylesheet, copied from docs/design/mentor-editor.html and split into numbered
+ *    parts. Order matters: the mockup refines earlier rules with later ones.
+ * 2. app.css: the few overrides the real Mac window needs.
+ * Screens and modules may add their own small stylesheets for states the mockup doesn't show
+ * (for example empty states); those import themselves and use the same tokens.
+ */
+@import "./design/01-tokens.css";
+@import "./design/02-window-shared.css";
+@import "./design/03-start.css";
+@import "./design/04-chat.css";
+@import "./design/05-start-art.css";
+@import "./design/06-plan-code-sheets.css";
+@import "./design/07-project-close.css";
+@import "./design/08-refinements.css";
+@import "./design/09-code-editor.css";
+@import "./design/10-mentor-files.css";
+@import "./design/11-commit-project.css";
+@import "./design/12-zones-close.css";
+@import "./design/13-header.css";
+@import "./app.css";

@@ -1,0 +1,39 @@
+/*
+ * Design stylesheet, part 07-project-close: project and close basics.
+ *
+ * Copied verbatim from docs/design/mentor-editor.html, lines 304-334, so the app matches the
+ * mockup exactly. Do not edit values here to "fix" the look: change the mockup first, or add an
+ * override in src/styles/app.css with a comment saying why. Files load in number order
+ * (see src/styles/index.css); later rules refine earlier ones, as in the mockup.
+ */
+/* PROJECT */
+.proj{min-height:100%;display:flex;justify-content:center;padding:48px 24px}
+.proj .col{width:min(680px,100%)}
+.proj h1,.close h1{font:400 28px/36px var(--serif);letter-spacing:-.01em;margin:0 0 4px}
+.proj .lead{color:var(--sub);font-size:16px;line-height:24px;margin:0 0 32px}
+.bigsegs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:32px}
+.bigsegs div{display:flex;flex-direction:column;gap:8px}
+.bigsegs .prog{height:6px;border-radius:3px}
+.bigsegs small{font-size:12px;line-height:16px;color:var(--mute)}
+.bigsegs .cur small{color:var(--ink);font-weight:500}
+.sect{margin-bottom:32px}
+.todo{display:flex;align-items:center;gap:12px;padding:8px 12px;margin:0 -12px;border-radius:10px;transition:background .15s}
+.todo:hover{background:var(--hover)}
+.todo .bx{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--line2);flex:none;display:grid;place-items:center}
+.todo.done{color:var(--mute)}
+.todo.done .bx{background:var(--ink);border-color:var(--ink)}
+.todo.done .bx::after{content:'';width:6px;height:3px;border-left:1.5px solid var(--bg);border-bottom:1.5px solid var(--bg);transform:rotate(-45deg) translate(1px,-1px)}
+.todo small{margin-left:auto;font:12px var(--mono);color:var(--mute)}
+.todo .tag{font-size:12px;line-height:16px;padding:2px 8px;border-radius:999px;background:var(--mark);color:var(--ink)}
+.notes{font:400 15px/24px var(--serif);color:var(--sub);padding:16px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+
+/* CLOSE */
+.close{min-height:100%;display:flex;justify-content:center;align-items:center;padding:48px 24px}
+.close .col{width:min(560px,100%)}
+.close .lead{font:400 16px/28px var(--serif);color:var(--sub);margin:8px 0 24px}
+.learned{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0 32px}
+.learned div{padding:16px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.learned b{display:block;font:400 28px/36px var(--serif)}
+.learned small{color:var(--mute);font-size:12px}
+.row{display:flex;gap:8px;align-items:center}
+

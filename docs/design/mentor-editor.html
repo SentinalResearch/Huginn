@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mentor editor mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ------------------------------------------------------------------
+   RULES (the whole design follows these)
+   Grid     4px base. Spacing only 4 8 12 16 24 32 48 64.
+   Type     12 14 16 20 28 40. Line heights are multiples of 4.
+   Radius   6 controls, 10 cards, 14 sheets, 999 pills. Inner radius = outer minus padding.
+   Colour   Warm paper, ink, one blue for action, one soft yellow to highlight words.
+   Voice    Serif for big titles, sans for everything you read (mentor included), mono for code.
+   Focus    Only the code is on screen. Everything else comes when called.
+   ------------------------------------------------------------------ */
+:root{color-scheme:light;
+--desk:#efeee9;--bg:#f7f6f2;--surface:#fdfcfa;--sunk:#efeee9;--hover:rgba(28,27,25,.05);
+--line:#e6e5df;--line2:#d6d5cf;
+--ink:#1c1b19;--sub:#5e5d58;--mute:#8d8c86;--faint:#b9b8b2;
+--accent:#2a44e0;--accent-fg:#2a44e0;--accent-soft:rgba(42,68,224,.08);
+--mark:rgba(236,208,74,.42);--ok:#2f7d4f;--err:#c0352b;--warn:#a5600f;
+--kw:#2a44e0;--fn:#1c1b19;--str:#2f7d4f;--cm:#8d8c86;--num:#a5600f;
+--shadow:0 1px 2px rgba(28,27,25,.04),0 8px 24px rgba(28,27,25,.06);
+--shadow-lg:0 2px 4px rgba(28,27,25,.04),0 24px 48px rgba(28,27,25,.12);
+--sans:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+--serif:"Source Serif 4",Georgia,serif;
+--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+--ease:cubic-bezier(.2,.8,.2,1)}
+html[data-mode=dark]{color-scheme:dark;
+--desk:#0c0c0b;--bg:#161615;--surface:#1e1e1c;--sunk:#111110;--hover:rgba(236,235,230,.06);
+--line:#2a2a27;--line2:#3a3a36;
+--ink:#ecebe6;--sub:#a3a29c;--mute:#77766f;--faint:#4a4945;
+--accent:#3d5afe;--accent-fg:#8c9eff;--accent-soft:rgba(61,90,254,.14);
+--mark:rgba(236,208,74,.22);--ok:#6cc48f;--err:#ff7a6e;--warn:#e0a458;
+--kw:#8c9eff;--fn:#ecebe6;--str:#8fd1a6;--cm:#77766f;--num:#e0a458;
+--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.3);
+--shadow-lg:0 2px 4px rgba(0,0,0,.3),0 24px 48px rgba(0,0,0,.5)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font:14px/20px var(--sans);-webkit-font-smoothing:antialiased;padding:16px 24px 24px;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+kbd{font:500 12px/16px var(--sans);color:var(--mute);padding:0 4px;border:1px solid var(--line2);border-radius:4px;background:var(--surface)}
+mark{background:linear-gradient(transparent 52%,var(--mark) 52%);color:inherit;padding:0 1px}
+code{font:13px/20px var(--mono);background:var(--sunk);padding:0 4px;border-radius:4px}
+
+/* mockup controls, outside the app window */
+.demo{display:flex;align-items:center;gap:4px;width:fit-content;max-width:100%;margin:0 auto 16px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;overflow-x:auto;scrollbar-width:none;box-shadow:var(--shadow)}
+.demo a,.demo button{border:0;background:none;padding:4px 12px;border-radius:999px;color:var(--sub);text-decoration:none;font-weight:500;white-space:nowrap;line-height:20px;transition:background .2s,color .2s}
+.demo a:hover,.demo button:hover{color:var(--ink)}
+.demo a.on,.demo button.on{background:var(--sunk);color:var(--ink)}
+.demo i{width:1px;height:16px;background:var(--line);margin:0 4px;flex:none}
+.note{text-align:center;margin:12px 0 0;font-size:12px;color:var(--mute)}
+
+/* the app window */
+.win{position:relative;max-width:1280px;margin:0 auto;height:min(800px,calc(100vh - 100px));min-height:600px;background:var(--bg);border-radius:12px;overflow:clip;box-shadow:0 0 0 1px var(--line2),var(--shadow-lg);display:flex;flex-direction:column}
+.title{flex:none;height:40px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 12px;position:relative;z-index:4}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.where{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px;white-space:nowrap;transition:opacity .3s}
+.where b{color:var(--ink);font-weight:500}
+.ms{display:inline-flex;align-items:center;gap:8px;margin-left:8px;padding:2px 8px 2px 4px;border-radius:999px;color:var(--sub);cursor:pointer;border:0;background:none;font-size:12px}
+.ms:hover{background:var(--hover)}
+.segs{display:flex;gap:2px}.segs i{width:16px;height:4px;border-radius:2px;background:var(--line2);overflow:hidden;position:relative}
+.segs i b{position:absolute;inset:0;width:0;background:var(--accent);transition:width 1s var(--ease)}
+.tright{justify-self:end;display:flex;gap:4px;align-items:center}
+.ibtn{height:28px;min-width:28px;padding:0 8px;border:0;background:none;border-radius:6px;color:var(--sub);display:inline-flex;align-items:center;gap:8px;font-size:13px;position:relative;transition:background .15s,color .15s}
+.ibtn:hover{background:var(--hover);color:var(--ink)}
+.ibtn.on{background:var(--sunk);color:var(--ink)}
+.ibtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.ibtn .pip{position:static;margin-left:-2px;width:6px;height:6px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .3s var(--ease)}
+.ibtn .pip.on{transform:scale(1)}
+.stage{flex:1;position:relative;min-height:0;overflow:clip}
+.view{position:absolute;inset:0;overflow:auto;opacity:0;visibility:hidden;transition:opacity .35s var(--ease),visibility 0s .35s}
+.view.on{opacity:1;visibility:visible;transition:opacity .35s var(--ease)}
+.rise{animation:rise .5s var(--ease) both;animation-delay:calc(var(--i,0)*70ms)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+
+/* shared pieces */
+.btn{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);font-weight:500;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;text-decoration:none;color:var(--ink);transition:background .15s,border-color .15s,transform .1s}
+.btn:hover{border-color:var(--faint)}
+.btn:active{transform:scale(.98)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.pri:hover{opacity:.9}
+.btn.blue{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.ghost{border-color:transparent;background:none;color:var(--sub)}
+.btn.ghost:hover{background:var(--hover);color:var(--ink)}
+.over{font-size:12px;line-height:16px;font-weight:500;color:var(--mute);margin:0 0 8px}
+.serif{font-family:var(--serif)}
+.prog{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.prog b{display:block;height:100%;width:0;border-radius:2px;background:var(--accent);transition:width 1s var(--ease)}
+
+/* START */
+.start{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 24px 64px}
+.col{width:min(560px,100%)}
+.logo{width:32px;height:32px;border-radius:10px;background:var(--ink);display:grid;place-items:center;margin-bottom:24px}
+.logo i{width:12px;height:12px;border-radius:50%;background:var(--bg);box-shadow:6px 6px 0 -2px var(--accent)}
+.start h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.start .lead{font-size:16px;line-height:24px;color:var(--sub);margin:0 0 32px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opt{position:relative;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:4px;transition:border-color .2s,transform .2s var(--ease),box-shadow .2s}
+.opt:hover{border-color:var(--line2);transform:translateY(-2px);box-shadow:var(--shadow)}
+.opt.on{border-color:var(--ink)}
+.opt .ic{width:32px;height:32px;border-radius:8px;background:var(--sunk);display:grid;place-items:center;margin-bottom:12px;color:var(--ink)}
+.opt .ic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.opt b{font-weight:600;font-size:16px;line-height:24px}
+.opt span{color:var(--sub)}
+.opt kbd{position:absolute;top:16px;right:16px}
+.more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ease)}
+.more.on{grid-template-rows:1fr}
+.more>div{overflow:hidden}
+.recent{margin-top:24px}
+.recent a{display:grid;grid-template-columns:minmax(0,1fr) 96px 72px;gap:16px;align-items:center;padding:12px;margin:0 -12px;border-radius:10px;color:var(--ink);text-decoration:none;transition:background .15s}
+.recent a:hover{background:var(--hover)}
+.recent a span small{display:block;color:var(--mute);font-size:12px;line-height:16px}
+.recent a em{font-style:normal;color:var(--mute);font-size:12px;text-align:right}
+.ideabox{margin-top:24px;border:1px solid var(--line2);border-radius:14px;background:var(--surface);padding:12px 12px 12px 16px;box-shadow:var(--shadow);transition:border-color .2s}
+.ideabox:focus-within{border-color:var(--faint)}
+.ideabox textarea{width:100%;border:0;outline:0;background:none;resize:none;font-size:16px;line-height:24px;min-height:72px;padding:4px 0}
+.ideabox .row{display:flex;align-items:center;gap:8px}
+.tog{display:inline-flex;align-items:center;gap:8px;border:0;background:none;color:var(--sub);font-size:13px;padding:4px 8px 4px 4px;border-radius:999px}
+.tog:hover{background:var(--hover)}
+.tog i{width:28px;height:16px;border-radius:999px;background:var(--line2);position:relative;transition:background .25s}
+.tog i::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .3s var(--ease)}
+.tog[aria-pressed=true]{color:var(--ink)}
+.tog[aria-pressed=true] i{background:var(--accent)}
+.tog[aria-pressed=true] i::after{transform:translateX(12px)}
+.ideabox .send{margin-left:auto;width:32px;height:32px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center}
+.ideabox .send svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.foot{position:absolute;bottom:16px;left:0;right:0;display:flex;justify-content:center;gap:16px;font-size:12px;color:var(--mute)}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:8px;vertical-align:1px}
+
+/* CHAT (planning and the mentor share one chat style) */
+.chat{display:flex;flex-direction:column;gap:24px}
+.m{font:400 16px/28px var(--serif);color:var(--ink);max-width:62ch}
+.m p{margin:0 0 8px}.m p:last-child{margin:0}
+.u{align-self:flex-end;max-width:80%;background:var(--sunk);border-radius:14px;padding:8px 16px;font-size:14px;line-height:24px}
+.who{display:flex;align-items:center;gap:8px;font:500 12px/16px var(--sans);color:var(--mute);margin-bottom:4px}
+.who i{width:16px;height:16px;border-radius:5px;background:var(--ink);display:grid;place-items:center}
+.who i::after{content:'';width:6px;height:6px;border-radius:50%;background:var(--bg)}
+.typing{display:inline-flex;gap:4px;padding:8px 0}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--faint);animation:tp 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes tp{30%{transform:translateY(-4px);background:var(--mute)}}
+.card{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:16px;font-size:14px;line-height:20px}
+.card .hd{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.card .hd b{font-weight:600}
+.card .hd small{margin-left:auto;color:var(--mute);font-size:12px}
+.live{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--accent-fg);font-weight:500}
+.live::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.checks li{display:flex;align-items:center;gap:12px;color:var(--sub);transition:color .3s}
+.checks li .bx{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--line2);flex:none;display:grid;place-items:center;transition:all .3s var(--ease)}
+.checks li .bx svg{width:10px;height:10px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.5);transition:all .3s var(--ease)}
+.checks li.ok{color:var(--ink)}
+.checks li.ok .bx{background:var(--accent);border-color:var(--accent)}
+.checks li.ok .bx svg{opacity:1;transform:none}
+.checks li small{margin-left:auto;color:var(--mute);font-size:12px}
+.diff{display:grid;gap:8px}
+.diff .lab{font-size:12px;line-height:16px;color:var(--mute);font-weight:500}
+.diff pre{margin:0;padding:12px;border-radius:8px;background:var(--sunk);font:13px/20px var(--mono);overflow-x:auto}
+.diff pre.new{background:var(--accent-soft)}
+.acts{display:flex;gap:8px;margin-top:16px}
+.ladder{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ladder li{display:flex;gap:12px;color:var(--faint)}
+.ladder li span{font:500 12px/20px var(--mono);width:16px}
+.ladder li.on{color:var(--ink)}
+.ladder li.on span{color:var(--accent-fg)}
+.runc{display:flex;gap:12px;align-items:center;font:13px/20px var(--mono)}
+.runc .ok{color:var(--ok)}.runc .bad{color:var(--err)}
+.comp{border:1px solid var(--line2);border-radius:14px;background:var(--surface);padding:8px 8px 8px 16px;display:flex;align-items:flex-end;gap:8px;box-shadow:var(--shadow)}
+.comp textarea{flex:1;border:0;outline:0;background:none;resize:none;height:24px;line-height:24px;padding:4px 0}
+.comp .send{width:32px;height:32px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;flex:none}
+.comp .send svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* START: living concept art of a program being written, actions in the bottom right */
+.start2{position:absolute;inset:0;overflow:hidden}
+.art{position:absolute;inset:0;width:100%;height:100%;display:block}
+.veil{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 45%,var(--bg) 92%),linear-gradient(90deg,var(--bg) 0,transparent 8%,transparent 92%,var(--bg) 100%)}
+.hello{position:absolute;left:48px;bottom:40px;max-width:440px}
+.hello .logo{margin-bottom:16px}
+.hello h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.hello .lead{font-size:16px;line-height:24px;color:var(--sub);margin:0 0 24px}
+.models{display:flex;gap:16px;flex-wrap:wrap;margin:0;font-size:12px;line-height:16px;color:var(--mute)}
+.corner{position:absolute;right:24px;bottom:24px;width:min(480px,calc(100% - 48px));display:flex;flex-direction:column;align-items:stretch}
+.corner .pick{grid-template-columns:1fr 1fr}
+.corner .opt{background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(12px)}
+.corner .more>div{overflow:hidden}
+.corner .panel{margin-bottom:12px;padding:12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.corner .ideabox{margin:0;box-shadow:none;border-color:var(--line)}
+.corner .recent{margin:0}
+.corner .recent a{margin:0;grid-template-columns:minmax(0,1fr) 64px 64px}
+@media(max-width:900px){.hello{top:auto;bottom:auto;position:relative;left:auto;padding:32px 24px 0}.start2{display:flex;flex-direction:column;overflow:auto}.corner{position:relative;right:auto;bottom:auto;width:auto;margin:24px}.art{opacity:.5}}
+@media(max-width:560px){.corner .pick{grid-template-columns:1fr}}
+
+/* bottom-right actions as a quiet vertical text list */
+.corner{width:min(400px,calc(100% - 48px));right:48px;bottom:40px}
+.corner .pick{display:flex;flex-direction:column;gap:0;border-top:1px solid var(--line2)}
+.corner .opt{background:none!important;backdrop-filter:none;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:16px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;align-items:baseline;transform:none!important;box-shadow:none!important}
+.corner .opt .ic{display:none}
+.corner .opt b{font:400 28px/36px var(--serif);letter-spacing:-.01em;display:flex;align-items:center;gap:12px;transition:color .2s}
+.corner .opt b::after{content:'→';font:400 20px var(--sans);color:var(--accent-fg);opacity:0;transform:translateX(-8px);transition:all .3s var(--ease)}
+.corner .opt:hover b::after,.corner .opt.on b::after{opacity:1;transform:none}
+.corner .opt>span:not(.ic){grid-column:1;color:var(--mute);font-size:14px;line-height:20px}
+.corner .opt kbd{position:static;grid-column:2;grid-row:1;align-self:center}
+.corner .opt.on b{color:var(--accent-fg)}
+.corner .opt:hover{background:none}
+
+/* new project steps */
+.nstep{display:none;flex-direction:column;gap:12px}
+.nstep.on{display:flex;animation:rise .4s var(--ease)}
+.nstep .over{display:flex;align-items:center;gap:8px;margin:0}
+.back{border:0;background:none;color:var(--mute);padding:0 4px;font-size:16px;line-height:16px;border-radius:4px}
+.back:hover{color:var(--ink);background:var(--hover)}
+.fld{display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.fld>span{color:var(--mute);font-size:13px}
+.fld input{border:0;outline:0;background:none;font:14px/24px var(--mono);padding:0}
+.fld .path{font:400 14px/24px var(--mono)}
+.btn.sm{height:24px;font-size:12px;padding:0 8px}
+.made{margin:0;font-size:12px;line-height:16px;color:var(--mute)}
+.made code{font-size:12px;line-height:16px}
+.next{align-self:flex-end;border:0;background:none;text-decoration:none;font:400 20px/28px var(--serif);color:var(--ink);display:flex;gap:8px;align-items:center;padding:4px 0}
+.next i{font:400 16px var(--sans);color:var(--accent-fg);font-style:normal;transition:transform .3s var(--ease)}
+.next:hover i{transform:translateX(4px)}
+
+/* PLAN */
+.steplab{display:flex;gap:8px;justify-content:center;margin:0 0 32px}.steplab span{font-family:var(--mono);color:var(--faint)}
+.opts{display:flex;gap:8px;margin-bottom:8px}
+
+.plan{min-height:100%;display:flex;flex-direction:column;align-items:center}
+.plan .thread{width:min(680px,100%);padding:32px 24px 24px;flex:1}
+.plan .dock{position:sticky;bottom:0;width:min(680px,100%);padding:32px 24px 24px;background:linear-gradient(transparent,var(--bg) 28px)}
+.tree{font:13px/24px var(--mono);color:var(--sub);margin-top:4px}
+.tree b{font-weight:500;color:var(--ink)}
+.goal{display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 8px;padding:8px 0;border-top:1px solid var(--line)}
+.goal:first-of-type{border-top:0}
+.goal span{font:500 12px/20px var(--mono);color:var(--mute)}
+.goal small{grid-column:2;color:var(--mute);font-size:12px;line-height:16px}
+.hide{display:none!important}
+
+/* CODE */
+.code{min-height:100%;display:flex;justify-content:center;padding:24px 0 96px}
+.page{width:min(760px,100%)}
+.file{display:flex;align-items:center;gap:8px;padding:0 0 16px 64px;font-size:13px;color:var(--mute)}
+.file b{color:var(--ink);font-weight:500}
+pre.src{margin:0;font:14px/28px var(--mono);counter-reset:ln}
+pre.src div{white-space:pre;position:relative;padding-right:24px;border-radius:6px;transition:background .3s}
+pre.src div::before{counter-increment:ln;content:counter(ln);display:inline-block;width:40px;margin-right:24px;text-align:right;color:var(--faint)}
+pre.src div.cur{background:var(--hover)}
+pre.src div.cur::before{color:var(--sub)}
+pre.src div.flag{background:linear-gradient(90deg,var(--mark),transparent 60%)}
+.k{color:var(--kw)}.s{color:var(--str)}.c{color:var(--cm);font-style:italic}.n{color:var(--num)}
+.ghost{color:var(--faint)}
+.caret{display:inline-block;width:2px;height:20px;background:var(--ink);vertical-align:-4px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.keys{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:16px;font-size:12px;color:var(--mute);padding:8px 16px;border-radius:999px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);white-space:nowrap;transition:opacity .6s,transform .6s var(--ease);z-index:2}
+.keys.fade{opacity:0;transform:translate(-50%,8px);pointer-events:none}
+.keys span{display:flex;gap:8px;align-items:center}
+.nudge{position:absolute;right:16px;bottom:16px;z-index:3;display:flex;align-items:center;gap:12px;max-width:340px;padding:8px 8px 8px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg);font-size:13px;line-height:20px;opacity:0;transform:translateY(12px) scale(.98);pointer-events:none;transition:all .5s var(--ease)}
+.nudge.on{opacity:1;transform:none;pointer-events:auto}
+.nudge .who{margin:0}
+.nudge p{margin:0;flex:1;color:var(--sub)}
+.nudge p b{color:var(--ink);font-weight:500}
+
+/* SHEETS: things you call up over the code */
+.scrim{position:absolute;inset:0;z-index:5;background:rgba(20,20,19,.12);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+html[data-mode=dark] .scrim{background:rgba(0,0,0,.4)}
+.scrim.on{opacity:1;visibility:visible;transition:opacity .3s}
+.sheet{position:absolute;z-index:6;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg);transition:transform .45s var(--ease),opacity .35s;opacity:0;pointer-events:none}
+.sheet.on{opacity:1;pointer-events:auto;transform:none!important}
+.mentor{top:8px;right:8px;bottom:8px;width:min(420px,calc(100% - 16px));border-radius:14px;transform:translateX(24px);display:flex;flex-direction:column}
+.mentor .mh{display:flex;align-items:center;gap:8px;padding:12px 12px 12px 16px;border-bottom:1px solid var(--line)}
+.mentor .mh b{font-weight:600}
+.mentor .mh .live{margin-left:8px}
+.mentor .mh .ibtn{margin-left:auto}
+.mentor .mb{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:16px}
+.mentor .m{font-size:15px;line-height:24px}
+.mentor .mf{padding:0 12px 12px}
+.mentor .comp{box-shadow:none}
+.sugg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.sugg button{border:1px solid var(--line);background:none;border-radius:999px;padding:4px 12px;font-size:12px;line-height:16px;color:var(--sub)}
+.sugg button:hover{border-color:var(--line2);color:var(--ink)}
+.term{left:8px;right:8px;bottom:8px;height:260px;border-radius:14px;transform:translateY(24px);display:flex;flex-direction:column;overflow:hidden}
+.term .th{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line);font-size:13px}
+.term .th b{font-weight:500}
+.term .th .r{margin-left:auto;display:flex;gap:4px}
+.term pre{flex:1;margin:0;padding:12px 16px;font:13px/24px var(--mono);overflow:auto;color:var(--ink)}
+.term .pr{color:var(--mute)}.term .ok{color:var(--ok)}.term .bad{color:var(--err)}
+.term .seen{display:flex;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--sub);background:var(--bg)}
+.files{top:64px;left:50%;width:min(520px,calc(100% - 32px));border-radius:14px;transform:translate(-50%,-8px);overflow:hidden}
+.files.on{transform:translate(-50%,0)!important}
+.files input{width:100%;border:0;outline:0;background:none;padding:16px;font-size:16px;line-height:24px;border-bottom:1px solid var(--line)}
+.files ul{list-style:none;margin:0;padding:8px}
+.files li{display:flex;align-items:center;gap:12px;padding:8px;border-radius:8px;cursor:default}
+.files li:hover,.files li.sel{background:var(--hover)}
+.files li small{margin-left:auto;color:var(--mute);font-size:12px}
+.files li .fi{width:16px;height:16px;border-radius:4px;background:var(--sunk);display:grid;place-items:center;font:600 8px var(--mono);color:var(--mute)}
+.files .sec{padding:8px 8px 4px;font-size:12px;color:var(--mute);font-weight:500}
+
+/* PROJECT */
+.proj{min-height:100%;display:flex;justify-content:center;padding:48px 24px}
+.proj .col{width:min(680px,100%)}
+.proj h1,.close h1{font:400 28px/36px var(--serif);letter-spacing:-.01em;margin:0 0 4px}
+.proj .lead{color:var(--sub);font-size:16px;line-height:24px;margin:0 0 32px}
+.bigsegs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:32px}
+.bigsegs div{display:flex;flex-direction:column;gap:8px}
+.bigsegs .prog{height:6px;border-radius:3px}
+.bigsegs small{font-size:12px;line-height:16px;color:var(--mute)}
+.bigsegs .cur small{color:var(--ink);font-weight:500}
+.sect{margin-bottom:32px}
+.todo{display:flex;align-items:center;gap:12px;padding:8px 12px;margin:0 -12px;border-radius:10px;transition:background .15s}
+.todo:hover{background:var(--hover)}
+.todo .bx{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--line2);flex:none;display:grid;place-items:center}
+.todo.done{color:var(--mute)}
+.todo.done .bx{background:var(--ink);border-color:var(--ink)}
+.todo.done .bx::after{content:'';width:6px;height:3px;border-left:1.5px solid var(--bg);border-bottom:1.5px solid var(--bg);transform:rotate(-45deg) translate(1px,-1px)}
+.todo small{margin-left:auto;font:12px var(--mono);color:var(--mute)}
+.todo .tag{font-size:12px;line-height:16px;padding:2px 8px;border-radius:999px;background:var(--mark);color:var(--ink)}
+.notes{font:400 15px/24px var(--serif);color:var(--sub);padding:16px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+
+/* CLOSE */
+.close{min-height:100%;display:flex;justify-content:center;align-items:center;padding:48px 24px}
+.close .col{width:min(560px,100%)}
+.close .lead{font:400 16px/28px var(--serif);color:var(--sub);margin:8px 0 24px}
+.learned{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0 32px}
+.learned div{padding:16px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.learned b{display:block;font:400 28px/36px var(--serif)}
+.learned small{color:var(--mute);font-size:12px}
+.row{display:flex;gap:8px;align-items:center}
+
+/* the welcome's language carried through: serif statements, rules instead of boxes, text actions */
+.proj h1,.close h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.proj .lead{margin-bottom:40px}
+.sect>.over{padding-bottom:8px;border-bottom:1px solid var(--line2);margin:0}
+.todo{margin:0;padding:12px 0;border-radius:0;border-bottom:1px solid var(--line)}
+.todo:hover{background:none}
+.notes{background:none;border:0;padding:12px 0 0;border-radius:0;font-size:16px;line-height:28px}
+.close{align-items:center}
+.close .col{width:min(640px,100%)}
+.close .card{background:none;border:0;border-top:1px solid var(--line2);border-radius:0;padding:0}
+.close .checks{gap:0}
+.close .checks li{padding:12px 0;border-bottom:1px solid var(--line)}
+.learned{gap:0;border-bottom:1px solid var(--line2);margin:32px 0}
+.learned div{background:none;border:0;border-radius:0;padding:0 0 16px}
+.learned b{font-size:40px;line-height:48px}
+.tacts{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.tact{border:0;background:none;text-decoration:none;color:var(--ink);font:400 28px/36px var(--serif);display:flex;align-items:center;gap:12px;padding:4px 0}
+.tact i{font:400 20px var(--sans);font-style:normal;color:var(--accent-fg);opacity:0;transform:translateX(-8px);transition:all .3s var(--ease)}
+.tact:hover i{opacity:1;transform:none}
+.tact.quiet{font:400 14px/20px var(--sans);color:var(--mute)}
+.tact.quiet:hover{color:var(--ink)}
+
+/* lighter welcome actions: smaller titles, no rules; normal-size continue button */
+.corner .pick{border-top:0;gap:4px}
+.corner .opt{border-bottom:0;padding:8px 0}
+.corner .opt b{font-size:22px;line-height:28px}
+.corner .opt b::after{font-size:16px}
+.corner .opt>span:not(.ic){font-size:13px;line-height:20px}
+.cont{align-self:flex-end;margin-top:4px}
+.cont span{transition:transform .3s var(--ease)}
+.cont:hover span{transform:translateX(3px)}
+.fld{border-bottom:0;padding:4px 0}
+.nstep{gap:8px}
+/* PLAN, split: conversation left, a living plan right */
+.plan2{position:absolute;inset:0;display:grid;grid-template-columns:minmax(360px,40%) minmax(0,1fr)}
+.pchat{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.pchat .steplab{justify-content:flex-start;padding:16px 32px 0;margin:0}
+.pthread{flex:1;overflow:auto;padding:24px 32px}
+.pthread .m{font-size:16px;line-height:28px}
+.pdock{padding:12px 32px 24px}
+.pcanvas{position:relative;overflow:auto;padding:48px 64px 120px}
+.phead .over{display:flex;gap:12px;align-items:center}
+.phead h2{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px;max-width:18ch;transition:color .4s}
+.phead h2.empty{color:var(--faint)}
+.pmeta{margin:0;font:12px/16px var(--mono);color:var(--mute);min-height:16px}
+.pbody{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:48px;margin-top:40px}
+.spine{list-style:none;margin:0;padding:0;position:relative}
+.spine li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 20px;padding-bottom:24px;position:relative;animation:rise .6s var(--ease) both}
+.spine li:not(:last-child)::before{content:'';position:absolute;left:11px;top:28px;bottom:4px;width:1px;background:var(--line2);transform-origin:top;animation:grow .8s var(--ease) both .3s}
+@keyframes grow{from{transform:scaleY(0)}}
+.ring{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;position:relative;top:2px;transition:border-color .4s}
+.ring::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .4s var(--ease) .2s}
+.spine li.set .ring{border-color:var(--accent)}
+.spine li.set .ring::after{transform:scale(1)}
+.spine .num{font:500 12px/16px var(--mono);color:var(--mute);grid-column:2}
+.spine b{grid-column:2;font:400 22px/28px var(--serif);letter-spacing:-.01em}
+.spine small{grid-column:2;color:var(--sub);font-size:14px;line-height:20px}
+.spine small mark{font-size:14px}
+.spine em{grid-column:2;font:normal 12px/16px var(--mono);color:var(--mute);margin-top:4px}
+.ptree{font:13px/28px var(--mono);color:var(--sub)}
+.ptree div{animation:rise .4s var(--ease) both;white-space:pre}
+.ptree b{font-weight:500;color:var(--ink)}
+.ptree span{color:var(--faint)}
+.pstart{position:absolute;right:48px;bottom:32px;opacity:0;transform:translateY(8px);pointer-events:none;transition:all .6s var(--ease)}
+.pstart{font-size:22px;line-height:28px}
+.pstart.on{opacity:1;transform:none;pointer-events:auto}
+.pstart i{opacity:1;transform:none}
+@media(max-width:900px){.plan2{position:static;display:block}.pchat{border-right:0;min-height:60vh}.pcanvas{padding:32px 24px 96px}.pbody{grid-template-columns:1fr}}
+/* planning chat, refined */
+.pchat{background:var(--bg)}
+.pcanvas{background:var(--surface)}
+html[data-mode=dark] .pcanvas{background:#1a1a19}
+.pthread .chat{gap:20px}
+.pthread .m{font-size:16px;line-height:26px;max-width:none}
+.pthread .m+.m .who{display:none}
+.pthread .who{margin-bottom:8px}
+.pthread .u{max-width:85%;font-size:15px;line-height:24px;padding:10px 16px;border-radius:16px 16px 4px 16px}
+.pthread .note{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--accent-fg);padding:4px 10px 4px 8px;border-radius:999px;background:var(--accent-soft);animation:rise .4s var(--ease)}
+.pthread .note::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.pdock{padding:8px 24px 24px}
+.pdock .sugg{opacity:0;transform:translateY(4px);transition:all .4s var(--ease);pointer-events:none;margin-bottom:12px}
+.pdock .sugg.on{opacity:1;transform:none;pointer-events:auto}
+.comp2{border:1px solid var(--line2);border-radius:16px;background:var(--surface);box-shadow:var(--shadow);transition:border-color .2s}
+.comp2:focus-within{border-color:var(--faint)}
+.comp2 textarea{display:block;width:100%;border:0;outline:0;background:none;resize:none;font-size:15px;line-height:24px;padding:14px 16px 4px;min-height:76px}
+.comp2 .crow{display:flex;align-items:center;gap:4px;padding:4px 8px 8px 8px}
+.comp2 .tog{font-size:12px}
+.comp2 .send{margin-left:auto;width:32px;height:32px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;transition:opacity .2s}
+.comp2 .send svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* mentor speaks in the same clean sans as the welcome lead, not a serif */
+.m,.pthread .m,.mentor .m{font-family:var(--sans);font-size:15px;line-height:24px;color:var(--ink)}
+.pthread .m{font-size:15px;line-height:24px}
+.m p{margin:0 0 8px}
+.close .lead,.notes{font-family:var(--sans);font-size:16px;line-height:24px}
+.nudge p{font-family:var(--sans)}
+/* simpler chat: no "Mentor" label on each reply, like the Claude app */
+.pthread .who,.mentor .mb .m .who{display:none!important}
+.pthread .chat{gap:24px}
+/* CODE as a familiar editor: full width, panels dock around it, footer toggles them */
+#win{--lw:0px;--rw:0px;--bw:0px}
+#v-code{left:var(--lw);right:var(--rw);bottom:calc(var(--bw) + 28px);transition:opacity .35s var(--ease),left .4s var(--ease),right .4s var(--ease),bottom .4s var(--ease)}
+.code{display:block;padding:16px 0 48px}
+.page{width:auto}
+.file{padding:0 0 12px 64px}
+.keys{display:none!important}
+.sheet.mentor{top:0;right:0;bottom:28px;width:400px;border-radius:0;border-width:0 0 0 1px;box-shadow:none;transform:translateX(16px)}
+.sheet.term{left:var(--lw);right:var(--rw);bottom:28px;height:240px;border-radius:0;border-width:1px 0 0;box-shadow:none;transform:translateY(16px);transition:transform .45s var(--ease),opacity .35s,left .4s var(--ease),right .4s var(--ease)}
+.sheet.ftree{top:0;left:0;bottom:28px;width:240px;border-radius:0;border-width:0 1px 0 0;box-shadow:none;transform:translateX(-16px);background:var(--bg);display:flex;flex-direction:column}
+.fth{display:flex;align-items:center;gap:8px;padding:12px 16px 8px;font-size:13px}
+.fth b{font-weight:600}.fth span{margin-left:auto;font:12px var(--mono);color:var(--mute)}
+.ftl{list-style:none;margin:0;padding:0 8px;flex:1;font-size:13px}
+.ftl li{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;cursor:default;line-height:20px}
+.ftl li:hover{background:var(--hover)}
+.ftl li.sel{background:var(--sunk);font-weight:500}
+.ftl li.in{padding-left:28px}
+.ftl li.dir{color:var(--sub)}
+.ftl li.later{color:var(--mute)}
+.ftl .fi{width:16px;height:16px;border-radius:4px;background:var(--sunk);display:grid;place-items:center;font:600 8px var(--mono);color:var(--mute);flex:none}
+.ftl li.sel .fi{background:var(--surface)}
+.ftl em{margin-left:auto;font:normal 500 11px var(--mono);color:var(--warn)}
+.ftl em.ok{color:var(--ok)}
+.ftl small{margin-left:auto;font-size:11px;color:var(--faint)}
+.ftf{padding:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.ftf p{margin:0;font-weight:500}
+.ftf small{font-size:12px;color:var(--mute)}
+.sbar{position:absolute;left:0;right:0;bottom:0;height:28px;z-index:7;display:flex;align-items:center;gap:2px;padding:0 8px;border-top:1px solid var(--line);background:var(--bg);font-size:12px;line-height:16px;color:var(--mute);white-space:nowrap;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .3s}
+.sbar.on{opacity:1;visibility:visible}
+.sbar button{height:22px;padding:0 8px;border:0;background:none;border-radius:6px;display:inline-flex;align-items:center;gap:6px;color:var(--sub);font-size:12px;transition:background .15s,color .15s}
+.sbar button:hover{background:var(--hover);color:var(--ink)}
+.sbar button.on{background:var(--sunk);color:var(--ink)}
+.sbar svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.sbar .bad{color:var(--err)}
+.sbar .pip{width:6px;height:6px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .3s var(--ease)}
+.sbar .pip.on{transform:scale(1)}
+.sbar .sp{flex:1}
+.sbar>span:not(.sp){padding:0 8px}
+.sbar .lm{color:var(--accent-fg)}
+.nudge{bottom:16px}
+/* mentor lives top right; its nudge is a quiet hint under it */
+.tright .ibtn{font-size:13px}
+.tright .pip{width:6px;height:6px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .3s var(--ease)}
+.tright .pip.on{transform:scale(1)}
+.nudge{top:44px;right:12px;bottom:auto;max-width:none;padding:4px 10px;gap:8px;border-radius:999px;font-size:12px;line-height:16px;color:var(--sub);background:var(--bg);border:1px solid var(--line);box-shadow:none;transform:translateY(-4px)}
+.nudge:hover{color:var(--ink);border-color:var(--line2)}
+.nudge .nd{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.nudge .go{color:var(--mute);transition:transform .2s}
+.nudge:hover .go{transform:translateX(2px)}
+/* environment choice in project setup */
+.envs{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--sunk);justify-self:start}
+.envs button{border:0;background:none;padding:2px 10px;border-radius:6px;font-size:12px;line-height:20px;color:var(--sub);transition:all .2s var(--ease)}
+.envs button.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.05)}
+.envd{display:flex;align-items:center;gap:12px}
+.envd select{font:13px var(--mono);border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:2px 6px;color:var(--ink)}
+.envd small{font-size:12px;color:var(--mute);white-space:nowrap}
+.made b{font-weight:500;color:var(--sub)}
+.corner{width:min(480px,calc(100% - 48px))}
+/* file tabs above the code */
+.ftabs{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:2px;height:36px;padding:0 8px;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:8px}
+.ftabs button{height:28px;display:inline-flex;align-items:center;gap:8px;padding:0 8px 0 10px;border:0;border-radius:8px;background:none;color:var(--mute);font-size:13px;white-space:nowrap;transition:background .15s,color .15s}
+.ftabs button:hover{background:var(--hover);color:var(--ink)}
+.ftabs button.on{background:var(--sunk);color:var(--ink)}
+.ftabs .fi{width:14px;height:14px;border-radius:3px;background:var(--sunk);display:grid;place-items:center;font:600 7px var(--mono);color:var(--mute)}
+.ftabs button.on .fi{background:var(--surface)}
+.ftabs .mod{width:6px;height:6px;border-radius:50%;background:var(--ink);opacity:.5}
+.ftabs .x{font-weight:400;width:16px;height:16px;border-radius:4px;display:grid;place-items:center;color:var(--mute);opacity:0;transition:opacity .15s}
+.ftabs button:hover .x,.ftabs button.on .x{opacity:1}
+.ftabs button.on .mod+.x{display:none}
+.ftabs .x:hover{background:var(--hover);color:var(--ink)}
+.ftabs em{font:normal 500 11px var(--mono)}
+.ftabs .bad{color:var(--err)}
+.ftabs .crumbs{margin-left:auto;padding-right:8px;font-size:12px;color:var(--mute);white-space:nowrap}
+.ftabs .crumbs b{font-weight:500;color:var(--sub)}
+.file{display:none}
+pre.src.alt{display:none}
+pre.src.alt.on{display:block}
+pre.src#src.off{display:none}
+/* compact terminal: tabs, icon actions, dense output */
+.sheet.term{height:208px}
+.term .th{height:36px;padding:0 8px;gap:8px;font-size:12px}
+.ttabs{display:flex;gap:2px}
+.ttabs button{height:24px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--mute);font-size:12px;display:inline-flex;gap:6px;align-items:center}
+.ttabs button:hover{color:var(--ink)}
+.ttabs button.on{background:var(--sunk);color:var(--ink)}
+.ttabs em{font:normal 500 11px var(--mono);color:var(--mute)}
+.ttabs em.bad{color:var(--err)}
+.tsess{font:11px var(--mono);color:var(--faint)}
+.term .th .r{margin-left:auto;display:flex;align-items:center;gap:0}
+.tib{width:26px;height:26px;border:0;background:none;border-radius:6px;color:var(--mute);display:grid;place-items:center}
+.tib:hover{background:var(--hover);color:var(--ink)}
+.tib svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.tib:first-child svg{fill:currentColor;stroke:none}
+.tsep{width:1px;height:14px;background:var(--line);margin:0 4px}
+.tpane{display:none;flex:1;min-height:0;overflow:auto}
+.tpane.on{display:block}
+.term pre{padding:8px 16px;font:12.5px/20px var(--mono)}
+.term .caret{height:14px;vertical-align:-2px}
+.tlist{list-style:none;margin:0;padding:6px 8px;font:12.5px/20px var(--mono)}
+.tlist li{display:flex;gap:10px;align-items:center;padding:2px 8px;border-radius:6px}
+.tlist li:hover{background:var(--hover)}
+.tlist li.fail{background:rgba(192,53,43,.06)}
+.tlist i{font-style:normal;width:12px;text-align:center}
+.tlist .ok{color:var(--ok)}.tlist .bad{color:var(--err)}.tlist .warn{color:var(--warn)}
+.tlist small{margin-left:auto;color:var(--mute);font-size:11.5px}
+.tlist span{color:var(--sub);font-family:var(--sans);font-size:12.5px}
+.term .seen{height:28px;padding:0 8px 0 16px;gap:8px;font-size:12px;background:none}
+.term .seen .nd{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.term .seen button{margin-left:auto;border:0;background:none;color:var(--accent-fg);font-size:12px;padding:2px 8px;border-radius:6px}
+.term .seen button:hover{background:var(--accent-soft)}
+/* mentor panel, calm feed: events, plain words, light suggestions; no stacked boxes */
+.sheet.mentor{background:var(--bg)}
+.mentor .mh{height:44px;padding:0 8px 0 16px;border-bottom:1px solid var(--line);gap:12px}
+.mentor .mh b{font-size:13px}
+.mstat{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.mstat i{width:6px;height:6px;border-radius:50%;background:var(--ok);animation:pulse 2s ease-in-out infinite}
+.mentor .mh .tib{margin-left:auto}
+.mentor .mb{padding:16px 16px 8px;gap:14px}
+.ev{display:flex;align-items:center;gap:10px;font-size:12.5px;line-height:18px;color:var(--sub)}
+.ev b{font-weight:600;color:var(--ink)}
+.ev small{margin-left:auto;font-size:11.5px;color:var(--faint);white-space:nowrap}
+.evi{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 11px var(--sans)}
+.evi.ok{background:var(--accent);color:#fff}
+.evi.ok svg{width:10px;height:10px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.evi.bad{background:rgba(192,53,43,.12);color:var(--err)}
+.okc{color:var(--ok)}.badc{color:var(--err)}
+.mini{list-style:none;margin:-6px 0 0 28px;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute)}
+.mini li{display:flex;align-items:center;gap:6px;transition:color .3s}
+.mini li::before{content:'';width:6px;height:6px;border-radius:50%;border:1px solid var(--line2);transition:all .3s}
+.mini li.ok{color:var(--sub)}
+.mini li.ok::before{background:var(--accent);border-color:var(--accent)}
+.mentor .m{font-size:14px;line-height:22px;color:var(--ink)}
+.sug,.hint{padding:12px 0 0;border-top:1px solid var(--line)}
+.sh{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;font-weight:500;color:var(--mute)}
+.sh .ln{margin-left:auto;border:0;background:none;font:12px var(--mono);color:var(--accent-fg);padding:0;cursor:pointer}
+.sh .ln:hover{text-decoration:underline}
+.udiff{margin:0;padding:8px 0;border-radius:8px;background:var(--sunk);font:12px/20px var(--mono);overflow-x:auto}
+.udiff span{display:block;padding:0 12px;white-space:pre}
+.udiff .d{color:var(--mute);text-decoration:line-through;text-decoration-color:rgba(192,53,43,.4)}
+.udiff .a{background:var(--accent-soft);color:var(--ink)}
+.sug p,.hint p{margin:8px 0 0;font-size:13px;line-height:20px;color:var(--sub)}
+.links{display:flex;gap:4px;margin:8px 0 0 -8px}
+.links button{border:0;background:none;padding:4px 8px;border-radius:6px;font-size:12.5px;color:var(--sub)}
+.links button:hover{background:var(--hover);color:var(--ink)}
+.links button.pri{color:var(--accent-fg);font-weight:500}
+.hint .steps{margin-left:auto;display:flex;gap:4px}
+.hint .steps i{width:16px;height:3px;border-radius:2px;background:var(--line2)}
+.hint .steps i.on{background:var(--accent)}
+.hint p{color:var(--ink)}
+.mentor .mf{padding:8px 12px 12px}
+/* your messages in the mentor feed */
+.mentor .u.you{align-self:flex-end;max-width:88%;background:var(--sunk);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px;line-height:20px;color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.mentor .u.you .ref{font:11px/16px var(--mono);color:var(--mute);padding:1px 6px;border-radius:4px;border:1px solid var(--line2);background:var(--bg)}
+.mentor .mb{display:flex;flex-direction:column}
+/* file tree with quiet git */
+.fth{padding:12px 8px 8px 16px}
+.branch{margin-left:auto;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:2px 8px;border-radius:6px;font:12px var(--mono);color:var(--mute)}
+.branch:hover{background:var(--hover);color:var(--ink)}
+.branch svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.3}
+.branch span{color:var(--faint)}
+.ftl{overflow:auto}
+.ftl .car{font-size:9px;width:16px;text-align:center;color:var(--faint)}
+.ftl .gd{margin-left:auto;width:5px;height:5px;border-radius:50%;background:var(--ok);opacity:.7}
+.ftl em{font:normal 500 11px var(--mono);opacity:.8}
+.ftl li.g-m em{color:var(--warn)}
+.ftl li.g-a em{color:var(--ok)}
+.ftl li.g-u em{color:var(--mute)}
+.ftl li.g-m{color:var(--ink)}
+.ftl li.ign{color:var(--faint)}
+.ftl li.ign .fi{background:none}
+.chg{border-top:1px solid var(--line);padding:12px 12px 12px}
+.chh{display:flex;align-items:baseline;gap:6px;padding:0 4px 6px;font-size:12px;font-weight:500;color:var(--sub)}
+.chh em{font:normal 500 11px var(--mono);color:var(--mute)}
+.chh small{margin-left:auto;font-size:11px;font-weight:400;color:var(--faint)}
+.chl{list-style:none;margin:0 0 10px;padding:0;font-size:12.5px}
+.chl li{display:flex;align-items:center;gap:8px;padding:3px 4px;border-radius:6px;color:var(--sub)}
+.chl li:hover{background:var(--hover);color:var(--ink)}
+.chl em{font:normal 500 11px var(--mono);width:10px}
+.chl em.m{color:var(--warn)}.chl em.a{color:var(--ok)}
+.chl span{margin-left:auto;display:flex;gap:6px;font:11px var(--mono)}
+.chl .p{font-style:normal;color:var(--ok);opacity:.8}.chl .n{font-style:normal;color:var(--err);opacity:.8}
+.cbox{display:flex;gap:6px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.cbox input{flex:1;border:0;outline:0;background:none;font-size:12.5px;padding:2px 6px}
+.cbox input::placeholder{color:var(--sub)}
+.cbox button{border:0;border-radius:7px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:500;padding:4px 10px}
+.csug{display:flex;align-items:center;gap:6px;margin:8px 4px 0;font-size:11.5px;line-height:16px;color:var(--mute)}
+.csug i{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+/* gutter marks: changed since last commit */
+pre.src div.gadd::after,pre.src div.gmod::after{content:'';position:absolute;left:46px;top:7px;bottom:7px;width:2px;border-radius:1px}
+pre.src div.gadd::after{background:var(--ok);opacity:.55}
+pre.src div.gmod::after{background:var(--warn);opacity:.55}
+/* your bubble: a soft blue tint, plan and mentor */
+:root{--you:#e9eef9}
+html[data-mode=dark]{--you:#222838}
+.u,.pthread .u,.mentor .u.you{background:var(--you)}
+.mentor .u.you .ref{background:transparent;border-color:rgba(42,68,224,.2)}
+/* file tree views */
+.tv{display:inline-flex;margin-left:8px;padding:2px;border-radius:7px;background:var(--sunk)}
+.tv button{border:0;background:none;padding:1px 7px;border-radius:5px;font-size:11px;line-height:16px;color:var(--mute)}
+.tv button.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.fth{flex-wrap:nowrap}.fth b{white-space:nowrap}
+.fth .branch{padding:2px 4px}
+.fth{flex-wrap:wrap;row-gap:8px}.fth .tv{order:3;flex:1 0 100%;display:flex;margin:0 8px 0 0}.fth span.tv{margin-left:0;font:inherit}.tv button{flex:1;padding:2px 7px}
+.ftl.msv{display:none}
+.ftree.mview #tvF{display:none}.ftree.mview #tvM{display:block}
+.ftl .grp{font-size:11px;font-weight:500;color:var(--mute);padding:10px 8px 4px;cursor:default}
+.ftl .grp:hover{background:none}
+.ftl .grp:first-child{padding-top:2px}
+/* quiet changes line */
+.chg{display:none}
+.chg2{display:flex;align-items:center;gap:8px;margin:0;padding:10px 16px;border:0;border-top:1px solid var(--line);background:none;font-size:12px;color:var(--sub);text-align:left}
+.chg2:hover{background:var(--hover);color:var(--ink)}
+.chg2 .cd{width:6px;height:6px;border-radius:50%;background:var(--warn);opacity:.7}
+.chg2 .ln{display:flex;gap:6px;font:11px var(--mono)}
+.chg2 .p{font-style:normal;color:var(--ok);opacity:.8}.chg2 .n{font-style:normal;color:var(--err);opacity:.8}
+.chg2 .cm{margin-left:auto;color:var(--mute)}
+.chg2:hover .cm{color:var(--accent-fg)}
+/* commit page */
+.sheet.commit{top:48px;left:50%;width:min(760px,calc(100% - 48px));max-height:calc(100% - 96px);border-radius:16px;transform:translate(-50%,8px);display:flex;flex-direction:column;overflow:hidden;z-index:8}
+.sheet.commit.on{transform:translate(-50%,0)!important}
+.commit .ch{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 20px;border-bottom:1px solid var(--line)}
+.commit .ch b{font-weight:600}.commit .mono{font-family:var(--mono);font-weight:500}
+.commit .ch .muted{font:12px var(--mono);color:var(--mute)}
+.commit .ch .tib{margin-left:auto}
+.cbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:0;overflow:auto}
+.cfiles{padding:16px 20px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.cfiles label{display:flex;align-items:center;gap:10px;padding:6px 8px;margin:0 -8px;border-radius:8px;font-size:13px;cursor:pointer}
+.cfiles label:hover{background:var(--hover)}
+.cfiles input{accent-color:var(--accent);margin:0}
+.cfiles em{font:normal 500 11px var(--mono)}.cfiles em.m{color:var(--warn)}.cfiles em.a{color:var(--ok)}
+.cfiles span{margin-left:auto;display:flex;gap:6px;font:11px var(--mono)}
+.cfiles .p{font-style:normal;color:var(--ok)}.cfiles .n{font-style:normal;color:var(--err)}
+.udiff.small{margin-top:12px;font-size:11.5px;line-height:18px}
+.udiff .h{color:var(--mute);padding-bottom:4px}
+.cmsg{padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+.cmsg .over{margin:0}
+.cmsg textarea{width:100%;border:1px solid var(--line2);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:14px;line-height:20px;resize:vertical;outline:0}
+.cmsg textarea:focus{border-color:var(--faint)}
+.cwarn{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:18px;color:var(--sub);padding:8px 10px;border-radius:8px;background:rgba(165,96,15,.07)}
+.cwarn span{color:var(--warn);font-weight:700}
+.cact{display:flex;justify-content:flex-end;gap:8px;margin-top:auto;padding-top:8px}
+@media(max-width:760px){.cbody{grid-template-columns:1fr}.cfiles{border-right:0;border-bottom:1px solid var(--line)}}
+
+.mentor .mh{display:none}
+.sheet.mentor .mb{padding-top:12px}
+.mf .crow .mstat{margin-left:auto;margin-right:8px}
+.mf .crow .send{margin-left:0}
+/* project page, full screen: road · now · manager */
+.pj{min-height:100%;display:grid;grid-template-columns:280px minmax(0,1fr) 360px}
+.pjl,.pjr{padding:40px 24px;display:flex;flex-direction:column;gap:12px}
+.pjl{border-right:1px solid var(--line)}
+.pjr{border-left:1px solid var(--line)}
+.pjl .over,.pjr .over{margin:16px 0 0;font-size:12px;color:var(--mute);font-weight:500}
+.pjl .over:first-child,.pjr .over:first-child{margin-top:0}
+.pjc{padding:64px clamp(32px,6vw,96px) 48px;max-width:820px;width:100%;justify-self:center}
+.pjgo{display:flex;align-items:center;gap:16px;margin:-16px 0 48px}
+.pjgo .kb{font-size:12px;color:var(--mute)}
+.road{list-style:none;margin:0;padding:0;position:relative}
+.road li{display:flex;gap:12px;padding:8px 0;position:relative}
+.road li:not(:last-child)::before{content:'';position:absolute;left:7px;top:28px;bottom:-6px;width:1.5px;background:var(--line2)}
+.road li.done:not(:last-child)::before{background:var(--accent)}
+.road .rd{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line2);flex:none;margin-top:2px;position:relative;overflow:hidden;background:var(--bg)}
+.road .done .rd{background:var(--accent);border-color:var(--accent)}
+.road .done .rd::after{content:'';position:absolute;left:4px;top:4px;width:5px;height:2.5px;border-left:1.5px solid #fff;border-bottom:1.5px solid #fff;transform:rotate(-45deg)}
+.road .cur .rd{border-color:var(--accent)}
+.road .cur .rd i{position:absolute;inset:2px;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--p)*360deg),transparent 0)}
+.road b{display:block;font-weight:500;font-size:14px;line-height:20px}
+.road li:not(.cur):not(.done) b{color:var(--sub);font-weight:400}
+.road .done b{color:var(--mute);font-weight:400}
+.road small{font-size:12px;color:var(--mute)}
+.road .cur{background:var(--hover);margin:0 -12px;padding:8px 12px;border-radius:10px}
+.road .cur:not(:last-child)::before{left:19px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;font-size:13px}
+.facts dt{color:var(--mute)}.facts dd{margin:0;text-align:right;color:var(--sub)}
+.okc{color:var(--ok)}.errc{color:var(--err)}
+.todo .tag2{font-size:11px;line-height:16px;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent-fg)}
+.todo.nx{font-weight:500}
+.todo .tag+small,.todo .tag2+small{margin-left:auto}
+.addt{border:0;background:none;padding:12px 0;font-size:13px;color:var(--mute);text-align:left}
+.addt:hover{color:var(--ink)}
+.brief p{margin:0;font-size:14px;line-height:22px;color:var(--ink)}
+.need{list-style:none;margin:0;padding:0}
+.need li{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:18px}
+.need li div{flex:1}.need small{display:block;color:var(--mute);font-size:12px;font-family:var(--mono)}
+.need a{color:var(--accent-fg);text-decoration:none;font-size:12px}
+.nd{width:6px;height:6px;border-radius:50%;background:var(--faint);margin-top:6px;flex:none}
+.nd.err{background:var(--err)}.nd.warn{background:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{font:12px var(--mono);padding:3px 8px;border-radius:6px;background:var(--sunk);color:var(--sub)}
+.chips .new{background:var(--mark);color:var(--ink)}
+.act{list-style:none;margin:0;padding:0}
+.act li{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px;color:var(--sub)}
+.act i{width:5px;height:5px;border-radius:50%;background:var(--line2)}
+.act small{margin-left:auto;color:var(--mute);font-size:12px}
+.pjc h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.pjc .lead{color:var(--sub);font-size:16px;line-height:24px;margin:0 0 32px}
+.pjc>.over{font-size:12px;color:var(--mute);margin:0 0 12px}
+.pjgo{margin:0 0 48px}
+/* where the project stands */
+.stand{margin:0 0 48px}
+.sth{display:flex;align-items:baseline;justify-content:space-between;padding-bottom:8px}
+.sth .over{margin:0;font-size:12px;color:var(--mute)}
+.sth span{font-size:12px;color:var(--mute)}
+.stbar{display:flex;gap:3px;height:6px;margin-bottom:20px}
+.stbar i{border-radius:3px}
+.stbar .d{background:var(--accent)}.stbar .w{background:var(--accent);opacity:.4}.stbar .m{background:var(--line2)}
+.stcols{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.stl{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:13px;font-weight:500}
+.sdot{width:8px;height:8px;border-radius:50%;box-sizing:border-box}
+.sdot.sd{background:var(--accent)}.sdot.sm{background:none;border:1.5px solid var(--faint)}
+.stcols ul{list-style:none;margin:0;padding:0}
+.stcols li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:20px}
+.stcols>div:first-child li{color:var(--sub)}
+.stcols li small{margin-left:auto;font:11px var(--mono);color:var(--faint)}
+.stcols li em{white-space:nowrap;font-style:normal;font-size:11px;line-height:16px;padding:1px 8px;border-radius:999px}
+.stcols li.w em{background:var(--accent-soft);color:var(--accent-fg)}
+.stcols li.e em{background:color-mix(in srgb,var(--err) 12%,transparent);color:var(--err)}
+
+
+
+/* ticket */
+.todo[data-tk]{cursor:pointer}.todo[data-tk]:hover{color:var(--accent-fg)}
+.newt{display:none;align-items:center;gap:8px;padding:8px 12px;margin-top:8px;border:1px solid var(--line2);border-radius:10px;background:var(--surface)}
+.newt input{flex:1;border:0;background:none;outline:0;font:inherit;font-size:14px;color:var(--ink)}
+.newt .kb{font-size:12px;color:var(--mute)}
+.newt.on{display:flex}.addt.off{display:none}
+.sheet.ticket{top:32px;left:50%;width:min(1000px,calc(100% - 48px));max-height:calc(100% - 64px);border-radius:16px;transform:translate(-50%,8px);display:flex;flex-direction:column;overflow:hidden;z-index:8}
+.sheet.ticket.on{transform:translate(-50%,0)!important}
+.tkh{display:flex;align-items:center;gap:12px;padding:16px 12px 12px 24px}
+.tkh b{font-size:16px;font-weight:600}
+.tkid{font:12px var(--mono);color:var(--mute)}
+.tkst{font-size:11px;line-height:16px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent-fg)}
+.tkh .muted{font-size:12px;color:var(--mute)}
+.tkh .tib{margin-left:auto}
+.flow{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);margin:0;padding:8px 24px 16px;border-bottom:1px solid var(--line);counter-reset:f}
+.flow li{position:relative;display:flex;flex-direction:column;gap:2px;padding-top:16px;font-size:13px;font-weight:500;color:var(--mute)}
+.flow li::before{content:'';position:absolute;top:4px;left:0;right:0;height:2px;background:var(--line2)}
+.flow li i{position:absolute;top:0;left:0;width:10px;height:10px;border-radius:50%;background:var(--surface);border:1.5px solid var(--line2);box-sizing:border-box;z-index:1}
+.flow li.d::before{background:var(--accent)}.flow li.d i{background:var(--accent);border-color:var(--accent)}
+.flow li.fc::before{background:linear-gradient(90deg,var(--accent) 50%,var(--line2) 50%)}.flow li.fc i{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.flow li.d,.flow li.fc{color:var(--ink);font-style:normal}
+.flow small{font-size:12px;font-weight:400;color:var(--mute)}
+.tkb{display:grid;grid-template-columns:minmax(0,1fr) 360px;overflow:auto;flex:1}
+.tkm{padding:20px 24px 24px;border-right:1px solid var(--line)}
+.tks{padding:20px 24px 24px;background:var(--bg)}
+.ticket .over{margin:20px 0 8px;font-size:12px;color:var(--mute);font-weight:500}
+.ticket .over:first-child{margin-top:0}
+.tkw{margin:0;font-size:15px;line-height:24px}
+.dw,.stp,.fx,.lk{list-style:none;margin:0;padding:0}
+.dw li,.stp li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:20px;flex-wrap:wrap}
+.dw li::before{content:'';width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line2);box-sizing:border-box;flex:none}
+.dw li.ok::before{background:var(--ok);border-color:var(--ok)}
+.dw li.bad::before{border-color:var(--err)}
+.dw small{margin-left:auto;font:11px var(--mono);color:var(--mute)}
+.dw li.bad small{color:var(--err)}
+.stp{counter-reset:s}
+.stp li{counter-increment:s}
+.stp li::before{content:counter(s);width:20px;height:20px;border-radius:6px;background:var(--sunk);display:grid;place-items:center;font:11px var(--mono);color:var(--mute);flex:none}
+.stp li.ok{color:var(--mute)}.stp li.ok::before{content:'✓';background:var(--accent-soft);color:var(--accent-fg)}
+.stp li.cur{font-weight:500}.stp li.cur::before{background:var(--accent);color:#fff}
+.stp .tag{margin-left:auto;font-size:12px;line-height:16px;padding:2px 8px;border-radius:999px;background:var(--mark);font-weight:400}
+.fx{position:relative;padding-left:20px}
+.fx::before{content:'';position:absolute;left:7px;top:22px;bottom:25px;width:1.5px;background:var(--line2)}
+.fx li{position:relative;display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13px;line-height:18px}
+.fx li::before{content:'';position:absolute;left:-13px;top:50%;width:10px;height:1.5px;background:var(--line2)}
+.fx li.hub{margin-left:-20px;padding-left:0}.fx li.hub::before{display:none}
+.fx li.hub div{font-weight:600}
+.fx .fi{width:16px;height:16px;border-radius:4px;background:var(--sunk);display:grid;place-items:center;font:600 8px var(--mono);color:var(--mute);flex:none;position:relative;z-index:1}
+.fx li.hub .fi{background:var(--accent);color:#fff}
+.fx div{flex:1}.fx small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.fx em{font:11px var(--mono);font-style:normal;color:var(--mute)}
+.fx em.p{color:var(--ok)}.fx em.w{color:var(--warn)}.fx em.e{color:var(--err)}
+.fx li.nt{color:var(--sub)}
+.lk li{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px}
+.lk span{width:64px;font-size:12px;color:var(--mute)}
+.lk em{margin-left:auto;font-style:normal;font-size:12px}.lk small{margin-left:auto;font:11px var(--mono);color:var(--faint)}
+.tkf{display:flex;align-items:center;gap:8px;padding:12px 16px 12px 24px;border-top:1px solid var(--line)}
+.tkf .muted{margin-right:auto;font-size:12px;color:var(--mute)}
+
+/* two zones: milestone rail + one wide main */
+.pj{grid-template-columns:280px minmax(0,1fr)}
+.pjc{max-width:1120px;padding:48px clamp(32px,5vw,72px) 64px;justify-self:stretch;margin:0 auto}
+.pjtop{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:48px;align-items:end;margin-bottom:40px}
+.pjtop .pjgo{margin:0}
+.pjbrief{padding:16px 20px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.pjbrief .over,.pjneed .over,.pjside .over,.pjgrid .over{margin:0 0 8px;font-size:12px;color:var(--mute);font-weight:500}
+.pjneed{margin-bottom:40px}
+.pjneed .need{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pjneed .need li{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:none}
+.pjgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:48px}
+.pjgrid .sect>.over{padding-bottom:8px;border-bottom:1px solid var(--line2);margin:0}
+.pjside .sect{margin-bottom:32px}
+.pjside .chips,.pjside .act{margin-top:12px}
+.pjside .notes{font-size:15px;line-height:26px}
+.pjl{position:sticky;top:0;align-self:start;border-right:0}
+.pjc{max-width:none;margin:0;border-left:1px solid var(--line);padding:48px max(40px,calc((100% - 1000px)/2)) 64px}
+@media(max-width:1100px){.pjtop,.pjgrid{grid-template-columns:1fr}.pjneed .need{grid-template-columns:1fr}}
+
+/* closing: wrap-up with report, docs, ship, next */
+.cl .checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0}
+.cl .checks li{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13px;color:var(--sub);border:0}
+.cl .checks small{margin-left:auto;font-size:12px;color:var(--mute)}
+.toc{display:flex;flex-direction:column}
+.toc a{padding:6px 0;font-size:13px;color:var(--sub);text-decoration:none}
+.toc a:hover{color:var(--ink)}
+.clstats{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line2);border-bottom:1px solid var(--line);margin-bottom:48px}
+.clstats div{padding:16px 0}
+.clstats div+div{padding-left:20px;border-left:1px solid var(--line)}
+.clstats b{display:block;font:400 28px/36px var(--serif)}
+.clstats small{font-size:12px;color:var(--mute)}
+.clsec{margin-bottom:56px;scroll-margin-top:24px}
+.clh{display:flex;align-items:baseline;gap:12px;padding-bottom:8px;border-bottom:1px solid var(--line2);margin-bottom:20px}
+.clh .over{margin:0;font-size:12px;font-weight:500;color:var(--ink)}
+.clh span{font-size:12px;color:var(--mute)}
+.journey{list-style:none;margin:0 0 32px;padding:0;display:grid;grid-template-columns:repeat(4,1fr)}
+.journey li{position:relative;padding-top:20px;display:flex;flex-direction:column;gap:2px}
+.journey li::before{content:'';position:absolute;top:5px;left:0;right:0;height:2px;background:var(--accent)}
+.journey li:last-child::before{right:auto;width:12px}
+.journey i{position:absolute;top:0;left:0;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--bg)}
+.journey b{font-size:14px;font-weight:500}.journey small{font-size:12px;color:var(--mute)}
+.clgrid{display:grid;grid-template-columns:1fr 1fr;gap:48px}
+.cl .sub{margin:0 0 8px;font-size:13px;font-weight:500}
+.clist{margin:0;padding:0;list-style:none}
+.clist li{padding:8px 0 8px 18px;border-bottom:1px solid var(--line);font-size:14px;position:relative}
+.clist li::before{content:'';position:absolute;left:2px;top:15px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.skills{margin:0;padding:0;list-style:none}
+.skills li{display:grid;grid-template-columns:120px 1fr;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.skills em{height:6px;border-radius:3px;background:var(--sunk);position:relative;overflow:hidden}
+.skills i{position:absolute;inset:0;background:linear-gradient(90deg,var(--line2) 0 calc(var(--a)*100%),var(--accent) calc(var(--a)*100%) calc(var(--b)*100%),transparent 0)}
+.legend{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12px;color:var(--mute)}
+.legend i{width:10px;height:4px;border-radius:2px;display:inline-block}.legend i.a{background:var(--line2)}.legend i.b{background:var(--accent);margin-left:8px}
+.docs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.docs li{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.docs .fi{width:28px;height:28px;border-radius:8px;background:var(--sunk);display:grid;place-items:center;font:600 10px var(--mono);color:var(--mute);flex:none}
+.docs div{flex:1;min-width:0}.docs b{display:block;font-weight:500;font-size:14px}.docs small{font-size:12px;color:var(--mute)}
+.docs em{font-style:normal;font-size:12px;color:var(--mute)}
+.docs a{font-size:12px;color:var(--accent-fg);text-decoration:none}
+.ship{list-style:none;margin:0;padding:0}
+.ship li{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ship label{display:flex;align-items:center;gap:12px;cursor:pointer}
+.ship input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.ship small{margin-left:auto;font-size:12px;color:var(--mute)}
+.nexts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nexts a{display:flex;flex-direction:column;gap:4px;padding:16px 20px;border-radius:12px;border:1px solid var(--line);text-decoration:none;color:var(--ink);transition:border-color .15s}
+.nexts a:hover{border-color:var(--faint)}
+.nexts b{font:400 20px/28px var(--serif)}.nexts small{font-size:13px;color:var(--sub);line-height:20px}
+.nexts i{font-style:normal;font-size:13px;color:var(--accent-fg);margin-top:8px}
+@media(max-width:1100px){.clgrid,.docs,.nexts{grid-template-columns:1fr}.clstats{grid-template-columns:repeat(3,1fr)}}
+
+/* header as the app's navigation and status */
+.hd2{height:44px;grid-template-columns:1fr minmax(240px,400px) 1fr;gap:16px;border-bottom:1px solid var(--line)}
+.hl{display:flex;align-items:center;gap:16px;min-width:0}
+.hd2 .where{gap:12px}
+.hd2 #wfile{display:none}
+.psw{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:4px 6px 4px 8px;border-radius:8px;font-size:13px;color:var(--ink)}
+.psw:hover{background:var(--hover)}
+.psw svg{width:14px;height:14px;fill:none;stroke:var(--mute);stroke-width:1.4}
+.hnav{display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--sunk)}
+.hnav a{padding:3px 10px;border-radius:7px;font-size:12px;line-height:18px;color:var(--mute);text-decoration:none}
+.hnav a:hover{color:var(--ink)}
+.hnav a.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.qs{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px 0 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--mute);font-size:12px;width:100%;transition:border-color .15s,opacity .3s}
+.qs:hover{border-color:var(--line2);color:var(--sub)}
+.qs svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;flex:none}
+.qs span{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qs kbd{font:11px var(--sans);padding:1px 5px;border-radius:5px;background:var(--sunk);color:var(--mute)}
+.hd2 .tright{gap:6px}
+.hd2 .ms{margin:0}
+.tst{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;font-size:12px;color:var(--err);text-decoration:none}
+.tst:hover{background:var(--hover)}
+.tst i{width:6px;height:6px;border-radius:50%;background:var(--err)}
+.ibtn.run{padding:0;width:28px;justify-content:center}
+.ibtn.run svg{fill:var(--ok);stroke:none;width:12px;height:12px}
+.hsep{width:1px;height:16px;background:var(--line2);margin:0 2px}
+.hd2 [data-hide]{display:none!important}
+.hd2.bare{border-bottom-color:transparent}
+/* header v3: stage label in planning, joined run/tests, icon mentor with a fading note */
+.hstage{font-size:12px;color:var(--mute);padding-left:4px}
+.rungrp{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);height:28px;overflow:hidden}
+.rg{display:inline-flex;align-items:center;gap:6px;height:100%;padding:0 10px;border:0;background:none;font-size:12px;color:var(--sub);text-decoration:none}
+.rg:hover{background:var(--hover);color:var(--ink)}
+.rg+.rg{border-left:1px solid var(--line)}
+.rg svg{width:13px;height:13px;flex:none}
+.rg.run svg{fill:var(--ok);stroke:none}
+.rg.tst svg{fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}
+.rg.tst i{width:6px;height:6px;border-radius:50%;background:var(--err)}
+.ibtn.mic{width:32px;padding:0;justify-content:center}
+.ibtn.mic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.3}
+.ibtn.mic .spk{fill:var(--accent-fg);stroke:none}
+.ibtn.mic .pip{position:absolute;top:4px;right:4px;margin:0;width:6px;height:6px;box-shadow:0 0 0 2px var(--bg)}
+.mwrap{position:relative}
+.mtoast{position:absolute;top:calc(100% + 8px);right:0;white-space:nowrap;padding:6px 10px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:12px;opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .4s,transform .4s var(--ease);z-index:20}
+.mtoast::before{content:'';position:absolute;top:-4px;right:12px;width:8px;height:8px;background:inherit;transform:rotate(45deg);border-radius:1px}
+.mtoast.on{opacity:1;transform:none;pointer-events:auto;cursor:pointer}
+.hd2 .tright{gap:8px}
+.hd2{z-index:30}
+
+@media(max-width:1100px){.qs span{display:none}.hd2{grid-template-columns:1fr auto 1fr}.qs{width:auto}}
+
+@media(max-width:760px){.pick,.learned{grid-template-columns:1fr}.where .ms,.keys{display:none}.title{grid-template-columns:auto 1fr auto}.where{justify-self:center}pre.src{font-size:12px}pre.src div::before{width:24px;margin-right:12px}.file{padding-left:36px}.code{padding:16px 12px 96px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<nav class="demo" id="demo" aria-label="Mockup screens">
+  <a href="#start">Start</a><a href="#plan">Plan</a><a href="#code">Code</a><a href="#mentor">Mentor</a><a href="#terminal">Terminal</a><a href="#files">Files</a><a href="#project">Project</a><a href="#close">Close</a>
+  <i></i>
+  <button data-m="light">Light</button><button data-m="dark">Dark</button>
+</nav>
+
+<div class="win" id="win">
+  <header class="title hd2">
+    <div class="hl">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="where" id="where">
+        <button class="psw" title="Switch project"><b>habit-tracker</b><svg viewBox="0 0 16 16"><path d="M5 6.5l3 3 3-3"/></svg></button><span id="wfile">habits.py</span>
+        <span class="hstage" id="hstage">Planning</span><nav class="hnav" id="hnav"><a href="#code" data-v="code">Code</a><a href="#project" data-v="project">Project</a></nav>
+      </div>
+    </div>
+    <button class="qs" id="qs" title="Quick open (⌘P)"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25"/><path d="M10.2 10.2L13 13"/></svg><span>Search files, run a command, ask</span><kbd>⌘P</kbd></button>
+    <div class="tright">
+      <button class="ms" id="msBtn" title="Project (⌘M)"><span class="segs"><i><b data-w="100"></b></i><i><b data-w="40"></b></i><i><b data-w="0"></b></i><i><b data-w="0"></b></i></span>2 of 4</button>
+      <div class="rungrp" id="rungrp">
+        <button class="rg run" id="hRun" title="Run habits.py (⌘R)"><svg viewBox="0 0 16 16"><path d="M5.5 4v8l6-4z"/></svg>Run</button>
+        <a class="rg tst" id="tst" href="#terminal" title="Tests: 4 passed, 1 failed"><svg viewBox="0 0 16 16"><path d="M6 2.5h4M6.5 2.5v4L3.5 12a1 1 0 0 0 .9 1.5h7.2a1 1 0 0 0 .9-1.5L9.5 6.5v-4"/></svg>4/5<i></i></a>
+      </div>
+      <span class="hsep"></span>
+      <div class="mwrap">
+        <button class="ibtn mic" id="tMentor" title="Mentor (⌘J)" aria-label="Mentor"><svg viewBox="0 0 16 16"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5v5a1.5 1.5 0 0 1-1.5 1.5H7l-3 2.5V11h.5"/><path d="M8 5.2l.5 1.3 1.3.5-1.3.5L8 8.8l-.5-1.3-1.3-.5 1.3-.5z" class="spk"/></svg><span class="pip" id="pip"></span></button>
+        <div class="mtoast" id="mtoast">New idea for line 8</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+
+    <!-- START: one question first, new or existing -->
+    <section class="view" id="v-start">
+      <div class="start2">
+        <canvas class="art" id="art" aria-hidden="true"></canvas>
+        <div class="veil"></div>
+        <div class="hello">
+          <div class="logo rise"><i></i></div>
+          <h1 class="rise" style="--i:1"><span id="greet">Good evening</span>.</h1>
+          <p class="lead rise" style="--i:2">Every program starts as a few lines.<br>What would you like to work on?</p>
+          <p class="models rise" style="--i:3"><span><span class="dot"></span>Completions · 1.5B on this Mac</span><span><span class="dot"></span>Mentor · 32B on GPU box</span></p>
+        </div>
+        <div class="corner">
+          <div class="more" id="moreNew"><div><div class="panel">
+            <div class="nstep on" id="ns1">
+              <p class="over">Step 1 of 2 · Where should it live?</p>
+              <label class="fld"><span>Name</span><input id="pname" value="habit-tracker" spellcheck="false"></label>
+              <div class="fld"><span>Location</span><b class="path">~/Projects</b><button class="btn ghost sm">Choose…</button></div>
+              <div class="fld"><span>Environment</span><span class="envs" id="envs" role="group" aria-label="Environment"><button class="on" data-e="venv">venv + pip</button><button data-e="conda">Conda</button><button data-e="existing">Existing</button></span><span></span></div>
+              <div class="fld"><span>Python</span><span class="envd" id="envd"><select id="pyv" aria-label="Python version"><option>3.12</option><option>3.11</option><option>3.13</option></select><small id="envhint">new .venv inside the project</small></span><span></span></div>
+              <p class="made" id="pmade">Creates <code id="ppath">~/Projects/habit-tracker</code> with a <b id="envname">.venv</b> on Python 3.12, and git.</p>
+              <a class="btn pri cont" id="toIdea" href="#plan">Continue to planning<span>→</span></a>
+            </div>
+            </div></div></div>
+          <div class="more" id="moreOpen"><div><div class="panel">
+            <div class="recent">
+              <a href="#code"><span>habit-tracker<small>Milestone 2 of 4 · yesterday</small></span><span class="prog"><b data-w="38"></b></span><em>Continue</em></a>
+              <a href="#close"><span>budget-splitter<small>Closed · Nov 12</small></span><span class="prog"><b data-w="100"></b></span><em>View</em></a>
+              <a href="#plan"><span>recipe-scraper<small>Planning · Nov 3</small></span><span class="prog"><b data-w="8"></b></span><em>Continue</em></a>
+            </div>
+            <button class="btn ghost" style="margin-top:8px">Open folder…</button>
+          </div></div></div>
+          <div class="pick rise" style="--i:4">
+            <button class="opt" id="optNew"><span class="ic"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span><b>New project</b><span>Start from an idea. We plan it together.</span><kbd>⌘N</kbd></button>
+            <button class="opt" id="optOpen"><span class="ic"><svg viewBox="0 0 16 16"><path d="M2.5 4.5h4l1.5 1.5h5.5v6h-11z"/></svg></span><b>Existing project</b><span>Continue one, or open a folder.</span><kbd>⌘O</kbd></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAN: the mentor plans with you, in a chat with a live plan card -->
+    <section class="view" id="v-plan">
+      <div class="plan2">
+        <div class="pchat">
+          <p class="over steplab">Step 2 of 2 · Plan <span>~/Projects/habit-tracker</span></p>
+          <div class="pthread" id="pthread"><div class="chat" id="planThread"></div></div>
+          <div class="pdock">
+            <div class="sugg" id="psugg"><button>Make streaks optional</button><button>Add reminders</button><button>Explain milestone 2</button></div>
+            <div class="comp2">
+              <textarea id="planIn" rows="2" placeholder="Describe what you want to build…" aria-label="Reply"></textarea>
+              <div class="crow"><button class="tog" aria-pressed="true"><i></i>Learning mode</button><button class="tog" aria-pressed="false"><i></i>Starter files</button><button class="send" aria-label="Send"><svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></svg></button></div>
+            </div>
+          </div>
+        </div>
+        <div class="pcanvas">
+          <div class="phead">
+            <p class="over">The plan <span class="live" id="plive">listening</span></p>
+            <h2 id="ptitle" class="empty">Your plan will draw itself here as we talk.</h2>
+            <p class="pmeta" id="pmeta"></p>
+          </div>
+          <div class="pbody">
+            <ol class="spine" id="spine"></ol>
+            <div class="playout"><p class="over" id="plab"></p><div class="ptree" id="ptree"></div></div>
+          </div>
+          <a class="tact pstart" id="pstart" href="#code">Start coding <i>→</i></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- CODE: only the code. Everything else is called up. -->
+    <section class="view" id="v-code">
+      <div class="code">
+        <div class="page">
+          <div class="ftabs" id="ftabs" role="tablist">
+            <button class="on" data-f="habits"><span class="fi">py</span>habits.py<i class="mod"></i><b class="x" title="Close">×</b></button>
+            <button data-f="storage"><span class="fi">py</span>storage.py<b class="x" title="Close">×</b></button>
+            <button data-f="test"><span class="fi">py</span>test_habits.py<em class="bad">1</em><b class="x" title="Close">×</b></button>
+            <span class="crumbs">habit-tracker › <span id="crumbf">habits.py</span> › <b>add_checkin</b></span>
+          </div>
+<pre class="src" id="src"><div><span class="k">import</span> json</div><div><span class="k">from</span> datetime <span class="k">import</span> date</div><div></div><div>HABITS_FILE = <span class="s">"habits.json"</span></div><div></div><div></div><div><span class="k">def</span> load_habits():</div><div id="l8" class="gmod">    <span class="k">with</span> open(HABITS_FILE) <span class="k">as</span> f:</div><div>        <span class="k">return</span> json.load(f)</div><div></div><div></div><div><span class="k">def</span> add_checkin(name):</div><div class="gadd">    <span class="c"># Get all habits, then add today to this one.</span></div><div class="gadd">    habits = load_habits()</div><div class="gadd">    today = date.today().isoformat()</div><div class="cur gadd">    habits[name].<span class="caret"></span><span class="ghost">append(today)</span></div><div></div><div></div></pre>
+<pre class="src alt" id="src-storage"><div><span class="k">import</span> json</div><div><span class="k">from</span> pathlib <span class="k">import</span> Path</div><div></div><div></div><div><span class="k">def</span> save(data, path=<span class="s">"habits.json"</span>):</div><div>    <span class="c"># Dates are stored as text, so JSON can hold them.</span></div><div>    Path(path).write_text(json.dumps(data, indent=<span class="n">2</span>))</div><div></div></pre>
+<pre class="src alt" id="src-test"><div><span class="k">from</span> habits <span class="k">import</span> add_checkin, add_habit</div><div></div><div></div><div><span class="k">def</span> test_checkin_new_habit(tmp_path):</div><div>    add_habit(<span class="s">"read"</span>)</div><div class="flag">    add_checkin(<span class="s">"read"</span>)   <span class="c"># fails: KeyError 'read'</span></div><div></div></pre>
+        </div>
+      </div>
+      <div class="keys" id="keys"><span><kbd>⌘J</kbd>Mentor</span><span><kbd>⌘P</kbd>Files</span><span><kbd>⌘`</kbd>Terminal</span><span><kbd>⌘M</kbd>Project</span></div>
+      <button class="nudge" id="nudge"><span class="nd"></span>Idea for line 8<span class="go">→</span></button>
+    </section>
+
+    <!-- PROJECT: milestones, to-dos and notes -->
+    <section class="view" id="v-project">
+      <div class="pj">
+        <!-- left: the road -->
+        <aside class="pjl">
+          <p class="over">Milestones</p>
+          <ol class="road">
+            <li class="done"><span class="rd"></span><div><b>Add and list habits</b><small>Done · Nov 26</small></div></li>
+            <li class="cur"><span class="rd"><i style="--p:.4"></i></span><div><b>Check in each day</b><small>2 of 5 · about 30 min left</small></div></li>
+            <li><span class="rd"></span><div><b>Show streaks</b><small>3 tasks · new: date math</small></div></li>
+            <li><span class="rd"></span><div><b>Tests and README</b><small>2 tasks</small></div></li>
+          </ol>
+          <p class="over">Project</p>
+          <dl class="facts">
+            <dt>Python</dt><dd>3.12 · venv</dd>
+            <dt>Files</dt><dd>7</dd>
+            <dt>Tests</dt><dd><span class="okc">4 pass</span> · <span class="errc">1 fails</span></dd>
+            <dt>Changes</dt><dd>3 not committed</dd>
+            <dt>Time</dt><dd>2 h 10 min</dd>
+          </dl>
+        </aside>
+
+        <!-- center: now -->
+        <main class="pjc">
+          <div class="pjtop">
+            <div class="pjhead">
+          <p class="over rise">habit-tracker · Milestone 2 of 4</p>
+          <h1 class="rise" style="--i:1">Halfway through the second milestone.</h1>
+          <p class="lead rise" style="--i:2">Next is saving a check-in. About 30 minutes.</p>
+          <div class="pjgo rise" style="--i:3"><a class="btn pri" href="#code">Continue: Save a habit check-in →</a><span class="kb">⌘M back to code</span></div>
+            </div>
+            <div class="pjbrief rise" style="--i:2"><p class="over">From your mentor</p><div class="brief">
+            <p>Good pace. You finished two tasks today and the plan still fits. Before streaks, fix the failing test, because <mark>streaks read the same check-ins</mark>.</p>
+          </div></div>
+          </div>
+          <div class="pjneed rise" style="--i:3"><p class="over">Needs you</p><ul class="need">
+            <li><span class="nd err"></span><div>1 test fails<small>test_checkin_new_habit</small></div><a href="#code">Open</a></li>
+            <li><span class="nd warn"></span><div>3 changes not committed<small>+34 −2 today</small></div><a href="#code">Commit…</a></li>
+            <li><span class="nd"></span><div>Missing habits.json<small>found on line 8</small></div><a href="#code">See</a></li>
+          </ul></div>
+          <div class="stand rise" style="--i:4">
+            <div class="sth"><p class="over">Where the project stands</p><span>5 of 11 done</span></div>
+            <div class="stbar"><i class="d" style="flex:5"></i><i class="w" style="flex:1"></i><i class="m" style="flex:5"></i></div>
+            <div class="stcols">
+              <div>
+                <p class="stl"><span class="sdot sd"></span>Works now</p>
+                <ul>
+                  <li>Add a habit by name<small>M1</small></li>
+                  <li>List all habits<small>M1</small></li>
+                  <li>Save and load habits.json<small>M1</small></li>
+                  <li>Dates stored as text<small>M2</small></li>
+                  <li>4 tests pass<small>tests</small></li>
+                </ul>
+              </div>
+              <div>
+                <p class="stl"><span class="sdot sm"></span>Still missing</p>
+                <ul>
+                  <li class="w">Save a check-in<em>in progress</em><small>M2</small></li>
+                  <li class="e">New habit check-in<em>test fails</em><small>M2</small></li>
+                  <li>First run without habits.json<small>M2</small></li>
+                  <li>Only one check-in per day<small>M2</small></li>
+                  <li>Count and show streaks<small>M3</small></li>
+                  <li>README and full tests<small>M4</small></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+          <div class="pjgrid">
+            <div>
+          <div class="sect rise" style="--i:5">
+            <p class="over">Check in each day</p>
+            <div class="todo done"><span class="bx"></span>Store dates as text<small>storage.py</small></div>
+            <div class="todo done"><span class="bx"></span>Test a check-in<small>tests/</small></div>
+            <div class="todo nx" data-tk="1" tabindex="0"><span class="bx"></span>Save a habit check-in<span class="tag2">next</span><small>habits.py</small></div>
+            <div class="todo"><span class="bx"></span>Handle a missing habits.json<span class="tag">mentor found this</span><small>habits.py:8</small></div>
+            <div class="todo"><span class="bx"></span>Stop two check-ins on one day<small>habits.py</small></div>
+            <button class="addt" id="addT">+ Add a task</button><div class="newt" id="newT"><input placeholder="Describe it in a sentence. The mentor maps the files and steps." aria-label="New task"><span class="kb">↵</span></div>
+          </div>
+            </div>
+            <div class="pjside">
+          <div class="sect rise" style="--i:6">
+            <p class="over">Notes</p>
+            <div class="notes">Dates go in as <code>2026-11-27</code> text, so JSON can store them. Streaks will count back from today.</div>
+          </div>
+              <div class="sect rise" style="--i:7"><p class="over">Learned so far</p><div class="chips"><span>json</span><span>with open</span><span>dicts</span><span>pytest</span><span>date.isoformat</span><span class="new">pathlib</span></div></div>
+              <div class="sect rise" style="--i:8"><p class="over">Activity</p><ol class="act">
+            <li><i></i>Test a check-in<small>commit · 40 min</small></li>
+            <li><i></i>Store dates as text<small>commit · 1 h</small></li>
+            <li><i></i>Milestone 1 done<small>yesterday</small></li>
+          </ol></div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- CLOSE -->
+    <section class="view" id="v-close">
+      <div class="pj cl">
+        <aside class="pjl">
+          <p class="over">Final checks</p>
+          <ul class="checks" id="closeChecks">
+            <li><span class="bx"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg></span>All four milestones<small>4 / 4</small></li>
+            <li><span class="bx"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg></span>Tests pass<small>12</small></li>
+            <li><span class="bx"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg></span>No Ruff problems<small>0</small></li>
+            <li><span class="bx"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg></span>Everything committed<small>main</small></li>
+            <li><span class="bx"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg></span>Large-model review<small>passed</small></li>
+          </ul>
+          <p class="over">On this page</p>
+          <nav class="toc"><a href="#close" data-to="clRep">Report</a><a href="#close" data-to="clDocs">Docs</a><a href="#close" data-to="clShip">Ship it</a><a href="#close" data-to="clNext">What's next</a></nav>
+        </aside>
+
+        <main class="pjc">
+          <div class="pjtop">
+            <div class="pjhead">
+              <p class="over rise">budget-splitter · finished Nov 12</p>
+              <h1 class="rise" style="--i:1">You built budget-splitter.</h1>
+              <p class="lead rise" style="--i:2">Four milestones in nine sessions. You now use <mark>functions</mark>, <mark>dictionaries</mark> and <mark>tests</mark> with confidence.</p>
+              <div class="pjgo rise" style="--i:3"><a class="btn pri" href="#start">Close project</a><button class="btn">Export report</button><a class="btn ghost" href="#code">Keep working</a></div>
+            </div>
+            <div class="pjbrief rise" style="--i:3"><p class="over">From your mentor</p><div class="brief"><p>You started by asking what a dict was. You finished by writing your own tests before the code. Next, try <mark>classes</mark>: your <code>Split</code> logic is ready for one.</p></div></div>
+          </div>
+
+          <div class="clstats rise" style="--i:4">
+            <div><b>412</b><small>lines you wrote</small></div>
+            <div><b>9</b><small>sessions · 6 h 40</small></div>
+            <div><b>12</b><small>tests</small></div>
+            <div><b>23</b><small>commits</small></div>
+            <div><b>3</b><small>hints used</small></div>
+          </div>
+
+          <section class="clsec" id="clRep">
+            <div class="clh"><p class="over">Report</p><span>written by the mentor from your commits and sessions</span></div>
+            <ol class="journey">
+              <li><i></i><b>Enter expenses</b><small>Nov 3 · 2 sessions</small></li>
+              <li><i></i><b>Split fairly</b><small>Nov 5 · 3 sessions · hardest</small></li>
+              <li><i></i><b>Save to file</b><small>Nov 8 · 2 sessions</small></li>
+              <li><i></i><b>Tests and README</b><small>Nov 12 · 2 sessions</small></li>
+            </ol>
+            <div class="clgrid">
+              <div>
+                <p class="sub">What you built</p>
+                <ul class="clist">
+                  <li>Add people and shared expenses</li>
+                  <li>Split by equal share or by percent</li>
+                  <li>Show who owes whom, in the fewest payments</li>
+                  <li>Save and load a trip as JSON</li>
+                  <li>12 tests, including rounding to the cent</li>
+                </ul>
+              </div>
+              <div>
+                <p class="sub">What you learned</p>
+                <ul class="skills">
+                  <li><span>Functions</span><em><i style="--a:.2;--b:.85"></i></em></li>
+                  <li><span>Dictionaries</span><em><i style="--a:.1;--b:.8"></i></em></li>
+                  <li><span>pytest</span><em><i style="--a:0;--b:.7"></i></em></li>
+                  <li><span>JSON files</span><em><i style="--a:.3;--b:.75"></i></em></li>
+                  <li><span>Rounding money</span><em><i style="--a:0;--b:.55"></i></em></li>
+                </ul>
+                <p class="legend"><i class="a"></i>at the start <i class="b"></i>now</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="clsec" id="clDocs">
+            <div class="clh"><p class="over">Docs</p><span>drafted by the mentor, edited by you</span></div>
+            <ul class="docs">
+              <li><span class="fi">md</span><div><b>README.md</b><small>How to install, run and test it</small></div><em class="okc">reviewed</em><a href="#close">Open</a></li>
+              <li><span class="fi">md</span><div><b>docs/how-it-works.md</b><small>The split algorithm, with a diagram</small></div><em class="okc">reviewed</em><a href="#close">Open</a></li>
+              <li><span class="fi">md</span><div><b>CHANGELOG.md</b><small>From your 23 commits, grouped by milestone</small></div><em>draft</em><a href="#close">Review</a></li>
+              <li><span class="fi">md</span><div><b>Learning journal</b><small>Your questions and what clicked</small></div><em>private</em><a href="#close">Open</a></li>
+            </ul>
+          </section>
+
+          <section class="clsec" id="clShip">
+            <div class="clh"><p class="over">Ship it</p><span>all optional</span></div>
+            <ul class="ship">
+              <li><label><input type="checkbox" checked> Tag this version <code>v1.0</code></label></li>
+              <li><label><input type="checkbox"> Push to GitHub<small>asks before it pushes</small></label></li>
+              <li><label><input type="checkbox" checked> Save a zip with the code and docs</label></li>
+              <li><label><input type="checkbox" checked> Add to your portfolio on the start screen</label></li>
+            </ul>
+          </section>
+
+          <section class="clsec" id="clNext">
+            <div class="clh"><p class="over">What's next</p><span>ideas from the mentor</span></div>
+            <div class="nexts">
+              <a href="#plan"><b>budget-splitter v2</b><small>Currencies and a small web page. Teaches classes and Flask.</small><i>Plan it →</i></a>
+              <a href="#plan"><b>A new project</b><small>Something that uses classes, the next step for you.</small><i>Start →</i></a>
+            </div>
+          </section>
+        </main>
+      </div>
+    </section>
+
+    <!-- called-up layers -->
+
+    <aside class="sheet ftree" id="ftree" aria-label="Files">
+      <div class="fth"><b>habit-tracker</b><span class="tv" id="tv"><button class="on" data-v="f" title="Folders">Folders</button><button data-v="m" title="By milestone">Milestones</button></span><button class="branch" title="Switch branch"><svg viewBox="0 0 16 16"><circle cx="5" cy="4" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="11" cy="6" r="1.5"/><path d="M5 5.5v5M11 7.5c0 2.5-6 2-6 3"/></svg>main<span>↑1</span></button></div>
+      <ul class="ftl" id="tvF">
+        <li class="dir"><span class="car">▾</span>tests<i class="gd"></i></li>
+        <li class="in g-a"><span class="fi">py</span>test_habits.py<em>A</em></li>
+        <li><span class="fi">py</span>main.py</li>
+        <li class="sel g-m"><span class="fi">py</span>habits.py<em>M</em></li>
+        <li class="g-m"><span class="fi">py</span>storage.py<em>M</em></li>
+        <li class="later"><span class="fi">py</span>streaks.py<small>later</small></li>
+        <li class="g-u"><span class="fi">md</span>PLAN.md<em>U</em></li>
+        <li><span class="fi">md</span>README.md</li>
+        <li class="ign"><span class="fi">··</span>.venv</li>
+      </ul>
+      <ul class="ftl msv" id="tvM">
+        <li class="grp">Now · Check in each day</li>
+        <li class="sel g-m"><span class="fi">py</span>habits.py<em>M</em></li>
+        <li class="g-m"><span class="fi">py</span>storage.py<em>M</em></li>
+        <li class="g-a"><span class="fi">py</span>tests/test_habits.py<em>A</em></li>
+        <li class="grp">Done · Add and list habits</li>
+        <li><span class="fi">py</span>main.py</li>
+        <li class="grp">Later</li>
+        <li class="later"><span class="fi">py</span>streaks.py<small>M3</small></li>
+        <li class="later"><span class="fi">md</span>README.md<small>M4</small></li>
+      </ul>
+      <button class="chg2" id="openCommit"><span class="cd"></span>3 changes<span class="ln"><i class="p">+34</i><i class="n">−2</i></span><span class="cm">Commit…</span></button>
+    </aside>
+
+    <footer class="sbar" id="sbar">
+      <button id="tFiles" title="Files (⌘B)"><svg viewBox="0 0 16 16"><path d="M2.5 4.5h4l1.5 1.5h5.5v6h-11z"/></svg>Files</button>
+      <button id="tTerm" title="Terminal (⌘`)"><svg viewBox="0 0 16 16"><path d="M3.5 5l3 3-3 3M8.5 11.5h4"/></svg>Terminal<span class="bad">1 failed</span></button>
+
+      <span class="sp"></span>
+      <span>main</span><button title="Change environment">Python 3.12 (.venv)</button><span>Ln 16, Col 17</span><span>UTF-8</span><span class="lm">Learning mode</span>
+    </footer>
+    <div class="scrim" id="scrim"></div>
+    <div class="sheet ticket" id="ticket" role="dialog" aria-label="Ticket">
+      <div class="tkh">
+        <span class="tkid">T-7</span><b>Save a habit check-in</b><span class="tkst">In progress</span><span class="muted">Check in each day · M2</span>
+        <button class="tib" id="tkClose" aria-label="Close"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+      </div>
+      <ol class="flow">
+        <li class="d"><i></i>Open<small>you wrote it</small></li>
+        <li class="d"><i></i>Planned<small>mentor mapped files</small></li>
+        <li class="fc"><i></i>Coding<small>you, with hints</small></li>
+        <li><i></i>Review<small>large model checks</small></li>
+        <li><i></i>Done<small>tests pass, committed</small></li>
+      </ol>
+      <div class="tkb">
+        <div class="tkm">
+          <p class="over">What</p>
+          <p class="tkw">When I run <code>checkin read</code>, today's date is saved under that habit, so streaks can count it later.</p>
+          <p class="over">Done when</p>
+          <ul class="dw">
+            <li class="ok">A check-in is saved to habits.json</li>
+            <li class="bad">A brand-new habit can be checked in<small>test_checkin_new_habit fails</small></li>
+            <li>Running it twice today keeps one date<small>next ticket, T-9</small></li>
+          </ul>
+          <p class="over">Steps the mentor suggests</p>
+          <ol class="stp">
+            <li class="ok"><span>Write <code>add_checkin(name)</code> in habits.py</span></li>
+            <li class="cur">Start an empty list for a new habit<span class="tag">hint ready</span></li>
+            <li><span>Save through <code>storage.save()</code></span></li>
+            <li>Run the tests, then ask for review</li>
+          </ol>
+        </div>
+        <div class="tks">
+          <p class="over">Files this touches</p>
+          <ul class="fx">
+            <li class="hub"><span class="fi">py</span><div>habits.py<small>you change this</small></div><em class="p">+12</em></li>
+            <li><span class="fi">py</span><div>storage.py<small>called: save(), load()</small></div><em>read</em></li>
+            <li><span class="fi">py</span><div>main.py<small>calls add_checkin()</small></div><em class="w">may change</em></li>
+            <li><span class="fi">py</span><div>tests/test_habits.py<small>checks this ticket</small></div><em class="e">1 fails</em></li>
+            <li class="nt"><span class="fi">{}</span><div>habits.json<small>data it writes</small></div><em>runtime</em></li>
+          </ul>
+          <p class="over">Connected</p>
+          <ul class="lk">
+            <li><span>needs</span>T-5 Store dates as text<em class="okc">done</em></li>
+            <li><span>unblocks</span>T-9 One check-in per day</li>
+            <li><span>unblocks</span>T-11 Count streaks<small>M3</small></li>
+          </ul>
+          <p class="over">You'll learn</p>
+          <div class="chips"><span class="new">dict.setdefault</span><span>KeyError</span></div>
+        </div>
+      </div>
+      <div class="tkf"><span class="muted">Opened by you · planned by the mentor · 40 min ago</span><button class="btn ghost" id="tkAsk">Ask the mentor</button><a class="btn pri" href="#code" id="tkGo">Open in code →</a></div>
+    </div>
+    <div class="sheet commit" id="commit" role="dialog" aria-label="Commit">
+      <div class="ch"><b>Commit to <span class="mono">main</span></b><span class="muted">3 files · +34 −2</span><button class="tib" id="cClose" aria-label="Close"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></div>
+      <div class="cbody">
+        <div class="cfiles">
+          <label><input type="checkbox" checked><em class="m">M</em>habits.py<span><i class="p">+12</i><i class="n">−2</i></span></label>
+          <label><input type="checkbox" checked><em class="m">M</em>storage.py<span><i class="p">+4</i></span></label>
+          <label><input type="checkbox" checked><em class="a">A</em>tests/test_habits.py<span><i class="p">+18</i></span></label>
+<pre class="udiff small"><span class="h">habits.py</span><span class="a">+ def add_checkin(name):</span><span class="a">+     # Get all habits, then add today to this one.</span><span class="a">+     habits = load_habits()</span><span class="a">+     today = date.today().isoformat()</span><span class="a">+     habits[name].append(today)</span></pre>
+        </div>
+        <div class="cmsg">
+          <label class="over" for="cmIn">Message</label>
+          <textarea id="cmIn" rows="3">Save a habit check-in
+
+Adds add_checkin() and a test for it.</textarea>
+          <p class="csug"><i></i>Written by the mentor from your changes. Edit it in your own words.</p>
+          <div class="cwarn"><span>!</span>1 test is failing. You can commit work in progress, or fix it first.</div>
+          <div class="cact"><button class="btn ghost" id="cCancel">Cancel</button><button class="btn pri">Commit 3 files</button></div>
+        </div>
+      </div>
+    </div>
+
+
+    <aside class="sheet mentor" id="mentor" aria-label="Mentor">
+      <div class="mh"><b>Mentor</b><span class="mstat"><i></i>watching habits.py</span><button class="tib" id="mClose" title="Close (⌘J)" aria-label="Close mentor"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></div>
+      <div class="mb" id="mb">
+        <div class="ev"><span class="evi ok"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg></span><span><b>Milestone 1 done</b> · Add and list habits</span><small>2 min</small></div>
+        <ul class="mini" id="m1"><li>Add a habit</li><li>List habits</li><li>Load from JSON</li><li>Tests pass</li></ul>
+        <div class="m"><p>Nice work. Next up is <mark>checking in each day</mark>. While you wrote, I noticed something on line 8.</p></div>
+
+        <div class="sug">
+          <div class="sh"><span>Another way</span><button class="ln">load_habits · line 8</button></div>
+<pre class="udiff"><span class="d">- with open(HABITS_FILE) as f:</span><span class="d">-     return json.load(f)</span><span class="a">+ path = Path(HABITS_FILE)</span><span class="a">+ if not path.exists():</span><span class="a">+     return {}</span><span class="a">+ return json.loads(path.read_text())</span></pre>
+          <p>Yours crashes on the first run, before <code>habits.json</code> exists. This one starts empty.</p>
+          <div class="links"><button class="pri">I'll rewrite it</button><button>Apply</button><button>Not now</button></div>
+        </div>
+
+        <div class="ev"><span class="evi bad">!</span><span><b>pytest</b> · <span class="okc">4 passed</span>, <span class="badc">1 failed</span></span><small>just now</small></div>
+        <div class="u you"><span class="ref">habits.py:16</span>Why does it only fail for a new habit?</div>
+        <div class="m"><p>A new habit has no list yet, so <code>habits[name]</code> raises KeyError. That's what hint 1 is about.</p></div>
+        <div id="mLive"></div>
+      </div>
+      <div class="mf">
+        <div class="comp2"><textarea rows="2" placeholder="Ask about your code…" aria-label="Ask the mentor" style="min-height:52px"></textarea><div class="crow"><button class="tog" aria-pressed="true"><i></i>Include terminal</button><span class="mstat"><i></i>watching habits.py</span><button class="send" aria-label="Send"><svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></svg></button></div></div>
+      </div>
+    </aside>
+
+    <section class="sheet term" id="term" aria-label="Terminal">
+      <div class="th">
+        <span class="ttabs" id="ttabs"><button class="on" data-t="sh">Terminal</button><button data-t="tests">Tests <em class="bad">1</em></button><button data-t="probs">Problems <em>1</em></button></span>
+        <span class="tsess">zsh · .venv</span>
+        <div class="r">
+          <button class="tib" title="Run file (⌘R)" aria-label="Run file"><svg viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z"/></svg></button>
+          <button class="tib" title="Run tests (⌘U)" aria-label="Run tests"><svg viewBox="0 0 16 16"><path d="M6 2.5h4M7 2.5v4l-3.5 6a1 1 0 0 0 .9 1.5h7.2a1 1 0 0 0 .9-1.5L9 6.5v-4"/></svg></button>
+          <button class="tib" title="New terminal" aria-label="New terminal"><svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg></button>
+          <button class="tib" title="Clear" aria-label="Clear"><svg viewBox="0 0 16 16"><path d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8h5l.5-8"/></svg></button>
+          <i class="tsep"></i>
+          <button class="tib" id="tClose" title="Close (⌘`)" aria-label="Close terminal"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+        </div>
+      </div>
+      <div class="tpane on" data-t="sh"><pre><span class="pr">❯</span> pytest -q
+....<span class="bad">F</span>
+<span class="bad">FAILED</span> tests/test_habits.py::test_checkin_new_habit <span class="pr">-</span> KeyError: 'read'
+<span class="ok">4 passed</span>, <span class="bad">1 failed</span> <span class="pr">in 0.21s</span>
+<span class="pr">❯</span> <span class="caret"></span></pre></div>
+      <div class="tpane" data-t="tests"><ul class="tlist"><li><i class="ok">✓</i>test_add_habit<small>0.01s</small></li><li><i class="ok">✓</i>test_list_habits<small>0.01s</small></li><li><i class="ok">✓</i>test_load_empty<small>0.02s</small></li><li><i class="ok">✓</i>test_save_roundtrip<small>0.03s</small></li><li class="fail"><i class="bad">✕</i>test_checkin_new_habit<small>KeyError: 'read' · line 6</small></li></ul></div>
+      <div class="tpane" data-t="probs"><ul class="tlist"><li><i class="warn">!</i>habits.py:16<span>habits[name] may not exist yet</span><small>Ruff · hint</small></li></ul></div>
+      <div class="seen"><span class="nd"></span>Mentor read this run: the missing-list case from hint 2.<button id="toMentor">Ask →</button></div>
+    </section>
+
+    <div class="sheet files" id="files" role="dialog" aria-label="Files">
+      <input placeholder="Go to file or command…" aria-label="Search files">
+      <ul>
+        <li class="sec">Files</li>
+        <li class="sel"><span class="fi">py</span>habits.py<small>editing</small></li>
+        <li><span class="fi">py</span>storage.py</li>
+        <li><span class="fi">py</span>streaks.py<small>milestone 3</small></li>
+        <li><span class="fi">py</span>tests/test_habits.py</li>
+        <li><span class="fi">md</span>PLAN.md</li>
+        <li class="sec">Commands</li>
+        <li><span class="fi">›</span>Run tests<small><kbd>⌘U</kbd></small></li>
+        <li><span class="fi">›</span>Models and settings<small><kbd>⌘,</kbd></small></li>
+      </ul>
+    </div>
+  </main>
+</div>
+<p class="note">Design mockup with sample content. In Code, use the footer, or ⌘B files, ⌘` terminal, ⌘J mentor, ⌘P quick open.</p>
+
+<script>
+// Small helpers. `later` runs a step after a delay and is cancelled when the screen changes.
+const $=id=>document.getElementById(id);
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let timers=[];
+const later=(ms,fn)=>timers.push(setTimeout(fn,calm?0:ms));
+const clearLater=()=>{timers.forEach(clearTimeout);timers=[]};
+
+// Progress bars grow from zero to their data-w value.
+function fill(root){for(const b of root.querySelectorAll('[data-w]')){b.style.width='0';requestAnimationFrame(()=>requestAnimationFrame(()=>b.style.width=b.dataset.w+'%'))}}
+
+// Light and dark. Starts from the viewer's system setting.
+let mode=(()=>{try{return localStorage.getItem('ed2-mode')}catch(e){return null}})()||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+function applyMode(){document.documentElement.dataset.mode=mode;for(const b of document.querySelectorAll('.demo button'))b.classList.toggle('on',b.dataset.m===mode)}
+for(const b of document.querySelectorAll('.demo button'))b.onclick=()=>{mode=b.dataset.m;try{localStorage.setItem('ed2-mode',mode)}catch(e){}applyMode();Art&&Art.redraw()};
+applyMode();
+
+// ---------------------------------------------------------------
+// Welcome concept art. A program writes itself as soft shapes:
+// tokens type in line by line, the blue caret moves, the mentor
+// highlights a line in yellow and links it to a milestone, and the
+// four milestones fill. When all four fill, it fades and starts over.
+// ---------------------------------------------------------------
+const Art=(()=>{
+  const cv=$('art'),cx=cv.getContext('2d');
+  let W=0,H=0,dpr=1,rows=[],ms=[],links=[],t0=0,raf=0,running=false,fade=1,cycle=0;
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  // tiny seeded random so every cycle is different but stable within a cycle
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const LH=28,TH=10,GAP=8,CH=13;
+  const NAMES=['Add and list habits','Check in each day','Show streaks','Tests and README']; // line height, token height, gap, char width
+  function size(){const r=cv.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+  function build(){
+    seed=11+cycle*97;rows=[];links=[];
+    const x0=Math.max(48,W*.08),top=56,n=Math.floor((H*.66-top)/LH);
+    let indent=0,at=0;
+    for(let i=0;i<n;i++){
+      const y=top+i*LH;
+      if(rnd()<.14&&i>0){rows.push({y,x:x0,toks:[]});indent=0;continue}
+      const toks=[];let x=x0+indent*32;
+      const kind=rnd();
+      if(kind<.18){toks.push({w:CH*3,c:'kw'});}                          // keyword first: def, for, if
+      const k=2+Math.floor(rnd()*4);
+      for(let j=0;j<k;j++){const r=rnd();toks.push({w:CH*(2+Math.floor(rnd()*8)),c:r<.12?'str':r<.2?'num':'id'})}
+      if(rnd()<.12)toks.push({w:CH*(8+Math.floor(rnd()*10)),c:'cm'});
+      for(const tk of toks){tk.x=x;tk.at=at;at+=tk.w*4.2+60;x+=tk.w+GAP}
+      rows.push({y,x:x0+indent*32,toks,end:x});
+      indent=kind<.18?Math.min(3,indent+1):(rnd()<.25?Math.max(0,indent-1):indent);
+    }
+    const total=at;
+    // milestones on the right, each one fills at a quarter of the typing
+    const mx=W*.80;ms=[0,1,2,3].map(i=>({name:NAMES[i],x:mx,y:top+40+i*(H*.13),at:total*(i+1)/4.2,r:10}));
+    // the mentor marks a few written lines and links them to the milestone they belong to
+    const full=rows.filter(r=>r.toks.length>2);
+    for(let i=0;i<4;i++){const r=full[Math.floor((i+.5)*full.length/4)];if(r){const last=r.toks[r.toks.length-1];links.push({row:r,m:ms[i],at:last.at+last.w*4.2+300})}}
+    rows.total=total+1800;
+  }
+  const ease=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3);
+  function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
+  function draw(t){
+    const C={ink:css('--ink'),kw:css('--accent'),str:css('--ok'),num:css('--warn'),cm:css('--mute'),mark:css('--mark'),line:css('--line2'),bg:css('--bg'),acc:css('--accent')};
+    cx.clearRect(0,0,W,H);cx.globalAlpha=fade;
+    // faint line numbers
+    cx.fillStyle=C.line;
+    for(const r of rows){const done=r.toks.length&&t>r.toks[0].at;rr(r.x-40,r.y-1,10,2,1);cx.globalAlpha=fade*(done?.9:.35);cx.fill()}
+    cx.globalAlpha=fade;
+    // mentor highlights behind lines
+    for(const l of links){const p=ease((t-l.at)/600);if(p<=0)continue;cx.fillStyle=C.mark;rr(l.row.x-8,l.row.y-10,(l.row.end-l.row.x+16)*p,20,6);cx.fill()}
+    // tokens
+    let caret=null;
+    for(const r of rows)for(const tk of r.toks){
+      const p=ease((t-tk.at)/(tk.w*4.2));if(p<=0)continue;
+      cx.fillStyle=tk.c==='kw'?C.kw:tk.c==='str'?C.str:tk.c==='num'?C.num:tk.c==='cm'?C.cm:C.ink;
+      cx.globalAlpha=fade*(tk.c==='id'?.16:tk.c==='cm'?.18:.55);
+      rr(tk.x,r.y-TH/2,tk.w*p,TH,TH/2);cx.fill();
+      if(p<1||!caret||tk.at>caret.at)caret={x:tk.x+tk.w*p+4,y:r.y,at:tk.at};
+    }
+    cx.globalAlpha=fade;
+    if(caret&&t<rows.total-1200&&Math.floor(t/530)%2===0){cx.fillStyle=C.acc;rr(caret.x,caret.y-9,2,18,1);cx.fill()}
+    // links from highlighted line to milestone: a soft curve that draws itself
+    for(const l of links){const p=ease((t-l.at-300)/900);if(p<=0)continue;
+      const a={x:l.row.end+16,y:l.row.y},b={x:l.m.x-l.m.r-6,y:l.m.y};
+      cx.strokeStyle=C.line;cx.lineWidth=1;cx.setLineDash([2,4]);cx.beginPath();
+      const steps=30;for(let i=0;i<=steps*p;i++){const s=i/steps,mx=(a.x+b.x)/2,x=(1-s)*(1-s)*a.x+2*(1-s)*s*mx+s*s*b.x,y=(1-s)*(1-s)*a.y+2*(1-s)*s*(a.y)+s*s*b.y;i?cx.lineTo(x,y):cx.moveTo(x,y)}
+      cx.stroke();cx.setLineDash([]);
+      if(p<1){const s2=p,mx2=(a.x+b.x)/2,hx=(1-s2)*(1-s2)*a.x+2*(1-s2)*s2*mx2+s2*s2*b.x,hy=(1-s2)*(1-s2)*a.y+2*(1-s2)*s2*a.y+s2*s2*b.y;cx.fillStyle=C.acc;cx.beginPath();cx.arc(hx,hy,3,0,7);cx.fill()}}
+    // milestone spine and rings
+    cx.strokeStyle=C.line;cx.lineWidth=1;cx.beginPath();ms.forEach((m,i)=>i?cx.lineTo(m.x,m.y):cx.moveTo(m.x,m.y));cx.stroke();
+    for(const m of ms){const p=ease((t-m.at)/1100);
+      cx.fillStyle=C.bg;cx.beginPath();cx.arc(m.x,m.y,m.r,0,7);cx.fill();
+      cx.strokeStyle=C.line;cx.lineWidth=1.5;cx.beginPath();cx.arc(m.x,m.y,m.r,0,7);cx.stroke();
+      if(p>0){cx.strokeStyle=C.acc;cx.lineWidth=2;cx.beginPath();cx.arc(m.x,m.y,m.r,-Math.PI/2,-Math.PI/2+p*Math.PI*2);cx.stroke()}
+      cx.font='500 12px Inter,system-ui,sans-serif';cx.fillStyle=p>=1?C.ink:C.cm;cx.globalAlpha=fade*(p>=1?.9:.5);cx.fillText(m.name,m.x+22,m.y+4);cx.font='500 11px "JetBrains Mono",monospace';cx.fillStyle=C.cm;cx.fillText('0'+(ms.indexOf(m)+1),m.x+22,m.y-12);cx.globalAlpha=fade;
+      if(p>=1){cx.fillStyle=C.acc;cx.beginPath();cx.arc(m.x,m.y,4,0,7);cx.fill();
+        const q=ease((t-m.at-1100)/900);if(q<1){cx.strokeStyle=C.acc;cx.globalAlpha=fade*(1-q)*.5;cx.beginPath();cx.arc(m.x,m.y,m.r+q*14,0,7);cx.stroke();cx.globalAlpha=fade}}
+    }
+    cx.globalAlpha=1;
+  }
+  function frame(now){
+    if(!running)return;
+    const t=(now-t0)*.6;
+    fade=t>rows.total+2600?Math.max(0,1-(t-rows.total-2600)/900):Math.min(1,t/500);
+    draw(t);
+    if(t>rows.total+3600){cycle++;build();t0=now}
+    raf=requestAnimationFrame(frame);
+  }
+  function start(){size();build();const q=+new URLSearchParams(location.search).get('artT');if(q){fade=1;draw(q);return}if(calm){fade=1;draw(rows.total+2000);return}running=true;t0=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}
+  function stop(){running=false;cancelAnimationFrame(raf)}
+  new ResizeObserver(()=>{if($('v-start').classList.contains('on')){size();build();if(calm||!running)draw(rows.total+2000)}}).observe(cv);
+  return{start,stop,redraw:()=>{if(!running&&W)draw(rows.total+2000)}};
+})();
+
+const hr=new Date().getHours();
+$('greet').textContent=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
+
+// Start: the first question is new or existing. Each choice opens its own short step.
+function choose(which){
+  if(which==='new'&&typeof nstep==='function')nstep(1);
+  $('optNew').classList.toggle('on',which==='new');$('optOpen').classList.toggle('on',which==='open');
+  $('moreNew').classList.toggle('on',which==='new');$('moreOpen').classList.toggle('on',which==='open');
+  if(which==='open')fill($('moreOpen'));
+}
+$('optNew').onclick=()=>choose('new');
+// Environment: a new venv with pip, a Conda env, or an interpreter already on this Mac.
+const ENV={venv:{opts:['3.12','3.11','3.13'],hint:'new .venv inside the project',name:'.venv'},
+  conda:{opts:['new env: habit-tracker','base (3.11)','data (3.12)'],hint:'2 found',name:'Conda env'},
+  existing:{opts:['/usr/bin/python3 (3.9)','~/.pyenv 3.12.4','/opt/homebrew 3.13'],hint:'3 found',name:'existing interpreter'}};
+let envKind='venv';
+function envUpdate(){const e=ENV[envKind];$('pyv').innerHTML=e.opts.map(o=>'<option>'+o+'</option>').join('');$('envhint').textContent=e.hint;
+  for(const b of $('envs').children)b.classList.toggle('on',b.dataset.e===envKind);
+  $('envd').previousElementSibling;document.querySelector('#envd').parentElement.firstElementChild.textContent=envKind==='venv'?'Python':envKind==='conda'?'Conda env':'Interpreter';
+  $('envname').textContent=e.name;$('pmade').lastChild.textContent=envKind==='venv'?' on Python '+$('pyv').value+', and git.':' ('+$('pyv').value+'), and git.'}
+$('envs').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;envKind=b.dataset.e;envUpdate()};
+$('pyv').onchange=envUpdate;
+
+// New project: step 1 picks name and folder, step 2 is the idea.
+function nstep(n){$('ns1').classList.add('on')}
+
+$('pname').oninput=e=>$('ppath').textContent='~/Projects/'+(e.target.value.trim()||'untitled');
+$('optOpen').onclick=()=>choose('open');
+for(const t of document.querySelectorAll('.tog'))t.onclick=()=>t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')!=='true');
+
+// Plan: the mentor replies, then a plan card fills in goal by goal.
+function mentorSays(box,html,wait,cb){
+  const w=document.createElement('div');w.className='m';w.innerHTML='<div class="who"><i></i>Mentor</div><div class="typing"><i></i><i></i><i></i></div>';
+  later(wait,()=>{box.appendChild(w);w.classList.add('rise')});
+  later(wait+900,()=>{w.innerHTML='<div class="who"><i></i>Mentor</div>'+html;cb&&cb()});
+}
+new MutationObserver(()=>{const v=$('pthread');v.scrollTo({top:v.scrollHeight,behavior:calm?'auto':'smooth'})}).observe($('planThread'),{childList:true,subtree:true});
+// Plan: the mentor asks, you answer, and the plan on the right draws itself while you talk.
+function playPlan(){
+  const t=$('planThread');t.innerHTML='';$('planIn').value='';$('planIn').placeholder='Describe what you want to build…';
+  $('spine').innerHTML='';$('ptree').innerHTML='';$('plab').textContent='';$('pmeta').textContent='';
+  $('ptitle').className='empty';$('ptitle').textContent='Your plan will draw itself here as we talk.';
+  $('plive').textContent='listening';$('pstart').classList.remove('on');$('psugg').classList.remove('on');
+  mentorSays(t,'<p>Your folder is ready. Tell me <mark>what you want to build</mark>, in your own words. Who is it for, and what should it do on day one?</p>',200);
+  const idea='A small command line app to track daily habits and show my streaks.';
+  const T0=1400;
+  for(let i=1;i<=idea.length;i+=3)later(T0+i*18,()=>{$('planIn').value=idea.slice(0,i+2)});
+  const T1=T0+idea.length*18+400;
+  later(T1,()=>{$('planIn').value='';$('planIn').placeholder='Reply to the mentor…';const u=document.createElement('div');u.className='u rise';u.textContent=idea;t.appendChild(u);$('plive').textContent='drawing'});
+  mentorSays(t,'<p>Great first project. It touches <mark>files</mark>, <mark>dates</mark> and <mark>dictionaries</mark>, and you will use it every day.</p><p>I\'m sketching the plan on the right. Tell me anything you\'d change.</p>',T1+500);
+  // title types itself
+  const title='A habit tracker for the command line';
+  later(T1+900,()=>{$('ptitle').className='';$('ptitle').textContent=''});
+  for(let i=1;i<=title.length;i++)later(T1+900+i*28,()=>{$('ptitle').textContent=title.slice(0,i)});
+  const T2=T1+900+title.length*28+200;
+  later(T2,()=>{$('pmeta').textContent='4 milestones · about 6 sessions · Python 3.12'});
+  const G=[['Add and list habits','Functions and <mark>lists</mark>','main.py, habits.py'],['Check in each day','<mark>Dates</mark> and dictionaries','habits.py, storage.py'],['Show streaks','Loops and logic','streaks.py'],['Tests and README','<mark>pytest</mark> and writing docs','tests/, README.md']];
+  G.forEach((g,i)=>later(T2+400+i*700,()=>{const li=document.createElement('li');li.innerHTML='<span class="ring"></span><span class="num">0'+(i+1)+'</span><b>'+g[0]+'</b><small>You\'ll learn: '+g[1]+'</small><em>'+g[2]+'</em>';$('spine').appendChild(li);later(350,()=>li.classList.add('set'))}));
+  const L=['<b>habit-tracker/</b>','<span>├</span> main.py','<span>├</span> habits.py','<span>├</span> storage.py','<span>├</span> streaks.py','<span>├</span> README.md','<span>└</span> tests/'];
+  later(T2+600,()=>{$('plab').textContent='Layout'});
+  L.forEach((l,i)=>later(T2+700+i*260,()=>{const d=document.createElement('div');d.innerHTML=l;$('ptree').appendChild(d)}));
+  const T3=T2+400+4*700+600;
+  later(T3-200,()=>{const n=document.createElement('div');n.className='note';n.textContent='Plan drawn · 4 milestones, 7 files';t.appendChild(n)});
+  later(T3,()=>{$('plive').textContent='ready';$('pstart').classList.add('on')});
+  later(T3+1400,()=>$('psugg').classList.add('on'));
+  mentorSays(t,'<p>Here it is: four milestones, each one teaching something new. Want to change a goal, or start coding?</p>',T3);
+}
+// Mentor sheet: milestone ticks fill in, then a live hint card appears.
+function playMentor(){
+  const li=[...$('m1').children];li.forEach(l=>l.classList.remove('ok'));
+  li.forEach((l,i)=>later(200+i*160,()=>l.classList.add('ok')));
+  $('mLive').innerHTML='';const mb=$('mb');requestAnimationFrame(()=>mb.scrollTop=mb.scrollHeight);
+  later(1400,()=>{setTimeout(()=>mb.scrollTo({top:mb.scrollHeight,behavior:'smooth'}),30);$('mLive').innerHTML='<div class="hint rise"><div class="sh"><span>Hint 1 of 4</span><span class="steps"><i class="on"></i><i></i><i></i><i></i></span></div><p>A new habit may not have any check-ins yet. What should happen the first time?</p><div class="links"><button>Next hint →</button></div></div>'});
+}
+function playClose(){const li=[...$('closeChecks').children];li.forEach(l=>l.classList.remove('ok'));li.forEach((l,i)=>later(400+i*280,()=>l.classList.add('ok')))}
+
+// Panels around the code: files (left), terminal (bottom), mentor (right). Any can be open together.
+const P={files:false,terminal:false,mentor:false};
+function panels(){
+  $('ftree').classList.toggle('on',P.files);$('term').classList.toggle('on',P.terminal);$('mentor').classList.toggle('on',P.mentor);
+  const w=$('win').style;w.setProperty('--lw',P.files?'240px':'0px');w.setProperty('--rw',P.mentor?'400px':'0px');w.setProperty('--bw',P.terminal?'208px':'0px');
+  $('tFiles').classList.toggle('on',P.files);$('tTerm').classList.toggle('on',P.terminal);$('tMentor').classList.toggle('on',P.mentor);
+}
+function toggle(k){P[k]=!P[k];panels();if(k==='mentor'&&P.mentor){$('mtoast').classList.remove('on');$('nudge').classList.remove('on');$('pip').classList.remove('on');playMentor()}}
+function layer(name){P.files=name==='files';P.terminal=name==='terminal';P.mentor=name==='mentor';panels();if(name==='mentor'){$('nudge').classList.remove('on');$('pip').classList.remove('on');playMentor()}}
+// ⌘P opens a quick file and command palette over everything.
+function pal(on){$('files').classList.toggle('on',on);$('scrim').classList.toggle('on',on);if(on)setTimeout(()=>$('files').querySelector('input').focus({preventScroll:true}),50)}
+
+// Screens. #mentor, #terminal and #files are the code screen with that layer open.
+const views=['start','plan','code','project','close'];
+function route(){
+  clearLater();
+  let h=(location.hash||'#start').slice(1);
+  const over=['mentor','terminal','files'].includes(h)?h:null;
+  const v=over?'code':(views.includes(h)?h:'start');
+  for(const x of views)$('v-'+x).classList.toggle('on',x===v);
+  for(const a of document.querySelectorAll('.demo a'))a.classList.toggle('on',a.getAttribute('href')==='#'+h);
+  $('where').style.opacity=(v==='start')?0:1;
+  document.querySelector('.tright').style.visibility=(v==='code'||v==='project')?'visible':'hidden';
+  for(const a of $('hnav').children)a.classList.toggle('on',a.dataset.v===v);
+  const after=v==='code'||v==='project';
+  $('hnav').toggleAttribute('data-hide',!after);$('hstage').toggleAttribute('data-hide',v!=='plan');
+  $('qs').toggleAttribute('data-hide',!after);
+  for(const el of [$('rungrp'),document.querySelector('.mwrap'),document.querySelector('.hsep')])el.toggleAttribute('data-hide',v!=='code');
+  $('msBtn').toggleAttribute('data-hide',v==='project');
+  $('wfile').textContent=v==='code'?'habits.py':v==='plan'?'planning':v==='project'?'project':'final review';
+  layer(v==='code'?over:null);pal(false);$('sbar').classList.toggle('on',v==='code');
+  $('keys').classList.toggle('fade',!!over);
+  $('msBtn').style.display=(v==='plan'||v==='close')?'none':'';
+  $('where').querySelector('b').textContent=v==='close'?'budget-splitter':'habit-tracker';
+  fill($('v-'+v));fill($('where'));fill($('msBtn'));document.querySelector('.hd2').classList.toggle('bare',v==='start');
+  if(v==='start'){choose(null);requestAnimationFrame(()=>Art.start())}else Art.stop();
+  if(v==='plan')playPlan();
+  if(v==='close')playClose();
+  if(v==='code'&&!over){
+    $('keys').classList.remove('fade');
+    later(3200,()=>$('keys').classList.add('fade'));
+    $('nudge').classList.remove('on');$('pip').classList.remove('on');$('mtoast').classList.remove('on');
+    later(2600,()=>{$('l8').classList.add('flag');if(P.mentor)return;$('pip').classList.add('on');$('mtoast').classList.add('on')});
+    later(6600,()=>$('mtoast').classList.remove('on'));later(12600,()=>$('pip').classList.remove('on'));
+  }
+}
+addEventListener('hashchange',route);route();
+
+// Buttons and keys.
+const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
+
+// File tabs: switch the open file. Terminal tabs: shell, test results, problems.
+$('ftabs').onclick=e=>{if(e.target.classList.contains('x')){e.target.parentElement.style.display='none';return}
+  const b=e.target.closest('button');if(!b)return;for(const x of $('ftabs').querySelectorAll('button'))x.classList.toggle('on',x===b);
+  const f=b.dataset.f;$('src').classList.toggle('off',f!=='habits');$('src-storage').classList.toggle('on',f==='storage');$('src-test').classList.toggle('on',f==='test');
+  const name={habits:'habits.py',storage:'storage.py',test:'test_habits.py'}[f];$('crumbf').textContent=name;$('wfile').textContent=name;$('ftabs').querySelector('.crumbs b').textContent={habits:'add_checkin',storage:'save',test:'test_checkin_new_habit'}[f];$('nudge').style.visibility=f==='habits'?'':'hidden'};
+$('ttabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('ttabs').children)x.classList.toggle('on',x===b);for(const p of document.querySelectorAll('.tpane'))p.classList.toggle('on',p.dataset.t===b.dataset.t)};
+$('tClose').onclick=()=>toggle('terminal');
+document.querySelector('.sh .ln').onclick=()=>{const l=$('l8');l.scrollIntoView({block:'center',behavior:'smooth'});l.classList.remove('flag');void l.offsetWidth;l.classList.add('flag')};
+
+// Tree views and the commit page.
+$('tv').onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('tv').children)x.classList.toggle('on',x===b);$('ftree').classList.toggle('mview',b.dataset.v==='m')};
+function commit(on){$('commit').classList.toggle('on',on);$('scrim').classList.toggle('on',on)}
+$('openCommit').onclick=()=>commit(true);$('cClose').onclick=()=>commit(false);$('cCancel').onclick=()=>commit(false);
+$('tMentor').onclick=()=>toggle('mentor');$('tTerm').onclick=()=>toggle('terminal');$('tFiles').onclick=()=>toggle('files');
+$('mClose').onclick=()=>toggle('mentor');$('scrim').onclick=()=>{pal(false);commit(false);ticket(false)};
+$('nudge').onclick=()=>{if(!P.mentor)toggle('mentor')};$('toMentor').onclick=()=>{if(!P.mentor)toggle('mentor')};
+$('msBtn').onclick=()=>go('project');
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){pal(false);commit(false);ticket(false);return}
+  if(!(e.metaKey||e.ctrlKey))return;
+  const k=e.key.toLowerCase();
+  const inCode=$('v-code').classList.contains('on');
+  if(inCode&&k==='j'){e.preventDefault();toggle('mentor');return}
+  if(inCode&&k==='`'){e.preventDefault();toggle('terminal');return}
+  if(inCode&&k==='b'){e.preventDefault();toggle('files');return}
+  if(inCode&&k==='p'){e.preventDefault();pal(true);return}
+  if(k==='m'){e.preventDefault();go(location.hash==='#project'?'code':'project');return}
+  if(k==='n'||k==='o'){e.preventDefault();go('start');setTimeout(()=>choose(k==='n'?'new':'open'),50)}
+});
+
+// Tickets: a task opens its ticket; "Add a task" turns into a one-line input.
+function ticket(on){$('ticket').classList.toggle('on',on);$('scrim').classList.toggle('on',on)}
+for(const t of document.querySelectorAll('[data-tk]'))t.onclick=()=>ticket(true);
+$('tkClose').onclick=()=>ticket(false);$('tkGo').onclick=()=>ticket(false);
+$('addT').onclick=()=>{$('addT').classList.add('off');$('newT').classList.add('on');$('newT').querySelector('input').focus()};
+
+// Close page: on-this-page links scroll inside the view.
+for(const a of document.querySelectorAll('.toc a'))a.onclick=e=>{e.preventDefault();$(a.dataset.to).scrollIntoView({behavior:'smooth'})};
+
+// Header search opens quick open, from any screen.
+$('qs').onclick=()=>{if(!location.hash.startsWith('#code'))location.hash='#code';setTimeout(()=>pal(true),60)};
+
+// The header note opens the mentor at the idea.
+$('mtoast').onclick=()=>{$('mtoast').classList.remove('on');if(!P.mentor)toggle('mentor')};
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+/**
+ * `project_space` module: the shape of a project's plan, and pure helpers to read it.
+ *
+ * The plan is the spine of a project (design doc: "The plan is the spine"). The Plan screen
+ * draws it, the Code screen groups files by milestone, the Project page tracks it, and the Close
+ * page reports on it. It is saved in the project folder as `project.plan.json` (for the app) and
+ * `PLAN.md` (for people), so it is versioned with the code.
+ *
+ * Pure functions only; tested in plan.test.ts. Loading and saving are in api.ts.
+ */
+
+/** Bumped when the saved shape changes, so old files can be upgraded. */
+export const PLAN_VERSION = 1;
+
+/** One task, shown as a ticket on the Project page. */
+export interface Task {
+  /** Short id such as "T-7", shown on the ticket. */
+  id: string;
+  title: string;
+  /** What it does, in a sentence ("When I run checkin read, today's date is saved…"). */
+  what: string;
+  /** Checks that say it is finished. */
+  doneWhen: string[];
+  /** Steps the mentor suggests, in order. */
+  steps: string[];
+  /** Files this task touches, relative to the project folder. */
+  files: string[];
+  /** Concepts it teaches, e.g. "dict.setdefault". */
+  learn: string[];
+  status: "todo" | "doing" | "review" | "done";
+  /** Set when the mentor (not the person) added it, e.g. "mentor found this". */
+  tag?: string;
+}
+
+/** One milestone: a user-facing outcome with its tasks. */
+export interface Milestone {
+  id: string;
+  name: string;
+  /** What it teaches, in a few words ("Dates and dictionaries"). */
+  learn: string;
+  /** Files it creates or changes, relative to the project folder. */
+  files: string[];
+  tasks: Task[];
+  /** ISO date when it was finished, if it is. */
+  doneAt?: string;
+}
+
+/** The whole plan. */
+export interface Plan {
+  version: number;
+  /** One line, e.g. "A habit tracker for the command line". */
+  title: string;
+  /** The idea in the person's own words. */
+  idea: string;
+  milestones: Milestone[];
+  /** Planned folder layout, one path per line, e.g. "habit-tracker/", "├ main.py". */
+  layout: string[];
+  /** Free notes the person or mentor keeps. */
+  notes: string;
+  /** Concepts learned so far. */
+  learned: string[];
+  /** Ideas kept for later, so the first version ships. */
+  backlog: string[];
+  /** Learning mode: hints instead of answers. Starter files: generate boilerplate. */
+  learningMode: boolean;
+  starterFiles: boolean;
+  createdAt: string;
+}
+
+/** A new, empty plan for an idea. */
+export function emptyPlan(idea: string, now: Date): Plan {
+  return {
+    version: PLAN_VERSION,
+    title: "",
+    idea,
+    milestones: [],
+    layout: [],
+    notes: "",
+    learned: [],
+    backlog: [],
+    learningMode: true,
+    starterFiles: false,
+    createdAt: now.toISOString(),
+  };
+}
+
+/** How far a milestone is, from 0 to 1, by finished tasks. A milestone with no tasks is 0 (or 1 if marked done). */
+export function milestoneProgress(milestone: Milestone): number {
+  if (milestone.doneAt) return 1;
+  if (milestone.tasks.length === 0) return 0;
+  return milestone.tasks.filter((t) => t.status === "done").length / milestone.tasks.length;
+}
+
+/** Index of the milestone being worked on: the first one not finished, or the last one. */
+export function currentMilestoneIndex(plan: Plan): number {
+  const index = plan.milestones.findIndex((m) => milestoneProgress(m) < 1);
+  return index === -1 ? Math.max(0, plan.milestones.length - 1) : index;
+}
+
+/** The next task to do: the first "doing" task, else the first "todo", in the current milestone. */
+export function nextTask(plan: Plan): Task | null {
+  const milestone = plan.milestones[currentMilestoneIndex(plan)];
+  if (!milestone) return null;
+  return milestone.tasks.find((t) => t.status === "doing") ?? milestone.tasks.find((t) => t.status === "todo") ?? null;
+}
+
+/** The plan as Markdown, written to PLAN.md next to the JSON so people can read it anywhere. */
+export function planToMarkdown(plan: Plan): string {
+  const lines = [`# ${plan.title || "Plan"}`, "", plan.idea, ""];
+  plan.milestones.forEach((m, i) => {
+    lines.push(`## ${i + 1}. ${m.name}${m.doneAt ? " (done)" : ""}`, "", `You'll learn: ${m.learn}`, "");
+    for (const t of m.tasks) lines.push(`- [${t.status === "done" ? "x" : " "}] ${t.id} ${t.title}`);
+    lines.push("");
+  });
+  if (plan.layout.length) lines.push("## Layout", "", "```", ...plan.layout, "```", "");
+  if (plan.backlog.length) lines.push("## Later", "", ...plan.backlog.map((b) => `- ${b}`), "");
+  return lines.join("\n");
+}
+
+/** Reads saved plan text, filling anything missing. Returns null for text that isn't a plan. */
+export function parsePlan(json: string): Plan | null {
+  try {
+    const raw = JSON.parse(json) as Partial<Plan>;
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.milestones)) return null;
+    const base = emptyPlan(raw.idea ?? "", new Date(raw.createdAt ?? Date.now()));
+    return { ...base, ...raw, version: PLAN_VERSION };
+  } catch {
+    return null;
+  }
+}

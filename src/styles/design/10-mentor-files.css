@@ -1,0 +1,115 @@
+/*
+ * Design stylesheet, part 10-mentor-files: mentor feed, file tree with git, gutter marks, changes line.
+ *
+ * Copied verbatim from docs/design/mentor-editor.html, lines 543-649, so the app matches the
+ * mockup exactly. Do not edit values here to "fix" the look: change the mockup first, or add an
+ * override in src/styles/app.css with a comment saying why. Files load in number order
+ * (see src/styles/index.css); later rules refine earlier ones, as in the mockup.
+ */
+/* mentor panel, calm feed: events, plain words, light suggestions; no stacked boxes */
+.sheet.mentor{background:var(--bg)}
+.mentor .mh{height:44px;padding:0 8px 0 16px;border-bottom:1px solid var(--line);gap:12px}
+.mentor .mh b{font-size:13px}
+.mstat{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.mstat i{width:6px;height:6px;border-radius:50%;background:var(--ok);animation:pulse 2s ease-in-out infinite}
+.mentor .mh .tib{margin-left:auto}
+.mentor .mb{padding:16px 16px 8px;gap:14px}
+.ev{display:flex;align-items:center;gap:10px;font-size:12.5px;line-height:18px;color:var(--sub)}
+.ev b{font-weight:600;color:var(--ink)}
+.ev small{margin-left:auto;font-size:11.5px;color:var(--faint);white-space:nowrap}
+.evi{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 11px var(--sans)}
+.evi.ok{background:var(--accent);color:#fff}
+.evi.ok svg{width:10px;height:10px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.evi.bad{background:rgba(192,53,43,.12);color:var(--err)}
+.okc{color:var(--ok)}.badc{color:var(--err)}
+.mini{list-style:none;margin:-6px 0 0 28px;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute)}
+.mini li{display:flex;align-items:center;gap:6px;transition:color .3s}
+.mini li::before{content:'';width:6px;height:6px;border-radius:50%;border:1px solid var(--line2);transition:all .3s}
+.mini li.ok{color:var(--sub)}
+.mini li.ok::before{background:var(--accent);border-color:var(--accent)}
+.mentor .m{font-size:14px;line-height:22px;color:var(--ink)}
+.sug,.hint{padding:12px 0 0;border-top:1px solid var(--line)}
+.sh{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;font-weight:500;color:var(--mute)}
+.sh .ln{margin-left:auto;border:0;background:none;font:12px var(--mono);color:var(--accent-fg);padding:0;cursor:pointer}
+.sh .ln:hover{text-decoration:underline}
+.udiff{margin:0;padding:8px 0;border-radius:8px;background:var(--sunk);font:12px/20px var(--mono);overflow-x:auto}
+.udiff span{display:block;padding:0 12px;white-space:pre}
+.udiff .d{color:var(--mute);text-decoration:line-through;text-decoration-color:rgba(192,53,43,.4)}
+.udiff .a{background:var(--accent-soft);color:var(--ink)}
+.sug p,.hint p{margin:8px 0 0;font-size:13px;line-height:20px;color:var(--sub)}
+.links{display:flex;gap:4px;margin:8px 0 0 -8px}
+.links button{border:0;background:none;padding:4px 8px;border-radius:6px;font-size:12.5px;color:var(--sub)}
+.links button:hover{background:var(--hover);color:var(--ink)}
+.links button.pri{color:var(--accent-fg);font-weight:500}
+.hint .steps{margin-left:auto;display:flex;gap:4px}
+.hint .steps i{width:16px;height:3px;border-radius:2px;background:var(--line2)}
+.hint .steps i.on{background:var(--accent)}
+.hint p{color:var(--ink)}
+.mentor .mf{padding:8px 12px 12px}
+/* your messages in the mentor feed */
+.mentor .u.you{align-self:flex-end;max-width:88%;background:var(--sunk);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px;line-height:20px;color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.mentor .u.you .ref{font:11px/16px var(--mono);color:var(--mute);padding:1px 6px;border-radius:4px;border:1px solid var(--line2);background:var(--bg)}
+.mentor .mb{display:flex;flex-direction:column}
+/* file tree with quiet git */
+.fth{padding:12px 8px 8px 16px}
+.branch{margin-left:auto;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:2px 8px;border-radius:6px;font:12px var(--mono);color:var(--mute)}
+.branch:hover{background:var(--hover);color:var(--ink)}
+.branch svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.3}
+.branch span{color:var(--faint)}
+.ftl{overflow:auto}
+.ftl .car{font-size:9px;width:16px;text-align:center;color:var(--faint)}
+.ftl .gd{margin-left:auto;width:5px;height:5px;border-radius:50%;background:var(--ok);opacity:.7}
+.ftl em{font:normal 500 11px var(--mono);opacity:.8}
+.ftl li.g-m em{color:var(--warn)}
+.ftl li.g-a em{color:var(--ok)}
+.ftl li.g-u em{color:var(--mute)}
+.ftl li.g-m{color:var(--ink)}
+.ftl li.ign{color:var(--faint)}
+.ftl li.ign .fi{background:none}
+.chg{border-top:1px solid var(--line);padding:12px 12px 12px}
+.chh{display:flex;align-items:baseline;gap:6px;padding:0 4px 6px;font-size:12px;font-weight:500;color:var(--sub)}
+.chh em{font:normal 500 11px var(--mono);color:var(--mute)}
+.chh small{margin-left:auto;font-size:11px;font-weight:400;color:var(--faint)}
+.chl{list-style:none;margin:0 0 10px;padding:0;font-size:12.5px}
+.chl li{display:flex;align-items:center;gap:8px;padding:3px 4px;border-radius:6px;color:var(--sub)}
+.chl li:hover{background:var(--hover);color:var(--ink)}
+.chl em{font:normal 500 11px var(--mono);width:10px}
+.chl em.m{color:var(--warn)}.chl em.a{color:var(--ok)}
+.chl span{margin-left:auto;display:flex;gap:6px;font:11px var(--mono)}
+.chl .p{font-style:normal;color:var(--ok);opacity:.8}.chl .n{font-style:normal;color:var(--err);opacity:.8}
+.cbox{display:flex;gap:6px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.cbox input{flex:1;border:0;outline:0;background:none;font-size:12.5px;padding:2px 6px}
+.cbox input::placeholder{color:var(--sub)}
+.cbox button{border:0;border-radius:7px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:500;padding:4px 10px}
+.csug{display:flex;align-items:center;gap:6px;margin:8px 4px 0;font-size:11.5px;line-height:16px;color:var(--mute)}
+.csug i{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+/* gutter marks: changed since last commit */
+pre.src div.gadd::after,pre.src div.gmod::after{content:'';position:absolute;left:46px;top:7px;bottom:7px;width:2px;border-radius:1px}
+pre.src div.gadd::after{background:var(--ok);opacity:.55}
+pre.src div.gmod::after{background:var(--warn);opacity:.55}
+/* your bubble: a soft blue tint, plan and mentor */
+:root{--you:#e9eef9}
+html[data-mode=dark]{--you:#222838}
+.u,.pthread .u,.mentor .u.you{background:var(--you)}
+.mentor .u.you .ref{background:transparent;border-color:rgba(42,68,224,.2)}
+/* file tree views */
+.tv{display:inline-flex;margin-left:8px;padding:2px;border-radius:7px;background:var(--sunk)}
+.tv button{border:0;background:none;padding:1px 7px;border-radius:5px;font-size:11px;line-height:16px;color:var(--mute)}
+.tv button.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.fth{flex-wrap:nowrap}.fth b{white-space:nowrap}
+.fth .branch{padding:2px 4px}
+.fth{flex-wrap:wrap;row-gap:8px}.fth .tv{order:3;flex:1 0 100%;display:flex;margin:0 8px 0 0}.fth span.tv{margin-left:0;font:inherit}.tv button{flex:1;padding:2px 7px}
+.ftl.msv{display:none}
+.ftree.mview #tvF{display:none}.ftree.mview #tvM{display:block}
+.ftl .grp{font-size:11px;font-weight:500;color:var(--mute);padding:10px 8px 4px;cursor:default}
+.ftl .grp:hover{background:none}
+.ftl .grp:first-child{padding-top:2px}
+/* quiet changes line */
+.chg{display:none}
+.chg2{display:flex;align-items:center;gap:8px;margin:0;padding:10px 16px;border:0;border-top:1px solid var(--line);background:none;font-size:12px;color:var(--sub);text-align:left}
+.chg2:hover{background:var(--hover);color:var(--ink)}
+.chg2 .cd{width:6px;height:6px;border-radius:50%;background:var(--warn);opacity:.7}
+.chg2 .ln{display:flex;gap:6px;font:11px var(--mono)}
+.chg2 .p{font-style:normal;color:var(--ok);opacity:.8}.chg2 .n{font-style:normal;color:var(--err);opacity:.8}
+.chg2 .cm{margin-left:auto;color:var(--mute)}
+.chg2:hover .cm{color:var(--accent-fg)}

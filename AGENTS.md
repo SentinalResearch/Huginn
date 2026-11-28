@@ -17,14 +17,14 @@ per-role thinking and options, streaming, load and unload), `ghost_text` (help l
 `mentor_chat` (the Mentor and Planner inspector), `prompts`, and `ui_kit`. The other modules in
 "Our modules" are the agreed plan and are not built yet.
 
-**Visual design:** follow the "Mentor editor mockup": Xcode's window anatomy (toolbar with an
-activity view, icon rail, translucent navigator, editor with a docked terminal, inspector) set
-in a minimal Swiss style (strong type scale, ink rules over lists, lots of air). White editor,
-soft grey chrome, ink text, one blue for actions, the mentor and progress, green only for
-"ready" and "done". Xcode's syntax colours. Light, Dark and Auto appearance. SF Pro and SF Mono,
-with Inter and JetBrains Mono bundled from npm as fallbacks (never loaded from the internet).
-Motion is short and soft. Colours live in `src/App.css`, `modules/editor/monacoSetup.ts` and
-`modules/terminal/TerminalPanel.tsx`; keep the three in sync.
+**Visual design:** the app must match `docs/design/mentor-editor.html` ("Mentor editor, new
+design") exactly; see `docs/design/README.md`. Its stylesheet is copied verbatim into
+`src/styles/design/` (numbered parts, loaded in order); components use the mockup's own class
+names and markup. Rules: 4 px grid (spacing 4 8 12 16 24 32 48 64), type 12 14 16 20 28 40,
+radius 6/10/14/999, warm paper with one blue and a soft yellow highlight, Source Serif 4 for big
+titles, Inter for reading, JetBrains Mono for code, all bundled from npm. Only the code is on
+screen; everything else comes when called. Never edit the design files to change the look;
+put app-only overrides in `src/styles/app.css` with a comment.
 
 ### Project layout
 
@@ -32,9 +32,11 @@ Motion is short and soft. Colours live in `src/App.css`, `modules/editor/monacoS
 src-tauri/          Rust core (Tauri). One file or folder per module under src/.
   src/lib.rs        Wiring only: registers each module's commands.
 src/                UI (React + TypeScript).
-  App.tsx           Window layout; passes state between modules. No feature logic.
-  shell/            Layout pieces of the window (toolbar, rail, status bar, welcome, appearance).
-                    No feature logic either; they only display what App.tsx gives them.
+  App.tsx           Router and shared state (screen, project, plan, models, checks). No feature logic.
+  shell/            The header (changes per screen), appearance, recent projects.
+  screens/<name>/   One folder per screen (start, plan, code, project, close). Props contract
+                    in screens/types.ts. Screens never import each other.
+  styles/           design/ (the mockup's CSS, verbatim) and app.css (window overrides).
   modules/<name>/   One folder per module, with README.md, index.ts and tests.
 ```
 

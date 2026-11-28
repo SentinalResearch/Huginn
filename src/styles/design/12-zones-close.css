@@ -1,0 +1,78 @@
+/*
+ * Design stylesheet, part 12-zones-close: two-zone project page and close wrap-up.
+ *
+ * Copied verbatim from docs/design/mentor-editor.html, lines 812-881, so the app matches the
+ * mockup exactly. Do not edit values here to "fix" the look: change the mockup first, or add an
+ * override in src/styles/app.css with a comment saying why. Files load in number order
+ * (see src/styles/index.css); later rules refine earlier ones, as in the mockup.
+ */
+/* two zones: milestone rail + one wide main */
+.pj{grid-template-columns:280px minmax(0,1fr)}
+.pjc{max-width:1120px;padding:48px clamp(32px,5vw,72px) 64px;justify-self:stretch;margin:0 auto}
+.pjtop{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:48px;align-items:end;margin-bottom:40px}
+.pjtop .pjgo{margin:0}
+.pjbrief{padding:16px 20px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.pjbrief .over,.pjneed .over,.pjside .over,.pjgrid .over{margin:0 0 8px;font-size:12px;color:var(--mute);font-weight:500}
+.pjneed{margin-bottom:40px}
+.pjneed .need{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pjneed .need li{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:none}
+.pjgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:48px}
+.pjgrid .sect>.over{padding-bottom:8px;border-bottom:1px solid var(--line2);margin:0}
+.pjside .sect{margin-bottom:32px}
+.pjside .chips,.pjside .act{margin-top:12px}
+.pjside .notes{font-size:15px;line-height:26px}
+.pjl{position:sticky;top:0;align-self:start;border-right:0}
+.pjc{max-width:none;margin:0;border-left:1px solid var(--line);padding:48px max(40px,calc((100% - 1000px)/2)) 64px}
+@media(max-width:1100px){.pjtop,.pjgrid{grid-template-columns:1fr}.pjneed .need{grid-template-columns:1fr}}
+
+/* closing: wrap-up with report, docs, ship, next */
+.cl .checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0}
+.cl .checks li{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13px;color:var(--sub);border:0}
+.cl .checks small{margin-left:auto;font-size:12px;color:var(--mute)}
+.toc{display:flex;flex-direction:column}
+.toc a{padding:6px 0;font-size:13px;color:var(--sub);text-decoration:none}
+.toc a:hover{color:var(--ink)}
+.clstats{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line2);border-bottom:1px solid var(--line);margin-bottom:48px}
+.clstats div{padding:16px 0}
+.clstats div+div{padding-left:20px;border-left:1px solid var(--line)}
+.clstats b{display:block;font:400 28px/36px var(--serif)}
+.clstats small{font-size:12px;color:var(--mute)}
+.clsec{margin-bottom:56px;scroll-margin-top:24px}
+.clh{display:flex;align-items:baseline;gap:12px;padding-bottom:8px;border-bottom:1px solid var(--line2);margin-bottom:20px}
+.clh .over{margin:0;font-size:12px;font-weight:500;color:var(--ink)}
+.clh span{font-size:12px;color:var(--mute)}
+.journey{list-style:none;margin:0 0 32px;padding:0;display:grid;grid-template-columns:repeat(4,1fr)}
+.journey li{position:relative;padding-top:20px;display:flex;flex-direction:column;gap:2px}
+.journey li::before{content:'';position:absolute;top:5px;left:0;right:0;height:2px;background:var(--accent)}
+.journey li:last-child::before{right:auto;width:12px}
+.journey i{position:absolute;top:0;left:0;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--bg)}
+.journey b{font-size:14px;font-weight:500}.journey small{font-size:12px;color:var(--mute)}
+.clgrid{display:grid;grid-template-columns:1fr 1fr;gap:48px}
+.cl .sub{margin:0 0 8px;font-size:13px;font-weight:500}
+.clist{margin:0;padding:0;list-style:none}
+.clist li{padding:8px 0 8px 18px;border-bottom:1px solid var(--line);font-size:14px;position:relative}
+.clist li::before{content:'';position:absolute;left:2px;top:15px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.skills{margin:0;padding:0;list-style:none}
+.skills li{display:grid;grid-template-columns:120px 1fr;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.skills em{height:6px;border-radius:3px;background:var(--sunk);position:relative;overflow:hidden}
+.skills i{position:absolute;inset:0;background:linear-gradient(90deg,var(--line2) 0 calc(var(--a)*100%),var(--accent) calc(var(--a)*100%) calc(var(--b)*100%),transparent 0)}
+.legend{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12px;color:var(--mute)}
+.legend i{width:10px;height:4px;border-radius:2px;display:inline-block}.legend i.a{background:var(--line2)}.legend i.b{background:var(--accent);margin-left:8px}
+.docs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.docs li{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.docs .fi{width:28px;height:28px;border-radius:8px;background:var(--sunk);display:grid;place-items:center;font:600 10px var(--mono);color:var(--mute);flex:none}
+.docs div{flex:1;min-width:0}.docs b{display:block;font-weight:500;font-size:14px}.docs small{font-size:12px;color:var(--mute)}
+.docs em{font-style:normal;font-size:12px;color:var(--mute)}
+.docs a{font-size:12px;color:var(--accent-fg);text-decoration:none}
+.ship{list-style:none;margin:0;padding:0}
+.ship li{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ship label{display:flex;align-items:center;gap:12px;cursor:pointer}
+.ship input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.ship small{margin-left:auto;font-size:12px;color:var(--mute)}
+.nexts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nexts a{display:flex;flex-direction:column;gap:4px;padding:16px 20px;border-radius:12px;border:1px solid var(--line);text-decoration:none;color:var(--ink);transition:border-color .15s}
+.nexts a:hover{border-color:var(--faint)}
+.nexts b{font:400 20px/28px var(--serif)}.nexts small{font-size:13px;color:var(--sub);line-height:20px}
+.nexts i{font-style:normal;font-size:13px;color:var(--accent-fg);margin-top:8px}
+@media(max-width:1100px){.clgrid,.docs,.nexts{grid-template-columns:1fr}.clstats{grid-template-columns:repeat(3,1fr)}}
+

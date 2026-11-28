@@ -1,0 +1,41 @@
+/*
+ * App overrides on top of the design stylesheet (src/styles/design/).
+ *
+ * The mockup draws the app as a window floating on a desk, with fake traffic lights and a row
+ * of demo links above it. In the real app the window *is* the Mac window, so these rules make
+ * `.win` fill it and leave room for macOS's own traffic lights. Everything else should come
+ * from the design files unchanged; add a rule here only with a comment saying why.
+ */
+
+/* The real window: no desk around it, no rounded floating card. */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  padding: 0;
+  background: var(--bg);
+}
+
+.win {
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* macOS draws the traffic lights over the top-left of the header (titleBarStyle "Overlay" in
+   tauri.conf.json). The mockup's own .lights are 3 x 12 px dots with 8 px gaps, so we keep the
+   same 64 px of room, plus 8 px to the first item, without drawing fake lights. */
+.hd2 .hl {
+  padding-left: 72px;
+}
+
+/* Hidden attribute must win over the design's display rules (e.g. `.view` panels kept mounted). */
+[hidden] {
+  display: none !important;
+}

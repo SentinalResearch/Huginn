@@ -1,0 +1,106 @@
+/*
+ * Design stylesheet, part 08-refinements: refinements: welcome language, split plan, planning chat, mentor voice.
+ *
+ * Copied verbatim from docs/design/mentor-editor.html, lines 335-432, so the app matches the
+ * mockup exactly. Do not edit values here to "fix" the look: change the mockup first, or add an
+ * override in src/styles/app.css with a comment saying why. Files load in number order
+ * (see src/styles/index.css); later rules refine earlier ones, as in the mockup.
+ */
+/* the welcome's language carried through: serif statements, rules instead of boxes, text actions */
+.proj h1,.close h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.proj .lead{margin-bottom:40px}
+.sect>.over{padding-bottom:8px;border-bottom:1px solid var(--line2);margin:0}
+.todo{margin:0;padding:12px 0;border-radius:0;border-bottom:1px solid var(--line)}
+.todo:hover{background:none}
+.notes{background:none;border:0;padding:12px 0 0;border-radius:0;font-size:16px;line-height:28px}
+.close{align-items:center}
+.close .col{width:min(640px,100%)}
+.close .card{background:none;border:0;border-top:1px solid var(--line2);border-radius:0;padding:0}
+.close .checks{gap:0}
+.close .checks li{padding:12px 0;border-bottom:1px solid var(--line)}
+.learned{gap:0;border-bottom:1px solid var(--line2);margin:32px 0}
+.learned div{background:none;border:0;border-radius:0;padding:0 0 16px}
+.learned b{font-size:40px;line-height:48px}
+.tacts{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.tact{border:0;background:none;text-decoration:none;color:var(--ink);font:400 28px/36px var(--serif);display:flex;align-items:center;gap:12px;padding:4px 0}
+.tact i{font:400 20px var(--sans);font-style:normal;color:var(--accent-fg);opacity:0;transform:translateX(-8px);transition:all .3s var(--ease)}
+.tact:hover i{opacity:1;transform:none}
+.tact.quiet{font:400 14px/20px var(--sans);color:var(--mute)}
+.tact.quiet:hover{color:var(--ink)}
+
+/* lighter welcome actions: smaller titles, no rules; normal-size continue button */
+.corner .pick{border-top:0;gap:4px}
+.corner .opt{border-bottom:0;padding:8px 0}
+.corner .opt b{font-size:22px;line-height:28px}
+.corner .opt b::after{font-size:16px}
+.corner .opt>span:not(.ic){font-size:13px;line-height:20px}
+.cont{align-self:flex-end;margin-top:4px}
+.cont span{transition:transform .3s var(--ease)}
+.cont:hover span{transform:translateX(3px)}
+.fld{border-bottom:0;padding:4px 0}
+.nstep{gap:8px}
+/* PLAN, split: conversation left, a living plan right */
+.plan2{position:absolute;inset:0;display:grid;grid-template-columns:minmax(360px,40%) minmax(0,1fr)}
+.pchat{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.pchat .steplab{justify-content:flex-start;padding:16px 32px 0;margin:0}
+.pthread{flex:1;overflow:auto;padding:24px 32px}
+.pthread .m{font-size:16px;line-height:28px}
+.pdock{padding:12px 32px 24px}
+.pcanvas{position:relative;overflow:auto;padding:48px 64px 120px}
+.phead .over{display:flex;gap:12px;align-items:center}
+.phead h2{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px;max-width:18ch;transition:color .4s}
+.phead h2.empty{color:var(--faint)}
+.pmeta{margin:0;font:12px/16px var(--mono);color:var(--mute);min-height:16px}
+.pbody{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:48px;margin-top:40px}
+.spine{list-style:none;margin:0;padding:0;position:relative}
+.spine li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 20px;padding-bottom:24px;position:relative;animation:rise .6s var(--ease) both}
+.spine li:not(:last-child)::before{content:'';position:absolute;left:11px;top:28px;bottom:4px;width:1px;background:var(--line2);transform-origin:top;animation:grow .8s var(--ease) both .3s}
+@keyframes grow{from{transform:scaleY(0)}}
+.ring{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;position:relative;top:2px;transition:border-color .4s}
+.ring::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .4s var(--ease) .2s}
+.spine li.set .ring{border-color:var(--accent)}
+.spine li.set .ring::after{transform:scale(1)}
+.spine .num{font:500 12px/16px var(--mono);color:var(--mute);grid-column:2}
+.spine b{grid-column:2;font:400 22px/28px var(--serif);letter-spacing:-.01em}
+.spine small{grid-column:2;color:var(--sub);font-size:14px;line-height:20px}
+.spine small mark{font-size:14px}
+.spine em{grid-column:2;font:normal 12px/16px var(--mono);color:var(--mute);margin-top:4px}
+.ptree{font:13px/28px var(--mono);color:var(--sub)}
+.ptree div{animation:rise .4s var(--ease) both;white-space:pre}
+.ptree b{font-weight:500;color:var(--ink)}
+.ptree span{color:var(--faint)}
+.pstart{position:absolute;right:48px;bottom:32px;opacity:0;transform:translateY(8px);pointer-events:none;transition:all .6s var(--ease)}
+.pstart{font-size:22px;line-height:28px}
+.pstart.on{opacity:1;transform:none;pointer-events:auto}
+.pstart i{opacity:1;transform:none}
+@media(max-width:900px){.plan2{position:static;display:block}.pchat{border-right:0;min-height:60vh}.pcanvas{padding:32px 24px 96px}.pbody{grid-template-columns:1fr}}
+/* planning chat, refined */
+.pchat{background:var(--bg)}
+.pcanvas{background:var(--surface)}
+html[data-mode=dark] .pcanvas{background:#1a1a19}
+.pthread .chat{gap:20px}
+.pthread .m{font-size:16px;line-height:26px;max-width:none}
+.pthread .m+.m .who{display:none}
+.pthread .who{margin-bottom:8px}
+.pthread .u{max-width:85%;font-size:15px;line-height:24px;padding:10px 16px;border-radius:16px 16px 4px 16px}
+.pthread .note{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--accent-fg);padding:4px 10px 4px 8px;border-radius:999px;background:var(--accent-soft);animation:rise .4s var(--ease)}
+.pthread .note::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.pdock{padding:8px 24px 24px}
+.pdock .sugg{opacity:0;transform:translateY(4px);transition:all .4s var(--ease);pointer-events:none;margin-bottom:12px}
+.pdock .sugg.on{opacity:1;transform:none;pointer-events:auto}
+.comp2{border:1px solid var(--line2);border-radius:16px;background:var(--surface);box-shadow:var(--shadow);transition:border-color .2s}
+.comp2:focus-within{border-color:var(--faint)}
+.comp2 textarea{display:block;width:100%;border:0;outline:0;background:none;resize:none;font-size:15px;line-height:24px;padding:14px 16px 4px;min-height:76px}
+.comp2 .crow{display:flex;align-items:center;gap:4px;padding:4px 8px 8px 8px}
+.comp2 .tog{font-size:12px}
+.comp2 .send{margin-left:auto;width:32px;height:32px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;transition:opacity .2s}
+.comp2 .send svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* mentor speaks in the same clean sans as the welcome lead, not a serif */
+.m,.pthread .m,.mentor .m{font-family:var(--sans);font-size:15px;line-height:24px;color:var(--ink)}
+.pthread .m{font-size:15px;line-height:24px}
+.m p{margin:0 0 8px}
+.close .lead,.notes{font-family:var(--sans);font-size:16px;line-height:24px}
+.nudge p{font-family:var(--sans)}
+/* simpler chat: no "Mentor" label on each reply, like the Claude app */
+.pthread .who,.mentor .mb .m .who{display:none!important}
+.pthread .chat{gap:24px}

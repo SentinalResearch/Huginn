@@ -1,0 +1,117 @@
+/**
+ * App shell: the header across the top, which changes per screen (mockup: "header as the app's
+ * navigation and status", class `hd2`).
+ *
+ *   start    nothing but empty space (macOS draws the traffic lights)
+ *   plan     project name · "Planning"
+ *   code     project ▾ · [Code | Project]   [ Search files, run a command, ask ⌘P ]   milestones · run/tests · mentor
+ *   project  project ▾ · [Code | Project]   [ search ]
+ *   close    project name
+ *
+ * The code screen's own controls (Run, tests count, Mentor icon and its note) are drawn by the
+ * code screen into the slot `#hdr-code-slot` with a React portal, so this file stays free of
+ * code-screen logic. The milestone segments are drawn here because they come from the plan.
+ */
+import { useEffect, useRef } from "react";
+
+export type Screen = "start" | "plan" | "code" | "project" | "close" | "settings";
+
+/** Id of the element the code screen renders its header controls into. */
+export const HEADER_CODE_SLOT = "hdr-code-slot";
+
+export interface HeaderProps {
+  screen: Screen;
+  projectName: string;
+  /** Progress of each milestone, 0 to 1, for the small segments. Empty when there is no plan. */
+  milestones: number[];
+  /** 1-based number of the current milestone, for "2 of 4". */
+  currentMilestone: number;
+  onNavigate: (screen: Screen) => void;
+  /** The project name's ▾ button: switch project (goes back to Start). */
+  onSwitchProject: () => void;
+  /** The search box: quick open on the code screen. */
+  onQuickOpen: () => void;
+}
+
+/** Fills each milestone segment from 0 to its progress, like the mockup's `fill()`, so changes animate. */
+function useGrowingWidths(values: number[]) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const bars = ref.current?.querySelectorAll<HTMLElement>("b") ?? [];
+    bars.forEach((bar, i) => {
+      // Two frames: the first lays out at the old width, the second starts the transition.
+      requestAnimationFrame(() => requestAnimationFrame(() => (bar.style.width = `${Math.round((values[i] ?? 0) * 100)}%`)));
+    });
+  }, [values]);
+  return ref;
+}
+
+export function Header(props: HeaderProps) {
+  const { screen } = props;
+  const afterPlanning = screen === "code" || screen === "project";
+  const segsRef = useGrowingWidths(props.milestones);
+
+  return (
+    // data-tauri-drag-region: dragging empty parts of the header moves the window.
+    <header className={`title hd2${screen === "start" ? " bare" : ""}`} data-tauri-drag-region>
+      <div className="hl" data-tauri-drag-region>
+        <div className="where" style={{ opacity: screen === "start" ? 0 : 1 }} data-tauri-drag-region>
+          <button className="psw" title="Switch project" onClick={props.onSwitchProject}>
+            <b>{props.projectName}</b>
+            <svg viewBox="0 0 16 16" aria-hidden>
+              <path d="M5 6.5l3 3 3-3" />
+            </svg>
+          </button>
+          {screen === "plan" && <span className="hstage">Planning</span>}
+          {afterPlanning && (
+            <nav className="hnav">
+              {(["code", "project"] as const).map((target) => (
+                <a
+                  key={target}
+                  href={`#${target}`}
+                  className={screen === target ? "on" : ""}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    props.onNavigate(target);
+                  }}
+                >
+                  {target === "code" ? "Code" : "Project"}
+                </a>
+              ))}
+            </nav>
+          )}
+        </div>
+      </div>
+
+      {afterPlanning ? (
+        <button className="qs" title="Quick open (⌘P)" onClick={props.onQuickOpen}>
+          <svg viewBox="0 0 16 16" aria-hidden>
+            <circle cx="7" cy="7" r="4.25" />
+            <path d="M10.2 10.2L13 13" />
+          </svg>
+          <span>Search files, run a command, ask</span>
+          <kbd>⌘P</kbd>
+        </button>
+      ) : (
+        <span />
+      )}
+
+      <div className="tright" style={{ visibility: afterPlanning ? "visible" : "hidden" }}>
+        {screen === "code" && props.milestones.length > 0 && (
+          <button className="ms" title="Project (⌘M)" onClick={() => props.onNavigate("project")}>
+            <span className="segs" ref={segsRef}>
+              {props.milestones.map((_, i) => (
+                <i key={i}>
+                  <b />
+                </i>
+              ))}
+            </span>
+            {props.currentMilestone} of {props.milestones.length}
+          </button>
+        )}
+        {/* The code screen renders Run, tests and the Mentor icon here. */}
+        <div id={HEADER_CODE_SLOT} style={{ display: "contents" }} />
+      </div>
+    </header>
+  );
+}

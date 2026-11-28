@@ -1,0 +1,54 @@
+/** Tests for plan.ts. */
+import { describe, expect, it } from "vitest";
+import { Milestone, Plan, currentMilestoneIndex, emptyPlan, milestoneProgress, nextTask, parsePlan, planToMarkdown } from "./plan";
+
+/** A milestone with tasks in the given states. */
+function milestone(name: string, statuses: ("todo" | "doing" | "done")[]): Milestone {
+  return {
+    id: name,
+    name,
+    learn: "x",
+    files: [],
+    tasks: statuses.map((status, i) => ({ id: `T-${i}`, title: `${name} ${i}`, what: "", doneWhen: [], steps: [], files: [], learn: [], status })),
+  };
+}
+
+function plan(...milestones: Milestone[]): Plan {
+  return { ...emptyPlan("idea", new Date(0)), title: "T", milestones };
+}
+
+describe("progress", () => {
+  it("counts finished tasks", () => {
+    expect(milestoneProgress(milestone("a", ["done", "todo"]))).toBe(0.5);
+  });
+
+  it("finds the current milestone and the next task", () => {
+    const p = plan(milestone("a", ["done"]), milestone("b", ["done", "doing", "todo"]));
+    expect(currentMilestoneIndex(p)).toBe(1);
+    expect(nextTask(p)?.title).toBe("b 1");
+  });
+
+  it("has no next task when the plan is empty", () => {
+    expect(nextTask(plan())).toBeNull();
+  });
+});
+
+describe("saving", () => {
+  it("round-trips through JSON and fills missing fields", () => {
+    const p = plan(milestone("a", ["todo"]));
+    expect(parsePlan(JSON.stringify(p))).toEqual(p);
+    expect(parsePlan(JSON.stringify({ milestones: [] }))?.learningMode).toBe(true);
+  });
+
+  it("rejects text that is not a plan", () => {
+    expect(parsePlan("{oops")).toBeNull();
+    expect(parsePlan("{}")).toBeNull();
+  });
+
+  it("writes readable Markdown with checkboxes", () => {
+    const md = planToMarkdown(plan(milestone("Add habits", ["done", "todo"])));
+    expect(md).toContain("## 1. Add habits");
+    expect(md).toContain("- [x] T-0 Add habits 0");
+    expect(md).toContain("- [ ] T-1 Add habits 1");
+  });
+});

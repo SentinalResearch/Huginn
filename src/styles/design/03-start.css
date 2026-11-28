@@ -1,0 +1,48 @@
+/*
+ * Design stylesheet, part 03-start: start screen basics.
+ *
+ * Copied verbatim from docs/design/mentor-editor.html, lines 96-135, so the app matches the
+ * mockup exactly. Do not edit values here to "fix" the look: change the mockup first, or add an
+ * override in src/styles/app.css with a comment saying why. Files load in number order
+ * (see src/styles/index.css); later rules refine earlier ones, as in the mockup.
+ */
+/* START */
+.start{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 24px 64px}
+.col{width:min(560px,100%)}
+.logo{width:32px;height:32px;border-radius:10px;background:var(--ink);display:grid;place-items:center;margin-bottom:24px}
+.logo i{width:12px;height:12px;border-radius:50%;background:var(--bg);box-shadow:6px 6px 0 -2px var(--accent)}
+.start h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.start .lead{font-size:16px;line-height:24px;color:var(--sub);margin:0 0 32px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opt{position:relative;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;gap:4px;transition:border-color .2s,transform .2s var(--ease),box-shadow .2s}
+.opt:hover{border-color:var(--line2);transform:translateY(-2px);box-shadow:var(--shadow)}
+.opt.on{border-color:var(--ink)}
+.opt .ic{width:32px;height:32px;border-radius:8px;background:var(--sunk);display:grid;place-items:center;margin-bottom:12px;color:var(--ink)}
+.opt .ic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.opt b{font-weight:600;font-size:16px;line-height:24px}
+.opt span{color:var(--sub)}
+.opt kbd{position:absolute;top:16px;right:16px}
+.more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ease)}
+.more.on{grid-template-rows:1fr}
+.more>div{overflow:hidden}
+.recent{margin-top:24px}
+.recent a{display:grid;grid-template-columns:minmax(0,1fr) 96px 72px;gap:16px;align-items:center;padding:12px;margin:0 -12px;border-radius:10px;color:var(--ink);text-decoration:none;transition:background .15s}
+.recent a:hover{background:var(--hover)}
+.recent a span small{display:block;color:var(--mute);font-size:12px;line-height:16px}
+.recent a em{font-style:normal;color:var(--mute);font-size:12px;text-align:right}
+.ideabox{margin-top:24px;border:1px solid var(--line2);border-radius:14px;background:var(--surface);padding:12px 12px 12px 16px;box-shadow:var(--shadow);transition:border-color .2s}
+.ideabox:focus-within{border-color:var(--faint)}
+.ideabox textarea{width:100%;border:0;outline:0;background:none;resize:none;font-size:16px;line-height:24px;min-height:72px;padding:4px 0}
+.ideabox .row{display:flex;align-items:center;gap:8px}
+.tog{display:inline-flex;align-items:center;gap:8px;border:0;background:none;color:var(--sub);font-size:13px;padding:4px 8px 4px 4px;border-radius:999px}
+.tog:hover{background:var(--hover)}
+.tog i{width:28px;height:16px;border-radius:999px;background:var(--line2);position:relative;transition:background .25s}
+.tog i::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .3s var(--ease)}
+.tog[aria-pressed=true]{color:var(--ink)}
+.tog[aria-pressed=true] i{background:var(--accent)}
+.tog[aria-pressed=true] i::after{transform:translateX(12px)}
+.ideabox .send{margin-left:auto;width:32px;height:32px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center}
+.ideabox .send svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.foot{position:absolute;bottom:16px;left:0;right:0;display:flex;justify-content:center;gap:16px;font-size:12px;color:var(--mute)}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:8px;vertical-align:1px}
+

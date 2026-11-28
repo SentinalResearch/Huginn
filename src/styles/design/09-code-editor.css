@@ -1,0 +1,118 @@
+/*
+ * Design stylesheet, part 09-code-editor: code as a full-width editor, docked panels, env choice, file tabs, terminal.
+ *
+ * Copied verbatim from docs/design/mentor-editor.html, lines 433-542, so the app matches the
+ * mockup exactly. Do not edit values here to "fix" the look: change the mockup first, or add an
+ * override in src/styles/app.css with a comment saying why. Files load in number order
+ * (see src/styles/index.css); later rules refine earlier ones, as in the mockup.
+ */
+/* CODE as a familiar editor: full width, panels dock around it, footer toggles them */
+#win{--lw:0px;--rw:0px;--bw:0px}
+#v-code{left:var(--lw);right:var(--rw);bottom:calc(var(--bw) + 28px);transition:opacity .35s var(--ease),left .4s var(--ease),right .4s var(--ease),bottom .4s var(--ease)}
+.code{display:block;padding:16px 0 48px}
+.page{width:auto}
+.file{padding:0 0 12px 64px}
+.keys{display:none!important}
+.sheet.mentor{top:0;right:0;bottom:28px;width:400px;border-radius:0;border-width:0 0 0 1px;box-shadow:none;transform:translateX(16px)}
+.sheet.term{left:var(--lw);right:var(--rw);bottom:28px;height:240px;border-radius:0;border-width:1px 0 0;box-shadow:none;transform:translateY(16px);transition:transform .45s var(--ease),opacity .35s,left .4s var(--ease),right .4s var(--ease)}
+.sheet.ftree{top:0;left:0;bottom:28px;width:240px;border-radius:0;border-width:0 1px 0 0;box-shadow:none;transform:translateX(-16px);background:var(--bg);display:flex;flex-direction:column}
+.fth{display:flex;align-items:center;gap:8px;padding:12px 16px 8px;font-size:13px}
+.fth b{font-weight:600}.fth span{margin-left:auto;font:12px var(--mono);color:var(--mute)}
+.ftl{list-style:none;margin:0;padding:0 8px;flex:1;font-size:13px}
+.ftl li{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;cursor:default;line-height:20px}
+.ftl li:hover{background:var(--hover)}
+.ftl li.sel{background:var(--sunk);font-weight:500}
+.ftl li.in{padding-left:28px}
+.ftl li.dir{color:var(--sub)}
+.ftl li.later{color:var(--mute)}
+.ftl .fi{width:16px;height:16px;border-radius:4px;background:var(--sunk);display:grid;place-items:center;font:600 8px var(--mono);color:var(--mute);flex:none}
+.ftl li.sel .fi{background:var(--surface)}
+.ftl em{margin-left:auto;font:normal 500 11px var(--mono);color:var(--warn)}
+.ftl em.ok{color:var(--ok)}
+.ftl small{margin-left:auto;font-size:11px;color:var(--faint)}
+.ftf{padding:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.ftf p{margin:0;font-weight:500}
+.ftf small{font-size:12px;color:var(--mute)}
+.sbar{position:absolute;left:0;right:0;bottom:0;height:28px;z-index:7;display:flex;align-items:center;gap:2px;padding:0 8px;border-top:1px solid var(--line);background:var(--bg);font-size:12px;line-height:16px;color:var(--mute);white-space:nowrap;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .3s}
+.sbar.on{opacity:1;visibility:visible}
+.sbar button{height:22px;padding:0 8px;border:0;background:none;border-radius:6px;display:inline-flex;align-items:center;gap:6px;color:var(--sub);font-size:12px;transition:background .15s,color .15s}
+.sbar button:hover{background:var(--hover);color:var(--ink)}
+.sbar button.on{background:var(--sunk);color:var(--ink)}
+.sbar svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.sbar .bad{color:var(--err)}
+.sbar .pip{width:6px;height:6px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .3s var(--ease)}
+.sbar .pip.on{transform:scale(1)}
+.sbar .sp{flex:1}
+.sbar>span:not(.sp){padding:0 8px}
+.sbar .lm{color:var(--accent-fg)}
+.nudge{bottom:16px}
+/* mentor lives top right; its nudge is a quiet hint under it */
+.tright .ibtn{font-size:13px}
+.tright .pip{width:6px;height:6px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .3s var(--ease)}
+.tright .pip.on{transform:scale(1)}
+.nudge{top:44px;right:12px;bottom:auto;max-width:none;padding:4px 10px;gap:8px;border-radius:999px;font-size:12px;line-height:16px;color:var(--sub);background:var(--bg);border:1px solid var(--line);box-shadow:none;transform:translateY(-4px)}
+.nudge:hover{color:var(--ink);border-color:var(--line2)}
+.nudge .nd{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.nudge .go{color:var(--mute);transition:transform .2s}
+.nudge:hover .go{transform:translateX(2px)}
+/* environment choice in project setup */
+.envs{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--sunk);justify-self:start}
+.envs button{border:0;background:none;padding:2px 10px;border-radius:6px;font-size:12px;line-height:20px;color:var(--sub);transition:all .2s var(--ease)}
+.envs button.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.05)}
+.envd{display:flex;align-items:center;gap:12px}
+.envd select{font:13px var(--mono);border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:2px 6px;color:var(--ink)}
+.envd small{font-size:12px;color:var(--mute);white-space:nowrap}
+.made b{font-weight:500;color:var(--sub)}
+.corner{width:min(480px,calc(100% - 48px))}
+/* file tabs above the code */
+.ftabs{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:2px;height:36px;padding:0 8px;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:8px}
+.ftabs button{height:28px;display:inline-flex;align-items:center;gap:8px;padding:0 8px 0 10px;border:0;border-radius:8px;background:none;color:var(--mute);font-size:13px;white-space:nowrap;transition:background .15s,color .15s}
+.ftabs button:hover{background:var(--hover);color:var(--ink)}
+.ftabs button.on{background:var(--sunk);color:var(--ink)}
+.ftabs .fi{width:14px;height:14px;border-radius:3px;background:var(--sunk);display:grid;place-items:center;font:600 7px var(--mono);color:var(--mute)}
+.ftabs button.on .fi{background:var(--surface)}
+.ftabs .mod{width:6px;height:6px;border-radius:50%;background:var(--ink);opacity:.5}
+.ftabs .x{font-weight:400;width:16px;height:16px;border-radius:4px;display:grid;place-items:center;color:var(--mute);opacity:0;transition:opacity .15s}
+.ftabs button:hover .x,.ftabs button.on .x{opacity:1}
+.ftabs button.on .mod+.x{display:none}
+.ftabs .x:hover{background:var(--hover);color:var(--ink)}
+.ftabs em{font:normal 500 11px var(--mono)}
+.ftabs .bad{color:var(--err)}
+.ftabs .crumbs{margin-left:auto;padding-right:8px;font-size:12px;color:var(--mute);white-space:nowrap}
+.ftabs .crumbs b{font-weight:500;color:var(--sub)}
+.file{display:none}
+pre.src.alt{display:none}
+pre.src.alt.on{display:block}
+pre.src#src.off{display:none}
+/* compact terminal: tabs, icon actions, dense output */
+.sheet.term{height:208px}
+.term .th{height:36px;padding:0 8px;gap:8px;font-size:12px}
+.ttabs{display:flex;gap:2px}
+.ttabs button{height:24px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--mute);font-size:12px;display:inline-flex;gap:6px;align-items:center}
+.ttabs button:hover{color:var(--ink)}
+.ttabs button.on{background:var(--sunk);color:var(--ink)}
+.ttabs em{font:normal 500 11px var(--mono);color:var(--mute)}
+.ttabs em.bad{color:var(--err)}
+.tsess{font:11px var(--mono);color:var(--faint)}
+.term .th .r{margin-left:auto;display:flex;align-items:center;gap:0}
+.tib{width:26px;height:26px;border:0;background:none;border-radius:6px;color:var(--mute);display:grid;place-items:center}
+.tib:hover{background:var(--hover);color:var(--ink)}
+.tib svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.tib:first-child svg{fill:currentColor;stroke:none}
+.tsep{width:1px;height:14px;background:var(--line);margin:0 4px}
+.tpane{display:none;flex:1;min-height:0;overflow:auto}
+.tpane.on{display:block}
+.term pre{padding:8px 16px;font:12.5px/20px var(--mono)}
+.term .caret{height:14px;vertical-align:-2px}
+.tlist{list-style:none;margin:0;padding:6px 8px;font:12.5px/20px var(--mono)}
+.tlist li{display:flex;gap:10px;align-items:center;padding:2px 8px;border-radius:6px}
+.tlist li:hover{background:var(--hover)}
+.tlist li.fail{background:rgba(192,53,43,.06)}
+.tlist i{font-style:normal;width:12px;text-align:center}
+.tlist .ok{color:var(--ok)}.tlist .bad{color:var(--err)}.tlist .warn{color:var(--warn)}
+.tlist small{margin-left:auto;color:var(--mute);font-size:11.5px}
+.tlist span{color:var(--sub);font-family:var(--sans);font-size:12.5px}
+.term .seen{height:28px;padding:0 8px 0 16px;gap:8px;font-size:12px;background:none}
+.term .seen .nd{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.term .seen button{margin-left:auto;border:0;background:none;color:var(--accent-fg);font-size:12px;padding:2px 8px;border-radius:6px}
+.term .seen button:hover{background:var(--accent-soft)}
