@@ -149,3 +149,71 @@
 .mentor .comp2 .crow {
   padding: 4px 12px 12px;
 }
+
+/* "@" files and "/" commands pop-up (Composer.tsx), floating just above the composer line. */
+.mentor .mf {
+  position: relative;
+}
+
+.cmenu {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 4px);
+  z-index: 3;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 264px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+}
+
+.cmenu li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--sub);
+  cursor: default;
+}
+
+.cmenu li.sel {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.cmenu .fi {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--sunk);
+  display: grid;
+  place-items: center;
+  font: 600 8px var(--mono);
+  color: var(--mute);
+  flex: none;
+}
+
+.cmenu .nm {
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmenu small {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

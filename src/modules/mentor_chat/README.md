@@ -119,3 +119,20 @@ Questions are plain blocks divided by a thin line, like Zed's assistant (no bubb
 follow as plain text. Code blocks wrap rather than scroll sideways. Each question sent to the
 model carries `fileReminder()` (from prompts) so the Mentor reads the current file instead of
 asking for pasted code.
+
+## "@" files and "/" commands
+
+In the composer, **@** opens a list of the project's files (fuzzy search; ↑ ↓, Enter or Tab to
+pick, Esc to close). Mentioned files (up to 3, 6,000 characters each) are sent with the
+question, hidden from the chat. A leading **/** lists commands:
+
+| Command | What it does |
+| --- | --- |
+| `/hint …` | The hint ladder, about the rest of the line if given. |
+| `/explain …` | Explains the open file step by step. |
+| `/review …` | Reviews the open file: what works, bugs or risks, one thing to learn. |
+| `/tests …` | Runs the tests, then talks through the results. |
+| `/clear` | Starts a fresh conversation. |
+
+Rules live in `composerTokens.ts` (tested); the pop-up is `useTokenMenu.ts`. The sheet needs the
+optional props `listFiles()` and `readProjectFile(path)` for "@" (the Code screen passes them).

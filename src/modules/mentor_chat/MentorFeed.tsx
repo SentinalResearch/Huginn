@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Composer } from "./Composer";
+import { MAX_MENTIONS, attachmentBlock, mentionedPaths, parseCommand } from "./composerTokens";
 import { baseName } from "./context";
 import type { FeedItem } from "./feed";
 import { HintCard, IdeaCard, MentorText, MilestoneEvent, TestsEvent, YouBubble } from "./FeedItems";
@@ -40,12 +41,13 @@ function useClock(): number {
  * hints, ideas), and the onActivity / onNote / onReveal / onApply callbacks.
  */
 export function MentorFeed(props: MentorSheetProps) {
-  const { open, onClose, models, getContext, focusSignal, onActivity, onNote, checks, plan, lastSaved } = props;
+  const { open, onClose, models, getContext, focusSignal, onActivity, onNote, checks, plan, lastSaved, listFiles, readProjectFile } = props;
   const [draft, setDraft] = useState("");
   const [includeTerminal, setIncludeTerminal] = useState(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const now = useClock();
+  const projectFiles = useProjectFiles(open, listFiles);
 
   const feed = useMentorFeed();
   useFeedEvents(feed, checks, plan);
@@ -74,10 +76,38 @@ export function MentorFeed(props: MentorSheetProps) {
     feedRef.current?.scrollTo({ top: feedRef.current.scrollHeight, behavior: calm ? "auto" : "smooth" });
   }, [feed.items, state.text, open]);
 
+  /** Sends the draft: a "/command" is carried out; "@file" mentions are attached to the question. */
   function send() {
     if (busy || !draft.trim()) return;
-    void chat.ask(draft);
+    const text = draft;
     setDraft("");
+    const command = parseCommand(text);
+    if (command) return void runCommand(command.name, command.rest);
+    void askWithMentions(text);
+  }
+
+  /** Reads up to MAX_MENTIONS mentioned files and sends them along with the question. */
+  async function askWithMentions(question: string) {
+    const paths = mentionedPaths(question).filter((p) => projectFiles.includes(p)).slice(0, MAX_MENTIONS);
+    const files = await Promise.all(paths.map(async (path) => ({ path, text: (await readProjectFile?.(path).catch(() => null)) ?? null })));
+    const readable = files.filter((f): f is { path: string; text: string } => f.text !== null);
+    await chat.ask(question, attachmentBlock(readable));
+  }
+
+  /** The "/" commands. Each one is plain words sent to the same Mentor, or a local action. */
+  async function runCommand(name: string, rest: string) {
+    const extra = rest ? ` ${rest}` : "";
+    if (name === "clear") return feed.clear();
+    if (name === "hint") return void hints.requestHint(rest);
+    if (name === "explain") return void chat.ask(`/explain — Explain how my current file works, step by step, in plain words.${extra}`);
+    if (name === "review") {
+      return void chat.ask(`/review — Review my current file: what works, any bugs or risks, and one thing I could learn. Don't rewrite it for me.${extra}`);
+    }
+    if (name === "tests") {
+      setIncludeTerminal(true);
+      await checks?.runTests();
+      return void chat.ask(`/tests — I just ran the tests. What do the results mean, and what should I look at first?${extra}`);
+    }
   }
 
   function hint() {
@@ -122,6 +152,7 @@ export function MentorFeed(props: MentorSheetProps) {
         busy={busy}
         streaming={chat.streaming}
         ready={!!models.choiceFor("mentor")}
+        files={projectFiles}
       />
     </>
   );
@@ -170,4 +201,23 @@ function FeedEntry(entry: { item: FeedItem; now: number; visible: boolean; lates
       );
     }
   }
+}
+
+/** How often the "@" file list is re-read while the panel is open, so new files show up. */
+const FILE_LIST_REFRESH_MS = 15_000;
+
+/**
+ * The project's files for "@" mentions: read when the panel opens, then every 15 s while open.
+ * Empty when the Code screen gives no way to list files.
+ */
+function useProjectFiles(open: boolean, listFiles: (() => Promise<string[]>) | undefined): string[] {
+  const [files, setFiles] = useState<string[]>([]);
+  useEffect(() => {
+    if (!open || !listFiles) return;
+    const load = () => listFiles().then(setFiles).catch(() => undefined);
+    load();
+    const timer = setInterval(load, FILE_LIST_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [open, listFiles]);
+  return files;
 }

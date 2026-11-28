@@ -36,8 +36,12 @@ export interface MentorChat {
   answer: StreamedAnswer;
   /** True while an answer streams. */
   streaming: boolean;
-  /** Sends a question. Does nothing when it is blank, no Mentor model is chosen, or one is streaming. */
-  ask: (question: string) => Promise<void>;
+  /**
+   * Sends a question. `attached` (optional) is extra text the model gets with it but the chat
+   * doesn't show, e.g. files mentioned with "@". Does nothing when the question is blank, no
+   * Mentor model is chosen, or an answer is streaming.
+   */
+  ask: (question: string, attached?: string) => Promise<void>;
 }
 
 /** The past conversation, from the feed, in the shape buildMessages wants. Events are left out. */
@@ -73,7 +77,7 @@ export function useMentorChat({ models, feed, getContext, checks, plan, includeT
   }, [phase, error, text, add]);
 
   const ask = useCallback(
-    async (question: string) => {
+    async (question: string, attached = "") => {
       const call = models.choiceFor("mentor");
       if (!question.trim() || !call || streaming) return;
       const context = getContext();
@@ -85,7 +89,7 @@ export function useMentorChat({ models, feed, getContext, checks, plan, includeT
       const messages = buildMessages(system, history);
       // Remind the model, in the newest message only, that it already has the file (not shown in the chat).
       const last = messages[messages.length - 1];
-      if (last?.role === "user") last.content += fileReminder(context);
+      if (last?.role === "user") last.content += attached + fileReminder(context);
       const reply = await answer.start(call.endpoint, call.model, messages, call.options);
       models.recheck(call.endpoint);
       if (!reply) return; // The effect above adds the error.

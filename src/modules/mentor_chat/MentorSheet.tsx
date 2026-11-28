@@ -46,6 +46,10 @@ export interface MentorSheetProps {
    * with `newText`. The person chose "Apply"; "I'll rewrite it" never calls this.
    */
   onApply?: (path: string, fromLine: number, toLine: number, newText: string) => void;
+  /** The project's files, relative to its folder, for "@" mentions. Without it, "@" lists nothing. */
+  listFiles?: () => Promise<string[]>;
+  /** Reads a project file by its relative path, to attach an "@" mention to the question. */
+  readProjectFile?: (relativePath: string) => Promise<string>;
 }
 
 /**

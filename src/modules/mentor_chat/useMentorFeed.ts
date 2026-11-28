@@ -25,6 +25,8 @@ export interface MentorFeedHandle {
   update: (id: string, change: (item: FeedItem) => FeedItem) => void;
   /** Removes the item with this id. */
   remove: (id: string) => void;
+  /** Removes every item: a fresh conversation (/clear). */
+  clear: () => void;
 }
 
 /**
@@ -45,7 +47,9 @@ export function useMentorFeed(): MentorFeedHandle {
     setItems((list) => list.filter((item) => item.id !== id));
   }, []);
 
-  return { items, itemsRef, add, update, remove };
+  const clear = useCallback(() => setItems([]), []);
+
+  return { items, itemsRef, add, update, remove, clear };
 }
 
 /**

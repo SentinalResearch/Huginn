@@ -25,7 +25,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CodeScreenProps, Project } from "../types";
 import { enclosingSymbol, languageFor, modelText } from "../../modules/editor";
-import { DirEntry, QuickCommand, QuickOpen, baseName, readFile, relativePath, writeFile } from "../../modules/files";
+import { DirEntry, QuickCommand, QuickOpen, baseName, listAllFiles, readFile, relativePath, writeFile } from "../../modules/files";
 import { CommitSheet, gitHeadText, markerFor } from "../../modules/git";
 import { TerminalCommand, TerminalSheet, shellQuote } from "../../modules/terminal";
 import { MentorSheet } from "../../modules/mentor_chat";
@@ -75,6 +75,12 @@ function ProjectCode(props: ProjectCodeProps) {
     [status.statuses],
   );
   const headText = useCallback((path: string) => gitHeadText(root, path), [root]);
+  // For the Mentor's "@" mentions: every project file as a relative path, and reading one.
+  const listMentionFiles = useCallback(
+    async () => (await listAllFiles(root)).filter((entry) => !entry.isDir).map((entry) => relativePath(entry.path, root)),
+    [root],
+  );
+  const readMentionFile = useCallback((relative: string) => readFile(`${root.replace(/\/+$/, "")}/${relative}`), [root]);
   const files = useOpenFiles(kindOf, headText);
   const note = useMentorNote(panels.mentor);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
@@ -240,6 +246,8 @@ function ProjectCode(props: ProjectCodeProps) {
         lastSaved={files.lastSaved}
         onReveal={(path, line) => void files.revealLine(path, line)}
         onApply={(path, fromLine, toLine, text) => void files.applyEdit(path, fromLine, toLine, text)}
+        listFiles={listMentionFiles}
+        readProjectFile={readMentionFile}
       />
       <StatusFooter
         active={active}
