@@ -1,7 +1,7 @@
 /** Tests for sheetText.ts and runReading.ts: what the Terminal panel's tabs and lines say. */
 import { describe, expect, it } from "vitest";
 import type { TestRun } from "../checks";
-import { formatSeconds, problemLocation, problemsTabCount, sessionLabel, testsTabCount } from "./sheetText";
+import { formatSeconds, installCommandFrom, problemLocation, problemsTabCount, sessionLabel, testsTabCount } from "./sheetText";
 import { MAX_READING_WORDS, cleanReading, runReadingPrompt } from "./runReading";
 
 const run = (passed: number, failed: number): TestRun => ({
@@ -54,5 +54,17 @@ describe("the mentor's reading of a run", () => {
     const long = Array.from({ length: 40 }, () => "word").join(" ");
     expect(cleanReading(long).split(" ")).toHaveLength(MAX_READING_WORDS);
     expect(cleanReading(long).endsWith("…")).toBe(true);
+  });
+});
+
+describe("installCommandFrom", () => {
+  it("installs pytest and Ruff together with the environment's own pip", () => {
+    expect(installCommandFrom("pytest isn't installed in .venv. Run: .venv/bin/pip install pytest")).toBe(".venv/bin/pip install pytest ruff");
+    expect(installCommandFrom("Ruff isn't installed, so problems aren't checked. Run: python3 -m pip install ruff")).toBe("python3 -m pip install pytest ruff");
+  });
+
+  it("offers nothing for other notes", () => {
+    expect(installCommandFrom("No tests found yet. pytest runs files named test_*.py.")).toBeNull();
+    expect(installCommandFrom(undefined)).toBeNull();
   });
 });

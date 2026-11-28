@@ -29,6 +29,7 @@ import { DirEntry, QuickCommand, QuickOpen, baseName, listAllFiles, readFile, re
 import { CommitSheet, gitHeadText, markerFor } from "../../modules/git";
 import { TerminalCommand, TerminalSheet, shellQuote } from "../../modules/terminal";
 import { FeedStorage, MentorSheet } from "../../modules/mentor_chat";
+import { recentOutput } from "../../modules/run_records";
 import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import type { CodeContext } from "../../modules/prompts";
 import { TERMINAL_HEIGHT, usePanels } from "./usePanels";
@@ -199,6 +200,8 @@ function ProjectCode(props: ProjectCodeProps) {
   const commands: QuickCommand[] = [
     { label: "New file…", keys: "", run: startNewFile },
     { label: "Change the plan", keys: "", run: () => props.navigate("plan") },
+    // The Close page: offered on the Project page once every milestone is done, and here at any time.
+    { label: "Wrap up the project", keys: "", run: () => props.navigate("close") },
     { label: "Run tests", keys: "⌘U", run: runTests },
     { label: "Models and settings", keys: "⌘,", run: () => props.navigate("settings") },
     { label: "Run file", keys: "⌘R", run: () => void runFile() },
@@ -206,6 +209,11 @@ function ProjectCode(props: ProjectCodeProps) {
     { label: "Toggle files", keys: "⌘B", run: () => toggle("files") },
     { label: "Ask the mentor", keys: "⌘J", run: askMentor },
   ];
+
+  // What the shell shows, read when the Mentor is asked (run_records), so tracebacks reach it.
+  const terminalReader = useRef<(() => string[]) | null>(null);
+  const setTerminalReader = useCallback((read: (() => string[]) | null) => (terminalReader.current = read), []);
+  const terminalOutput = useCallback(() => recentOutput(terminalReader.current?.() ?? []), []);
 
   // The Mentor reads the open file through a ref, so each question gets the newest text.
   const contextRef = useRef<CodeContext | null>(null);
@@ -271,6 +279,8 @@ function ProjectCode(props: ProjectCodeProps) {
         height={panelsHandle.terminalHeight}
         onResize={panelsHandle.setTerminalHeight}
         onResetHeight={() => panelsHandle.setTerminalHeight(TERMINAL_HEIGHT)}
+        onReader={setTerminalReader}
+        onRunCommand={(text) => setCommand({ id: Date.now(), text })}
       />
       <MentorSheet
         open={active && panels.mentor}
@@ -282,6 +292,7 @@ function ProjectCode(props: ProjectCodeProps) {
         onActivity={setMentorActivity}
         onNote={note.onNote}
         checks={checks}
+        getTerminalOutput={terminalOutput}
         plan={plan}
         lastSaved={files.lastSaved}
         onReveal={(path, line) => void files.revealLine(path, line)}

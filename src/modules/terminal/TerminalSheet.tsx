@@ -56,6 +56,13 @@ export interface TerminalSheetProps {
   onResize?: (height: number) => void;
   /** Optional: a double-click on the top edge asks for the normal height. */
   onResetHeight?: () => void;
+  /**
+   * Optional: types `text` into the shell and runs it. Used by "Install pytest and Ruff" in the
+   * Tests and Problems tabs; without it that button does not show.
+   */
+  onRunCommand?: (text: string) => void;
+  /** Optional: receives a reader of the shell's newest lines (see TerminalPanel's `onReader`). */
+  onReader?: (read: (() => string[]) | null) => void;
 }
 
 /** The three tabs, by the mockup's `data-t` names. */
@@ -92,6 +99,11 @@ export function TerminalSheet(props: TerminalSheetProps) {
     setTab("sh"); // The output appears in the shell.
     onRunFile?.();
   };
+  // The install runs in the shell, in plain sight, so the person sees what it does.
+  const install = props.onRunCommand && ((text: string) => {
+    setTab("sh");
+    props.onRunCommand?.(text);
+  });
 
   return (
     <section className={`sheet term${open ? " on" : ""}`} id="term" aria-label="Terminal" aria-hidden={!open}>
@@ -125,13 +137,13 @@ export function TerminalSheet(props: TerminalSheetProps) {
         </div>
       </div>
       <div className={`tpane tshell${tab === "sh" ? " on" : ""}`} data-t="sh" role="tabpanel">
-        <TerminalPanel key={sessionKey} cwd={cwd} startCommand={startCommand} theme={theme} command={command} clearSignal={clearSignal} />
+        <TerminalPanel key={sessionKey} cwd={cwd} startCommand={startCommand} theme={theme} command={command} clearSignal={clearSignal} onReader={props.onReader} />
       </div>
       <div className={`tpane${tab === "tests" ? " on" : ""}`} data-t="tests" role="tabpanel">
-        <TestsPane checks={checks} onRunTests={runTests} onOpen={props.onOpenTest} />
+        <TestsPane checks={checks} onRunTests={runTests} onOpen={props.onOpenTest} onInstall={install} />
       </div>
       <div className={`tpane${tab === "probs" ? " on" : ""}`} data-t="probs" role="tabpanel">
-        <ProblemsPane checks={checks} onOpen={props.onOpenProblem} />
+        <ProblemsPane checks={checks} onOpen={props.onOpenProblem} onInstall={install} />
       </div>
       {reading && (
         <div className="seen">

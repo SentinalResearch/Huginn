@@ -1,6 +1,7 @@
 /**
  * `terminal` module: the small pieces of text the Terminal panel shows: tab counts, test
- * times, problem locations, the session label.
+ * times, problem locations, the session label, and the one-click install command for a
+ * missing pytest or Ruff.
  *
  * Pure functions, tested in sheetText.test.ts. Used by TerminalSheet.tsx and CheckPanes.tsx.
  */
@@ -40,4 +41,19 @@ export function problemLocation(problem: Problem): string {
 /** The session label "zsh · .venv"; just the shell when the environment is not known yet. */
 export function sessionLabel(shell: string, environment: string | undefined): string {
   return environment ? `${shell} · ${environment}` : shell;
+}
+
+/**
+ * The install command inside a checks note such as "pytest isn't installed in .venv. Run:
+ * .venv/bin/pip install pytest", widened to install both pytest and Ruff, since a new
+ * environment usually lacks both and the Tests and Problems tabs each need one.
+ *
+ * @param note The checks module's note, or undefined.
+ * @returns The command to type into the terminal ("… install pytest ruff"), or null when the
+ *   note holds no pip install command.
+ */
+export function installCommandFrom(note: string | undefined): string | null {
+  // The Rust half writes "Run: <pip> install <package>" (checks.rs, install_hint).
+  const match = /Run: (.+ install) (pytest|ruff)\s*$/.exec(note ?? "");
+  return match ? `${match[1]} pytest ruff` : null;
 }

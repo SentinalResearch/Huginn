@@ -3,13 +3,15 @@
  *
  * Draws a real shell with xterm.js. When it appears it starts a shell in the project folder;
  * when it goes away (or the folder changes) it stops that shell. The parent sends commands
- * (Run file, Stop) through `command`, and clears the screen through `clearSignal`. Used by
- * TerminalSheet.tsx. All xterm.js code is in this file.
+ * (Run file, Stop) through `command`, and clears the screen through `clearSignal`. It can also
+ * hand its parent a reader of what is on screen (`onReader`), for the Mentor (run_records).
+ * Used by TerminalSheet.tsx. All xterm.js code is in this file.
  */
 import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
+import { joinWrappedRows } from "../run_records";
 import { closeTerminal, onTerminalOutput, openTerminal, resizeTerminal, writeToTerminal } from "./api";
 
 /** A command to type into the shell. A new `id` means "run it", even if the text is the same. */
@@ -38,6 +40,25 @@ export interface TerminalPanelProps {
   command: TerminalCommand | null;
   /** Optional: any new value clears the screen (the panel's Clear button). */
   clearSignal?: number;
+  /**
+   * Optional: called with a function that returns the terminal's newest lines as plain text
+   * (oldest first, wrapped rows joined), once the terminal exists, and with null when it goes.
+   */
+  onReader?: (read: (() => string[]) | null) => void;
+}
+
+/** How many screen rows the reader looks back over: more than run_records keeps, so wrapped rows still fit. */
+const READ_BACK_ROWS = 120;
+
+/** The newest rows of a terminal as plain text, with wrapped rows joined. */
+function readNewestLines(terminal: Terminal): string[] {
+  const buffer = terminal.buffer.active;
+  const rows: { text: string; wrapped: boolean }[] = [];
+  for (let i = Math.max(0, buffer.length - READ_BACK_ROWS); i < buffer.length; i++) {
+    const row = buffer.getLine(i);
+    if (row) rows.push({ text: row.translateToString(true), wrapped: row.isWrapped });
+  }
+  return joinWrappedRows(rows);
 }
 
 /**
@@ -100,7 +121,9 @@ const PROMPT_GIVE_UP_MS = 3000;
 const MIN_FIT_HEIGHT = 30;
 
 /** One terminal with a live shell. */
-export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal }: TerminalPanelProps) {
+export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal, onReader }: TerminalPanelProps) {
+  const onReaderRef = useRef(onReader);
+  onReaderRef.current = onReader;
   const containerRef = useRef<HTMLDivElement>(null);
   // The newest start command, and the one already typed into the current shell (if any).
   const startCommandRef = useRef<string | null>(startCommand ?? null);
@@ -142,6 +165,7 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal }
     terminal.open(container);
     fit.fit();
     terminalRef.current = terminal;
+    onReaderRef.current?.(() => readNewestLines(terminal));
     // xterm.js measures the font once. If JetBrains Mono was still loading, measure again
     // when it is ready, or the letters would sit on the wrong grid.
     document.fonts?.load(`${FONT_SIZE}px 'JetBrains Mono'`).then(() => {
@@ -210,6 +234,7 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal }
       if (shellIdRef.current !== null) closeTerminal(shellIdRef.current);
       shellIdRef.current = null;
       typedCommandRef.current = null; // The next shell needs it typed again.
+      onReaderRef.current?.(null);
       terminal.dispose();
       terminalRef.current = null;
     };

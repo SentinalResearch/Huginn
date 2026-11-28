@@ -14,7 +14,8 @@ design" (the "Build vs reuse" section is the source for the stack and modules be
 
 Built so far: the editor shell (milestone 1) and the LLM layer: `model_settings` (servers,
 per-role thinking and options, streaming, load and unload), `ghost_text` (help levels),
-`mentor_chat` (the Mentor and Planner inspector), `prompts`, and `ui_kit`. The other modules in
+`mentor_chat` (the Mentor and Planner inspector), `prompts`, `ui_kit`, and the first part of
+`run_records` (recent terminal output for the Mentor). The other modules in
 "Our modules" are the agreed plan and are not built yet.
 
 **Visual design:** the app must match `docs/design/mentor-editor.html` ("Mentor editor, new
@@ -98,7 +99,7 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | `model_settings` (built) | Endpoints, the model list per endpoint, a model per role (Completions, Mentor, Planner), and a speed test. Holds the model client (`model_client.rs`). |
 | `ghost_text` (built) | Small-model inline completions with the Full line, Hint and Off help levels. |
 | `mentor` | Reviews, hint ladder, proactive "another way" and milestone cards, explain-my-code. The chat part is built as `mentor_chat`. |
-| `run_records` | Captures each terminal run: command, exit code, trimmed output, and the code version it ran against. |
+| `run_records` (first part built) | Captures each terminal run: command, exit code, trimmed output, and the code version it ran against. Built so far: the recent terminal output, trimmed, for the Mentor. |
 | `project_space` | Kickoff wizard, plan file (`project.plan.json` and `PLAN.md`), to-do board, milestones, notes, session log. |
 | `learner_profile` | Concepts seen, used and explained; drives help levels. |
 | `prompts` (built) | Versioned prompt files, one per role, tuned for small local models. |

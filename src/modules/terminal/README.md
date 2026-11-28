@@ -8,7 +8,8 @@ problems, in three tabs (mockup: `#term`, `.sheet.term`).
 Running code is part of learning it. The person runs `python main.py` or `pytest` here instead
 of switching to another app. The Tests and Problems tabs show the `checks` module's results as
 plain rows, and after a failing run the Mentor names what the failure is about, in one line,
-without giving the fix. Later, the `run_records` module will record each run here.
+without giving the fix. What the shell shows can be read (`onReader`) so the Mentor sees runs
+and tracebacks too (the `run_records` module).
 
 ## What the panel shows
 
@@ -19,7 +20,10 @@ without giving the fix. Later, the `run_records` module will record each run her
   tokens in light and dark. It keeps running while the panel is hidden.
 - **Tests**: ✓ name and time, ✕ name and the one-line reason (row tinted). Before any run:
   "No test run yet. Run tests ⌘U", or the checks note (for example how to install pytest).
-- **Problems**: "habits.py:16  message  Ruff · hint", or "No problems found." / the Ruff note.
+  When pytest or Ruff is missing, **Install pytest and Ruff** types the environment's own
+  `pip install pytest ruff` into the shell (needs `onRunCommand`); nothing installs without it.
+- **Problems**: "habits.py:16  message  Ruff · hint", or "No problems found." / the Ruff note
+  (with the same install button when Ruff is missing).
   A click (or Enter) on a test or problem row opens the test or the problem's line.
 - **Top edge**: drag to make the panel taller or shorter; double-click for the normal 208 px.
   The edge shows a thin accent line on hover and while dragging.
@@ -32,8 +36,8 @@ From `src/modules/terminal` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `TerminalSheet` | The whole panel. Props: `cwd`, optional `startCommand`, `theme`, `open`, `onClose`, `command`, `checks`, `onAskMentor`, and optional `onRunFile` (the run file button; disabled when missing), `models` (for the mentor line), `tabSignal` (`{ tab: "terminal" | "tests" | "problems", id }`; a new `id` switches to that tab), `onOpenTest(file, name)` and `onOpenProblem(file, line)` (a row click), and `height` with `onResize(px)` / `onResetHeight()` for the draggable top edge (`ResizeEdge.tsx`; no edge without them). |
-| `TerminalPanel` | Just the shell. Props: `cwd`, `theme`, `command` (`{ id, text, raw? }`; a new `id` runs it), optional `clearSignal` (a new value clears the screen) and `startCommand` (typed into each new shell once, after its first prompt is drawn so it shows only once, e.g. `source .venv/bin/activate` or `conda activate ai_env`, so the project's environment is active; the Code screen gets it from the project's `.learneditor.json`). Starts a shell on mount, stops it on unmount or when `cwd` changes. |
+| `TerminalSheet` | The whole panel. Props: `cwd`, optional `startCommand`, `theme`, `open`, `onClose`, `command`, `checks`, `onAskMentor`, and optional `onRunFile` (the run file button; disabled when missing), `models` (for the mentor line), `tabSignal` (`{ tab: "terminal" | "tests" | "problems", id }`; a new `id` switches to that tab), `onOpenTest(file, name)` and `onOpenProblem(file, line)` (a row click), `height` with `onResize(px)` / `onResetHeight()` for the draggable top edge (`ResizeEdge.tsx`; no edge without them), `onRunCommand(text)` (the install button), and `onReader(read)` (see `TerminalPanel`). |
+| `TerminalPanel` | Just the shell. Props: `cwd`, `theme`, `command` (`{ id, text, raw? }`; a new `id` runs it), optional `clearSignal` (a new value clears the screen) and `startCommand` (typed into each new shell once, after its first prompt is drawn so it shows only once, e.g. `source .venv/bin/activate` or `conda activate ai_env`, so the project's environment is active; the Code screen gets it from the project's `.learneditor.json`). Starts a shell on mount, stops it on unmount or when `cwd` changes. Optional `onReader(read)`: gets a function returning the newest screen lines as plain text (wrapped rows joined), or null when the terminal goes; the Code screen turns them into the Mentor's terminal record with `run_records`. |
 | `STOP_KEY` | Ctrl+C, for a Stop command (`{ id, text: STOP_KEY, raw: true }`). |
 | `runCommandFor(path, hasVenv)` | The Run file command: `python3 '<path>'`, or `.venv/bin/python` when the project has a `.venv`. Null for files it can't run. |
 | `shellQuote(text)` | Quotes a path so the shell sees it as one word. |
@@ -63,7 +67,7 @@ arrives, so emoji and accented letters never show up garbled (see `take_complete
 
 xterm.js (`@xterm/xterm`, `@xterm/addon-fit`), Tauri commands and events, React; the `checks`
 module (types only; the parent passes `checks`) and `model_settings` (`chat`, `chatOptionsFor`)
-for the mentor line.
+for the mentor line, and `run_records` (`joinWrappedRows`) for reading the screen.
 
 ## Data it owns
 
