@@ -110,13 +110,13 @@ pub(crate) fn parent_of(view: &NSView) -> Option<objc2::rc::Retained<NSView>> {
 }
 
 /// The title bar's container view: the button's parent's parent (the same view Tauri used).
-fn title_bar_container(close: &NSView) -> Option<objc2::rc::Retained<NSView>> {
+pub(crate) fn title_bar_container(close: &NSView) -> Option<objc2::rc::Retained<NSView>> {
     parent_of(close).and_then(|holder| parent_of(&holder))
 }
 
 /// Makes `view` at least `height` points tall, keeping its top edge at the top of its parent
 /// (`parent_height` tall). Never shrinks it, so macOS's own taller layouts are left alone.
-fn hang_from_top(view: &NSView, parent_height: f64, height: f64) {
+pub(crate) fn hang_from_top(view: &NSView, parent_height: f64, height: f64) {
     let Some(parent) = parent_of(view) else { return };
     let mut frame = view.frame();
     if frame.size.height >= height - CLOSE_ENOUGH {

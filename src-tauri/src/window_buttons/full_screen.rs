@@ -50,6 +50,7 @@ pub fn set_reveal_listener(listener: impl Fn(f64) + 'static) {
 /// Called by `place` every time the buttons move while in full screen.
 pub fn fit_bar(bar: &NSWindow, buttons: [&NSView; 3]) {
     make_see_through(bar);
+    make_header_tall(bar, buttons[0]);
     // Window coordinates count y upwards, so "22 pt below the bar's top" is `height - 22`.
     let middle = bar.frame().size.height - button_drop(bar);
     for (index, button) in buttons.into_iter().enumerate() {
@@ -95,6 +96,11 @@ fn watch_bar(bar: &NSWindow) {
         // SAFETY: AppKit keeps the bar window alive while it can move, and the main queue runs
         // this block on the main thread.
         let bar = unsafe { &*(address as *const NSWindow) };
+        // macOS may give the bar its own height back as it slides; the buttons' frame observer
+        // then re-places them in the taller bar.
+        if let Some(close) = bar.standardWindowButton(objc2_app_kit::NSWindowButton::CloseButton) {
+            make_header_tall(bar, &close);
+        }
         report_position(bar);
     });
     let center = NSNotificationCenter::defaultCenter();
@@ -128,6 +134,28 @@ fn report_position(bar: &NSWindow) {
         return report(0.0);
     }
     report(menu_bar_height());
+}
+
+/// Makes the bar (and the title bar views inside it) at least as tall as the header, keeping
+/// its top edge where macOS put it. macOS's bar is shorter than our 44 pt header, so without
+/// this the buttons could not reach the header's middle line and sat a few points high.
+/// The bar is see-through, so the extra height shows nothing of its own.
+fn make_header_tall(bar: &NSWindow, close: &NSView) {
+    let mut frame = bar.frame();
+    if frame.size.height < HEADER_HEIGHT {
+        frame.origin.y -= HEADER_HEIGHT - frame.size.height; // Grow downwards: the top stays put.
+        frame.size.height = HEADER_HEIGHT;
+        bar.setFrame_display(frame, false);
+    }
+    let Some(container) = super::title_bar_container(close) else { return };
+    let Some(holder) = super::parent_of(close) else { return };
+    let bar_height = bar.frame().size.height;
+    if let Some(content) = super::parent_of(&container) {
+        super::hang_from_top(&container, content.frame().size.height, HEADER_HEIGHT);
+    } else {
+        super::hang_from_top(&container, bar_height, HEADER_HEIGHT);
+    }
+    super::hang_from_top(&holder, container.frame().size.height, HEADER_HEIGHT);
 }
 
 /// How far below the bar's top the buttons' middle goes (points): the header's middle line
