@@ -20,8 +20,6 @@ const CONFIG_VERSION: u32 = 1;
 const VENV_FOLDER: &str = ".venv";
 const CONDA_FOLDER: &str = ".conda";
 
-/// The `.gitignore` every new project starts with: environments, caches and macOS litter.
-const GITIGNORE: &str = ".venv/\n.conda/\n__pycache__/\n.DS_Store\n";
 
 /// How many lines of a failed tool's message we show. Enough to see the reason, not a wall.
 const ERROR_TAIL_LINES: usize = 4;
@@ -95,8 +93,8 @@ pub fn create_project(parent: &str, name: &str, env: &EnvChoice) -> Result<Strin
 /// The steps after the folder exists. Separate so `create_project` can undo them on failure.
 fn fill_project(root: &Path, env: &EnvChoice) -> Result<(), String> {
     let (python, record) = make_environment(root, env)?;
-    git2::Repository::init(root).map_err(|e| format!("Could not start git in the project: {e}"))?;
-    write_file(&root.join(".gitignore"), GITIGNORE)?;
+    // The git module's shared starter: branch main and the usual .gitignore lines.
+    crate::git::ensure::init_repo(root)?;
     let config = ProjectConfig {
         version: CONFIG_VERSION,
         python_version: python_version(&python),
@@ -281,7 +279,7 @@ mod tests {
         let parent = path_text(&temp.path().join("Projects"));
         let root = create_project(&parent, "demo", &EnvChoice::Existing { interpreter: interpreter.clone() }).unwrap();
         assert!(Path::new(&root).join(".git").is_dir());
-        assert_eq!(std::fs::read_to_string(Path::new(&root).join(".gitignore")).unwrap(), GITIGNORE);
+        assert!(std::fs::read_to_string(Path::new(&root).join(".gitignore")).unwrap().contains(".venv/"));
         let config = read_config(&root).unwrap().unwrap();
         assert_eq!(config.python, interpreter);
         assert_eq!(config.env.kind, "existing");

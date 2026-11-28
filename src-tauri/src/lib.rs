@@ -45,6 +45,7 @@ pub fn run() {
             files::write_file,
             git::git_status,
             git::git_branch,
+            git::ensure::git_ensure_repo,
             git::changes::git_changes,
             git::commit::git_commit,
             git::head::git_head_text,

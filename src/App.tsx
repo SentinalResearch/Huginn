@@ -21,6 +21,7 @@ import { chat, completeCode, ModelsView, useModelSettings } from "./modules/mode
 import { registerGhostText } from "./modules/ghost_text";
 import { Plan, currentMilestoneIndex, loadPlan, milestoneProgress, savePlan } from "./modules/project_space";
 import { useChecks } from "./modules/checks";
+import { gitEnsureRepo } from "./modules/git";
 import { useWorkSession } from "./modules/sessions";
 import { Header, Screen } from "./shell/Header";
 import { AppearanceSection } from "./shell/AppearanceSection";
@@ -93,6 +94,11 @@ export default function App() {
 
   /** Makes `root` the open project and loads its plan. Remembers it in Recent. */
   const openProject = useCallback(async (root: string, then?: Screen) => {
+    // Every project uses git (commits are checkpoints; markers, gutter and Commit page need it).
+    // Starts it for a folder that has none; a failure only means fewer git features, so it's logged.
+    await gitEnsureRepo(root)
+      .then((result) => result.note && console.info(result.note))
+      .catch((error) => console.warn("Could not start git:", error));
     const loaded = await loadPlan(root);
     setProject({ root, name: folderName(root) });
     setPlan(loaded);

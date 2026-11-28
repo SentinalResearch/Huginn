@@ -87,3 +87,19 @@ await gitCommit("/Users/me/project", ["habits.py"], "Save a habit check-in"); //
 
 `markers.test.ts` and `changes.test.ts` (UI), and the `tests` blocks in `git.rs`,
 `git/changes.rs` and `git/commit.rs` (Rust, on throwaway repositories).
+
+## Every project uses git
+
+Git is part of how the app works: commits are the mentor's checkpoints, and the file tree's
+markers, the editor's gutter marks, the Commit page and the Close page's checks all read it. So:
+
+- **New projects**: `project_setup` starts git with `init_repo` (branch `main`, a `.gitignore`).
+- **Opened folders**: `gitEnsureRepo(root)` (command `git_ensure_repo`) runs every time a project
+  opens. It starts git when there is none, adding only the missing `.gitignore` lines. It uses a
+  parent repository instead of nesting one, and never starts git in the home folder or the
+  disk's root. It never commits: the first commit is the person's, on the Commit page.
+
+| Command | Input | Output |
+| --- | --- | --- |
+| `git_ensure_repo` | `{ root }` | `{ status: "existing" \| "created" \| "parent" \| "skipped", note }` |
+

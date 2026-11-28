@@ -73,3 +73,19 @@ export function gitAhead(root: string): Promise<number> {
 export function gitBranch(root: string): Promise<string | null> {
   return invoke<string | null>("git_branch", { root });
 }
+
+/** What `gitEnsureRepo` found or did, as Rust's `git::ensure::EnsureResult` sends it. */
+export interface EnsureResult {
+  status: "existing" | "created" | "parent" | "skipped";
+  /** A short sentence for the person, or "". */
+  note: string;
+}
+
+/**
+ * Makes sure the project at `root` uses git: starts a repository (branch main, plus the usual
+ * `.gitignore` lines) when there is none. Never inside another repository, never in the home
+ * folder. Never commits. Side effect: may create `.git` and update `.gitignore`.
+ */
+export function gitEnsureRepo(root: string): Promise<EnsureResult> {
+  return invoke<EnsureResult>("git_ensure_repo", { root });
+}

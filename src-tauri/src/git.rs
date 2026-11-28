@@ -4,13 +4,15 @@
 //! - this file: `git_status`, `git_branch` (read-only);
 //! - `git/changes.rs`: `git_changes`, what changed since the last commit, with diffs;
 //! - `git/commit.rs`: `git_commit`, commits the files the person chose;
-//! - `git/head.rs`: `git_head_text`, `git_ahead`, read-only facts about the last commit.
+//! - `git/head.rs`: `git_head_text`, `git_ahead`, read-only facts about the last commit;
+//! - `git/ensure.rs`: `git_ensure_repo` and `init_repo`, so every project has git.
 //!
 //! It never pushes, fetches or touches the network. All libgit2 calls (the `git2` crate) are
 //! in these files. Full module docs (both halves): src/modules/git/README.md.
 
 pub mod changes;
 pub mod commit;
+pub mod ensure;
 pub mod head;
 
 use git2::{Repository, Status, StatusOptions};
