@@ -67,7 +67,7 @@ function WrapUpPage({ active, plan, root, name, models, checks, navigate, onClos
     branch: facts.branch,
     review: reviewState(wrapUp),
   });
-  const numbers = stats(plan, checks.tests, facts.pythonLines);
+  const numbers = stats(plan, checks.tests, facts.pythonLines, facts.work);
   const allPassed = lines.every((line) => line.ok);
   const done = finishedOn(plan);
 

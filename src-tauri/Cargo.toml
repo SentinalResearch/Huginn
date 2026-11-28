@@ -35,6 +35,9 @@ reqwest = { version = "0.13", default-features = false, features = ["json"] }
 # between versions; its XML report is a stable format. Already used inside Tauri, so it adds
 # no new code to the build.
 quick-xml = "0.42"
+# Local storage for sessions (chats, open tabs, work time), as AGENTS.md's "Build vs reuse"
+# plans. "bundled" builds SQLite into the app, so it doesn't depend on the Mac's own copy.
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 [dev-dependencies]
 # Throwaway folders for unit tests.

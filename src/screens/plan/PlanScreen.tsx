@@ -21,7 +21,8 @@ import { PlanChat } from "./PlanChat";
 import { setUpFiles } from "./startCoding";
 import { metaLine, noteText, pythonVersionFrom, tildePath } from "./text";
 import { useDrawing } from "./useDrawing";
-import { LINES, usePlanner } from "./usePlanner";
+import { LINES, ThreadItem, usePlanner } from "./usePlanner";
+import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import "./plan-screen.css";
 
 /** The two composer toggles, stored on the plan. */
@@ -36,6 +37,8 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
   const [toggles, setToggles] = useState<Toggles>({ learningMode: true, starterFiles: false });
   const [python, setPython] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  // True while the saved conversation is loading, so the empty thread isn't saved over it.
+  const [restoring, setRestoring] = useState(false);
   const drawing = useDrawing();
   // Refs hold the latest values for callbacks that finish after newer renders.
   const draftNow = useRef<Plan | null>(null);
@@ -75,14 +78,30 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
   useEffect(() => {
     if (!active || !project) return;
     if (sessionRoot.current !== project.root) {
-      sessionRoot.current = project.root;
+      const root = project.root;
+      sessionRoot.current = root;
       planner.reset();
       adopt(plan);
-      planner.say(plan ? LINES.revisit : LINES.opening);
+      // Bring back this project's planning conversation from the session store, if there is one;
+      // otherwise start with the opening (or "here is your plan") line.
+      setRestoring(true);
+      loadState<ThreadItem[]>(root, STATE_KEYS.planner).then((saved) => {
+        if (sessionRoot.current !== root) return;
+        if (Array.isArray(saved) && saved.length) planner.restore(saved);
+        else planner.say(plan ? LINES.revisit : LINES.opening);
+        setRestoring(false);
+      });
     } else if (plan && plan !== adopted.current) {
       adopt(plan);
     }
   }, [active, project?.root, plan]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Remember the planning conversation for this project after every change.
+  useEffect(() => {
+    if (project && !restoring && planner.items.length && sessionRoot.current === project.root) {
+      saveStateSoon(project.root, STATE_KEYS.planner, planner.items);
+    }
+  }, [planner.items, restoring, project?.root]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The Python version for the meta line, from the project settings file if there is one.
   useEffect(() => {

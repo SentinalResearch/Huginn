@@ -103,6 +103,9 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | `learner_profile` | Concepts seen, used and explained; drives help levels. |
 | `prompts` (built) | Versioned prompt files, one per role, tuned for small local models. |
 | `ui_kit` (built) | Small display pieces shared by modules, such as the progress bar. |
+| `project_setup` (built) | New projects: folder, git, Python environment (venv, Conda, existing), `.learneditor.json`. |
+| `checks` (built) | Runs pytest and Ruff for the Tests and Problems tabs. |
+| `sessions` (built) | Remembers chats, open tabs and work time per project (SQLite in the app's data folder, never in the project). |
 
 Whether each of these needs a Rust half, a UI half, or both is decided when it is first built,
 following the project layout above.

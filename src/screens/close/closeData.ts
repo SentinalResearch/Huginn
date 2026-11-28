@@ -147,10 +147,12 @@ export interface Stat {
   label: string;
 }
 
-/** The numbers row; `pythonLines` is null while the files are being counted. */
-export function stats(plan: Plan, tests: TestRun | null, pythonLines: number | null): Stat[] {
+/** The numbers row; `pythonLines` is null while the files are being counted; `work` is the logged sessions, if any. */
+export function stats(plan: Plan, tests: TestRun | null, pythonLines: number | null, work?: { sessions: number; worked: string } | null): Stat[] {
   const done = plan.milestones.filter((m) => milestoneProgress(m) === 1).length;
   const list: Stat[] = [{ value: pythonLines === null ? "…" : String(pythonLines), label: "lines of Python" }];
+  // From the session store: only when sessions were logged (older projects have none).
+  if (work && work.sessions > 0) list.push({ value: String(work.sessions), label: `sessions · ${work.worked}` });
   if (tests && tests.passed + tests.failed > 0) list.push({ value: String(tests.passed + tests.failed), label: "tests" });
   list.push({ value: String(builtList(plan).length), label: "tasks done" });
   list.push({ value: `${done} / ${plan.milestones.length}`, label: "milestones" });

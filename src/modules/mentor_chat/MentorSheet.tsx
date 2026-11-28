@@ -12,6 +12,7 @@ import type { ModelSettingsHandle } from "../model_settings";
 import type { ChecksState } from "../checks";
 import type { Plan } from "../project_space";
 import type { SavedFile } from "./ideas";
+import type { FeedStorage } from "./useMentorFeed";
 import { MentorFeed } from "./MentorFeed";
 
 export type { SavedFile } from "./ideas";
@@ -50,6 +51,8 @@ export interface MentorSheetProps {
   listFiles?: () => Promise<string[]>;
   /** Reads a project file by its relative path, to attach an "@" mention to the question. */
   readProjectFile?: (relativePath: string) => Promise<string>;
+  /** Remembers the conversation between launches; without it, the feed starts empty each time. */
+  feedStorage?: FeedStorage;
 }
 
 /**

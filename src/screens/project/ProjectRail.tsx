@@ -32,6 +32,12 @@ export function ProjectRail({ plan, checks, facts }: ProjectRailProps) {
         </dd>
         <dt>Changes</dt>
         <dd>{changesFact(facts)}</dd>
+        {facts.worked && (
+          <>
+            <dt>Time</dt>
+            <dd>{facts.worked}</dd>
+          </>
+        )}
       </dl>
     </aside>
   );

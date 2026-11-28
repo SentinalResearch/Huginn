@@ -49,7 +49,7 @@ export function MentorFeed(props: MentorSheetProps) {
   const now = useClock();
   const projectFiles = useProjectFiles(open, listFiles);
 
-  const feed = useMentorFeed();
+  const feed = useMentorFeed(props.feedStorage);
   useFeedEvents(feed, checks, plan);
   const chat = useMentorChat({ models, feed, getContext, checks, plan, includeTerminal });
   const hints = useHints({ models, feed, getContext, checks, plan });

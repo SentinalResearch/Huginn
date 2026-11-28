@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { listAllFiles, readFile, relativePath } from "../../modules/files";
 import { gitBranch, gitChanges } from "../../modules/git";
+import { formatWorked, sessionStats } from "../../modules/sessions";
 import { codeLines } from "./closeData";
 import type { CodeFile } from "./wrapUp";
 
@@ -25,9 +26,11 @@ export interface CloseFacts {
   pythonLines: number | null;
   uncommitted: number | null;
   branch: string | null;
+  /** Work sessions logged for the project (session store), e.g. { sessions: 9, worked: "6 h 40 min" }. */
+  work: { sessions: number; worked: string } | null;
 }
 
-const UNKNOWN: CloseFacts = { files: null, code: null, pythonLines: null, uncommitted: null, branch: null };
+const UNKNOWN: CloseFacts = { files: null, code: null, pythonLines: null, uncommitted: null, branch: null, work: null };
 
 /** Reads the Python files' text; unreadable ones are skipped. */
 async function readCode(root: string, paths: string[]): Promise<CodeFile[]> {
@@ -40,13 +43,19 @@ async function readCode(root: string, paths: string[]): Promise<CodeFile[]> {
 async function readFacts(root: string): Promise<CloseFacts> {
   const entries = await listAllFiles(root).catch(() => []);
   const paths = entries.map((entry) => relativePath(entry.path, root));
-  const [code, changes, branch] = await Promise.all([readCode(root, paths), gitChanges(root).catch(() => null), gitBranch(root).catch(() => null)]);
+  const [code, changes, branch, time] = await Promise.all([
+    readCode(root, paths),
+    gitChanges(root).catch(() => null),
+    gitBranch(root).catch(() => null),
+    sessionStats(root).catch(() => null),
+  ]);
   return {
     files: new Set(paths),
     code,
     pythonLines: code.reduce((total, file) => total + codeLines(file.text), 0),
     uncommitted: changes ? changes.length : null,
     branch,
+    work: time ? { sessions: time.sessions, worked: formatWorked(time.totalSeconds) } : null,
   };
 }
 

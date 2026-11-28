@@ -5,3 +5,4 @@ export { MentorSheet } from "./MentorSheet";
 export type { MentorSheetProps, SavedFile } from "./MentorSheet";
 export { MentorPanel } from "./MentorPanel";
 export type { MentorPanelProps } from "./MentorPanel";
+export type { FeedStorage } from "./useMentorFeed";

@@ -7,6 +7,7 @@
  * project_setup), walks the project folder (files module) and asks git for changes (git module).
  */
 import { useEffect, useState } from "react";
+import { formatWorked, sessionStats } from "../../modules/sessions";
 import { listAllFiles } from "../../modules/files";
 import { gitChanges } from "../../modules/git";
 import { projectConfig, shortVersion } from "../../modules/project_setup";
@@ -22,6 +23,8 @@ export interface ProjectFacts {
   changes: ChangeSummary | null;
   /** Lines added per changed file, for the ticket's file list. */
   added: AddedLines;
+  /** Time worked on this project, e.g. "2 h 10 min", from the session store; null if unknown. */
+  worked: string | null;
   /** True once the first reading finished (even if some parts could not be read). */
   ready: boolean;
 }
@@ -52,7 +55,7 @@ async function readChanges(root: string): Promise<{ changes: ChangeSummary | nul
 
 /** The disk facts for `root`, refreshed whenever the page is shown. */
 export function useProjectFacts(root: string | null, active: boolean): ProjectFacts {
-  const [facts, setFacts] = useState<ProjectFacts>({ python: null, fileCount: null, changes: null, added: {}, ready: false });
+  const [facts, setFacts] = useState<ProjectFacts>({ python: null, fileCount: null, changes: null, added: {}, worked: null, ready: false });
   // Which project the facts were read for, so another project's facts never count as ready.
   const [readFor, setReadFor] = useState<string | null>(null);
 
@@ -60,9 +63,15 @@ export function useProjectFacts(root: string | null, active: boolean): ProjectFa
     if (!root || !active) return;
     let current = true; // Ignore answers that arrive after the project changed.
     (async () => {
-      const [python, files, git] = await Promise.all([readPython(root), listAllFiles(root).catch(() => null), readChanges(root)]);
+      const [python, files, git, time] = await Promise.all([
+        readPython(root),
+        listAllFiles(root).catch(() => null),
+        readChanges(root),
+        sessionStats(root).catch(() => null),
+      ]);
       if (!current) return;
-      setFacts({ python, fileCount: files ? files.length : null, changes: git.changes, added: git.added, ready: true });
+      const worked = time && time.sessions > 0 ? formatWorked(time.totalSeconds) : null;
+      setFacts({ python, fileCount: files ? files.length : null, changes: git.changes, added: git.added, worked, ready: true });
       setReadFor(root);
     })();
     return () => {

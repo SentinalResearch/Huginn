@@ -29,13 +29,42 @@ export interface MentorFeedHandle {
   clear: () => void;
 }
 
+/** How the feed is remembered between launches (passed in by the Code screen; optional). */
+export interface FeedStorage {
+  /** The saved items, or null. */
+  load: () => Promise<unknown>;
+  /** Saves the items (the caller debounces). */
+  save: (items: FeedItem[]) => void;
+}
+
+/** True for something that looks like saved feed items (an old or broken save is ignored). */
+function isFeed(value: unknown): value is FeedItem[] {
+  return Array.isArray(value) && value.every((item) => item && typeof item === "object" && "id" in item && "kind" in item);
+}
+
 /**
- * Keeps the feed. Side effects: none outside React state.
+ * Keeps the feed, and with `storage`, restores it when the panel opens for a project and saves
+ * it after every change. Side effects: only through `storage`.
  */
-export function useMentorFeed(): MentorFeedHandle {
+export function useMentorFeed(storage?: FeedStorage): MentorFeedHandle {
   const [items, setItems] = useState<FeedItem[]>([]);
   const itemsRef = useRef<FeedItem[]>([]);
   itemsRef.current = items;
+  // Saving starts only after loading finished, so an empty feed never overwrites a saved one.
+  const [loaded, setLoaded] = useState(!storage);
+
+  useEffect(() => {
+    if (!storage) return;
+    storage
+      .load()
+      .then((saved) => isFeed(saved) && setItems((now) => (now.length ? [...saved, ...now] : saved).slice(-MAX_FEED_ITEMS)))
+      .finally(() => setLoaded(true));
+    // Load once per feed; the Code screen remounts the panel for a new project.
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (loaded) storage?.save(items);
+  }, [items, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = useCallback((...added: FeedItem[]) => {
     if (added.length) setItems((list) => [...list, ...added].slice(-MAX_FEED_ITEMS));

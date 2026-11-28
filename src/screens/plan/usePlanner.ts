@@ -39,6 +39,8 @@ export interface Planner {
   note: (text: string) => void;
   /** Stops any answer and clears the thread. */
   reset: () => void;
+  /** Replaces the thread with saved items (a conversation from an earlier launch). */
+  restore: (saved: ThreadItem[]) => void;
 }
 
 /** What the hook needs from the screen. */
@@ -140,6 +142,14 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
     setDrafting(false);
   }, [stopStream]);
 
+  const restore = useCallback((saved: ThreadItem[]) => {
+    // Typing dots are a moment in time, not something to bring back.
+    const kept = saved.filter((item) => item.kind !== "typing");
+    setItems(kept);
+    // New items must not reuse a saved item's id.
+    nextId.current = kept.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+  }, []);
+
   const busy = streamingId !== null || drafting;
 
   const send = useCallback(
@@ -182,5 +192,5 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
   useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
 
   const pending = streamingId === null ? null : { id: streamingId, text: visibleAnswer(stream.text) };
-  return { items, pending, busy, send, say, note, reset };
+  return { items, pending, busy, send, say, note, reset, restore };
 }

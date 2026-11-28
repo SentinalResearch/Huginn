@@ -21,6 +21,7 @@ import { chat, completeCode, ModelsView, useModelSettings } from "./modules/mode
 import { registerGhostText } from "./modules/ghost_text";
 import { Plan, currentMilestoneIndex, loadPlan, milestoneProgress, savePlan } from "./modules/project_space";
 import { useChecks } from "./modules/checks";
+import { useWorkSession } from "./modules/sessions";
 import { Header, Screen } from "./shell/Header";
 import { AppearanceSection } from "./shell/AppearanceSection";
 import { useAppearance } from "./shell/useAppearance";
@@ -55,6 +56,8 @@ export default function App() {
   const [startChoice, setStartChoice] = useState<"new" | "open" | null>(null);
   const [quickOpenSignal, setQuickOpenSignal] = useState(0);
   const checks = useChecks(project?.root ?? null);
+  // Logs work time while a project is open (Project page "Time", Close page "sessions").
+  useWorkSession(project?.root ?? null);
 
   // Ghost text reads the newest model settings through this ref (it is registered once).
   const modelsRef = useRef(models);

@@ -5,6 +5,8 @@
 //! - `git`      - git status, changes and commits (README: src/modules/git/README.md)
 //! - `checks`   - runs pytest and Ruff             (README: src/modules/checks/README.md)
 //! - `terminal` - real shell sessions             (README: src/modules/terminal/README.md)
+//! - `project_setup` - new projects and environments (README: src/modules/project_setup/README.md)
+//! - `sessions` - saved chats, tabs and work time  (README: src/modules/sessions/README.md)
 //! - `model_client`, `model_stream`, `model_server`, `model_settings` - local models: calls,
 //!   streamed answers, loading and unloading, and saved settings
 //!                                                (README: src/modules/model_settings/README.md)
@@ -20,6 +22,7 @@ pub mod model_server;
 pub mod model_settings;
 pub mod model_stream;
 pub mod project_setup;
+pub mod sessions;
 pub mod terminal;
 
 /// Builds and starts the desktop app. Blocks until the last window closes.
@@ -34,6 +37,8 @@ pub fn run() {
         .manage(terminal::TerminalSessions::default())
         // Shared state: a stop flag for each model answer that is streaming now.
         .manage(model_stream::StreamCancels::default())
+        // Shared state: the session database (chats, tabs, work time), opened on first use.
+        .manage(sessions::SessionStore::default())
         .invoke_handler(tauri::generate_handler![
             files::list_dir,
             files::read_file,
@@ -61,6 +66,10 @@ pub fn run() {
             project_setup::detect_conda_envs,
             project_setup::create_project,
             project_setup::project_config,
+            sessions::session_state_get,
+            sessions::session_state_set,
+            sessions::session_touch,
+            sessions::session_stats,
             terminal::terminal_open,
             terminal::terminal_write,
             terminal::terminal_resize,

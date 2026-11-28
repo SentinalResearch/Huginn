@@ -28,13 +28,15 @@ import { enclosingSymbol, languageFor, modelText } from "../../modules/editor";
 import { DirEntry, QuickCommand, QuickOpen, baseName, listAllFiles, readFile, relativePath, writeFile } from "../../modules/files";
 import { CommitSheet, gitHeadText, markerFor } from "../../modules/git";
 import { TerminalCommand, TerminalSheet, shellQuote } from "../../modules/terminal";
-import { MentorSheet } from "../../modules/mentor_chat";
+import { FeedStorage, MentorSheet } from "../../modules/mentor_chat";
+import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import type { CodeContext } from "../../modules/prompts";
 import { usePanels } from "./usePanels";
 import { useOpenFiles } from "./useOpenFiles";
 import { useProjectStatus } from "./useProjectStatus";
 import { useMentorNote } from "./useMentorNote";
 import { useCodeKeys } from "./useCodeKeys";
+import { useSavedTabs } from "./useSavedTabs";
 import { laterMilestoneOf } from "./milestoneGroups";
 import { runFileCommand } from "./runCommand";
 import { CodeArea } from "./CodeArea";
@@ -80,8 +82,15 @@ function ProjectCode(props: ProjectCodeProps) {
     async () => (await listAllFiles(root)).filter((entry) => !entry.isDir).map((entry) => relativePath(entry.path, root)),
     [root],
   );
+  // The Mentor conversation is remembered per project in the session store.
+  const feedStorage = useMemo<FeedStorage>(
+    () => ({ load: () => loadState(root, STATE_KEYS.mentor), save: (items) => saveStateSoon(root, STATE_KEYS.mentor, items) }),
+    [root],
+  );
   const readMentionFile = useCallback((relative: string) => readFile(`${root.replace(/\/+$/, "")}/${relative}`), [root]);
   const files = useOpenFiles(kindOf, headText);
+  // Reopen the tabs and panels as they were left (session store).
+  useSavedTabs(root, files, { panels, toggle, set });
   const note = useMentorNote(panels.mentor);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [quickOpen, setQuickOpen] = useState(false);
@@ -248,6 +257,7 @@ function ProjectCode(props: ProjectCodeProps) {
         onReveal={(path, line) => void files.revealLine(path, line)}
         onApply={(path, fromLine, toLine, text) => void files.applyEdit(path, fromLine, toLine, text)}
         listFiles={listMentionFiles}
+        feedStorage={feedStorage}
         readProjectFile={readMentionFile}
       />
       <StatusFooter
