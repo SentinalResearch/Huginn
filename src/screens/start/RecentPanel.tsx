@@ -70,13 +70,14 @@ export function RecentPanel({ open, recent, onOpenProject }: RecentPanelProps) {
   );
 }
 
-// Loads each recent project's plan when the panel opens. Missing plans are stored as null.
+// Loads each recent project's plan when the panel opens. Missing plans are stored as null, and so
+// are unreadable ones: the list only shows a summary, and opening the project deals with them.
 function usePlans(open: boolean, recent: RecentProject[]): Record<string, Plan | null> {
   const [plans, setPlans] = useState<Record<string, Plan | null>>({});
   useEffect(() => {
     if (!open) return;
     let current = true;
-    Promise.all(recent.map(async (project) => [project.path, await loadPlan(project.path)] as const)).then((pairs) => {
+    Promise.all(recent.map(async (project) => [project.path, await loadPlan(project.path).catch(() => null)] as const)).then((pairs) => {
       if (current) setPlans(Object.fromEntries(pairs));
     });
     return () => {

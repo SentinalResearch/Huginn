@@ -25,7 +25,8 @@ From `src/modules/project_space` (index.ts):
 | `emptyPlan(idea, now)` | A new plan for an idea. |
 | `milestoneProgress(m)`, `currentMilestoneIndex(plan)`, `nextTask(plan)` | Where the project stands. |
 | `planToMarkdown(plan)`, `parsePlan(json)` | Convert to and from saved text. |
-| `loadPlan(root)`, `savePlan(root, plan)` | Read and write the two files. |
+| `loadPlan(root)`, `savePlan(root, plan)` | Read and write the two files. `loadPlan` gives null when there is no plan file, and throws `PlanUnreadableError` when there is one it can't read: a damaged plan must never look like "no plan yet", or the next save would replace it. |
+| `setBrokenPlanAside(root, now)` | Renames an unreadable plan file to `project.plan.broken-<date>.json`, so planning can start again without losing it. App.tsx does this when opening a project, and tells the person. |
 | `parsePlanReply(text)` | Reads the Planner's JSON reply into a `PlanDraft`, even with prose, fences, thinking tags or trailing commas around it. Null if nothing usable. |
 | `extractJsonObject(text)` | Finds and parses the first JSON object in a model reply. |
 | `planToDraftJson(plan)`, `planSummary(plan)` | The current plan in the model's JSON shape (sent back when revising), or as one line per milestone (for the chat prompt). |
@@ -79,7 +80,7 @@ passing test can tick it on the Project page.
 
 ## Depends on
 
-The `read_file` and `write_file` Tauri commands (files module's Rust half), in `api.ts` only.
+The `read_file`, `write_file`, `list_dir` and `rename_path` Tauri commands (files module's Rust half), in `api.ts` only.
 No other module.
 
 ## Example
@@ -102,5 +103,5 @@ if (draft) plan = mergeDraft(plan, draft, { idea, rootName: "habit-tracker", now
 
 ## Tests
 
-`plan.test.ts`, `planDraft.test.ts`, `planMerge.test.ts` (also covers `layoutTree.ts`),
+`api.test.ts` (with the Tauri commands faked), `plan.test.ts`, `planDraft.test.ts`, `planMerge.test.ts` (also covers `layoutTree.ts`),
 `starterFiles.test.ts`.

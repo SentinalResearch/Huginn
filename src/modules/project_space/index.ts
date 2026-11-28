@@ -3,7 +3,7 @@
  */
 export { PLAN_VERSION, currentMilestoneIndex, emptyPlan, milestoneProgress, nextTask, parsePlan, planToMarkdown } from "./plan";
 export type { Milestone, Plan, Task } from "./plan";
-export { PLAN_JSON, PLAN_MD, loadPlan, savePlan } from "./api";
+export { PLAN_JSON, PLAN_MD, PlanUnreadableError, loadPlan, savePlan, setBrokenPlanAside } from "./api";
 export { extractJsonObject, parsePlanReply, planSummary, planToDraftJson } from "./planDraft";
 export type { DraftMilestone, DraftTask, PlanDraft } from "./planDraft";
 export { mergeDraft } from "./planMerge";

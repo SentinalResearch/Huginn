@@ -20,10 +20,19 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { message } from "@tauri-apps/plugin-dialog";
 import { monaco } from "./modules/editor";
 import { chat, completeCode, ModelsView, useModelSettings } from "./modules/model_settings";
 import { effectiveLevel, registerGhostText } from "./modules/ghost_text";
-import { Plan, currentMilestoneIndex, loadPlan, milestoneProgress, savePlan } from "./modules/project_space";
+import {
+  Plan,
+  PlanUnreadableError,
+  currentMilestoneIndex,
+  loadPlan,
+  milestoneProgress,
+  savePlan,
+  setBrokenPlanAside,
+} from "./modules/project_space";
 import { useChecks } from "./modules/checks";
 import { gitEnsureRepo } from "./modules/git";
 import { useWorkSession } from "./modules/sessions";
@@ -50,6 +59,27 @@ const HINT_OPTIONS = { maxTokens: 60, temperature: 0.2, reasoningEffort: "none" 
 function folderName(path: string): string {
   const trimmed = path.replace(/\/+$/, "");
   return trimmed.slice(trimmed.lastIndexOf("/") + 1);
+}
+
+/**
+ * Loads a project's plan. A plan file that can't be read is moved aside under a dated name, and
+ * the person is told, before the project opens without a plan. Without this the Plan screen
+ * would start fresh and its first save would replace the damaged file, and with it the plan.
+ * Rejects (so the project does not open) when the damaged file can't be moved aside.
+ * Side effects: may rename a file in the project and show a dialog.
+ */
+async function loadPlanSafely(root: string): Promise<Plan | null> {
+  try {
+    return await loadPlan(root);
+  } catch (error) {
+    if (!(error instanceof PlanUnreadableError)) throw error;
+    const keptAs = await setBrokenPlanAside(root, new Date());
+    await message(`project.plan.json could not be read, so Huginn kept it as ${keptAs} and you can plan again.`, {
+      title: "The plan file is damaged",
+      kind: "warning",
+    }).catch(() => undefined);
+    return null;
+  }
 }
 
 export default function App() {
@@ -129,7 +159,14 @@ export default function App() {
     await gitEnsureRepo(root)
       .then((result) => result.note && console.info(result.note))
       .catch((error) => console.warn("Could not start git:", error));
-    const loaded = await loadPlan(root);
+    let loaded: Plan | null;
+    try {
+      loaded = await loadPlanSafely(root);
+    } catch (error) {
+      // Opening anyway could save a new plan over the damaged one, so the project stays closed.
+      void message(`Huginn could not open this project's plan: ${error}`, { title: "That didn't work", kind: "error" });
+      return;
+    }
     setProject({ root, name: folderName(root) });
     setPlan(loaded);
     setRecent((list) => {
