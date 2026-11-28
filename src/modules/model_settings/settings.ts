@@ -165,7 +165,7 @@ export function isOtherDevice(baseUrl: string): boolean {
  */
 export function offlineHint(baseUrl: string): string {
   return isOtherDevice(baseUrl)
-    ? "Check the server is running there. If it is, open System Settings › Privacy & Security › Local Network and turn on Learn Editor, then press Check."
+    ? "Check the server is running there. If it is, open System Settings › Privacy & Security › Local Network and turn on Huginn, then press Check."
     : "Check the server is running on this Mac, then press Check.";
 }
 

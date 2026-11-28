@@ -1,6 +1,8 @@
-# Learn Editor
+# Huginn
 
-A learning-first code editor for macOS. You write the code; local AI models help you go faster
+![Huginn icon](docs/brand/huginn-icon-1024.png)
+
+A learning-first code editor for macOS, named after Huginn, Odin's raven of thought. You write the code; local AI models help you go faster
 and make sure you understand what you wrote.
 
 **Status:** the editor shell and local models. You can open a folder, browse files (with git
@@ -20,7 +22,7 @@ npm run tauri dev
 ```
 
 To build the app: `npm run tauri build`. It lands in
-`src-tauri/target/release/bundle/macos/Learn Editor.app`.
+`src-tauri/target/release/bundle/macos/Huginn.app`.
 
 ## Read the code
 

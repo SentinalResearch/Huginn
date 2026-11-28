@@ -5,7 +5,7 @@ This is the single source of truth. `CLAUDE.md` only points here, so edit this f
 
 ## What this project is
 
-A learning-first local code editor for macOS. Instead of writing code for the person and leaving
+**Huginn**: a learning-first local code editor for macOS. Instead of writing code for the person and leaving
 them blind to it, the editor teaches and speeds up their own writing and understanding of code.
 
 Python is the first supported language, macOS (Apple Silicon) the first platform. All models run

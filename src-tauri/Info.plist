@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Extra entries Tauri merges into the app's Info.plist when it builds Learn Editor.app.
+  Extra entries Tauri merges into the app's Info.plist when it builds Huginn.app.
 
   NSLocalNetworkUsageDescription: macOS blocks apps from reaching other devices on the local
   network (such as LM Studio on a PC) until the person allows it. This text is shown in that
@@ -10,6 +10,6 @@
 <plist version="1.0">
 <dict>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Learn Editor connects to AI model servers on your local network, such as LM Studio or Ollama on another computer. Nothing leaves your network.</string>
+  <string>Huginn connects to AI model servers on your local network, such as LM Studio or Ollama on another computer. Nothing leaves your network.</string>
 </dict>
 </plist>

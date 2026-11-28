@@ -36,7 +36,7 @@ const LANGUAGES = ["python"];
 export function registerGhostText(monaco: typeof Monaco, deps: GhostTextDeps): Monaco.IDisposable {
   return monaco.languages.registerInlineCompletionsProvider(LANGUAGES, {
     debounceDelayMs: DEBOUNCE_MS,
-    displayName: "Learn Editor ghost text",
+    displayName: "Huginn ghost text",
 
     async provideInlineCompletions(model, position, _context, token) {
       const level = deps.getLevel();

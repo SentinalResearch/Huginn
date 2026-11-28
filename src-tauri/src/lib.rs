@@ -77,5 +77,5 @@ pub fn run() {
             terminal::terminal_shell_name,
         ])
         .run(tauri::generate_context!())
-        .expect("failed to start the Learn Editor app");
+        .expect("failed to start Huginn");
 }
