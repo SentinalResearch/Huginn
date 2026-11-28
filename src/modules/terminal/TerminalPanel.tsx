@@ -85,6 +85,17 @@ const LINE_HEIGHT = 1.2;
 /** The mockup's caret (`.caret`): a 2 px bar, not xterm.js's default full block. */
 const CURSOR_WIDTH = 2;
 
+/**
+ * How long the shell's output must stay quiet, in ms, before its first prompt counts as drawn.
+ * The start command waits for that: typed earlier, the terminal echoes it once as raw input
+ * and zsh draws it again after the prompt, so "conda activate ai_env" showed up twice.
+ * 250 ms covers zsh and conda start-up hooks that print in several bursts.
+ */
+const PROMPT_SETTLE_MS = 250;
+
+/** If the shell prints nothing at all for this long (ms), type the start command anyway. */
+const PROMPT_GIVE_UP_MS = 3000;
+
 /** Below this height (in pixels) the panel is collapsed, and we must not shrink the shell to 0 rows. */
 const MIN_FIT_HEIGHT = 30;
 
@@ -97,6 +108,7 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal }
 
   /** Types the start command into the running shell, unless it was typed there already. */
   function typeStartCommand() {
+    if (!promptReadyRef.current) return; // Called again once the first prompt is drawn.
     const id = shellIdRef.current;
     const wanted = startCommandRef.current;
     if (id === null || !wanted || typedCommandRef.current === wanted) return;
@@ -107,6 +119,8 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal }
   const terminalRef = useRef<Terminal | null>(null);
   // The shell's id once it has started. Until then, typing and resizing have nowhere to go.
   const shellIdRef = useRef<number | null>(null);
+  // True once the shell's first prompt is drawn (its output went quiet); see PROMPT_SETTLE_MS.
+  const promptReadyRef = useRef(false);
 
   // Start a shell for `cwd`, and stop it when the folder changes or the panel goes away.
   useEffect(() => {
@@ -141,6 +155,17 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal }
     // Set when this effect is cleaned up, possibly before the shell even finished starting.
     let disposed = false;
     let stopListening: (() => void) | null = null;
+    // The timer that marks the first prompt as drawn; restarted by each chunk until then.
+    let settleTimer: ReturnType<typeof setTimeout> | undefined;
+    const promptDrawn = () => {
+      promptReadyRef.current = true;
+      typeStartCommand();
+    };
+    const waitForQuiet = (ms: number) => {
+      if (promptReadyRef.current) return;
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(promptDrawn, ms);
+    };
 
     openTerminal(cwd, terminal.cols, terminal.rows)
       .then(async (id) => {
@@ -150,10 +175,13 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal }
           return;
         }
         shellIdRef.current = id;
-        typeStartCommand();
+        waitForQuiet(PROMPT_GIVE_UP_MS); // In case the shell prints nothing at all.
         stopListening = await onTerminalOutput(
           id,
-          (data) => terminal.write(data),
+          (data) => {
+            terminal.write(data);
+            waitForQuiet(PROMPT_SETTLE_MS);
+          },
           () => terminal.write("\r\n[The shell has exited]\r\n"),
         );
       })
@@ -174,6 +202,8 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal }
 
     return () => {
       disposed = true;
+      clearTimeout(settleTimer);
+      promptReadyRef.current = false;
       resizeObserver.disconnect();
       typing.dispose();
       stopListening?.();
