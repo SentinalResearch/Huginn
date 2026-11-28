@@ -1,6 +1,6 @@
-/** Tests for newFilePath.ts. */
+/** Tests for newName.ts. */
 import { describe, expect, it } from "vitest";
-import { checkNewFilePath } from "./newFilePath";
+import { checkNewFilePath } from "./newName";
 
 describe("checkNewFilePath", () => {
   it("accepts names and paths inside the project, cleaned up", () => {

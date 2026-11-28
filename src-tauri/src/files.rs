@@ -7,6 +7,8 @@
 //! so a richer error type would add code without helping anyone.
 
 use serde::Serialize;
+
+pub mod manage;
 use std::fs;
 use std::path::Path;
 

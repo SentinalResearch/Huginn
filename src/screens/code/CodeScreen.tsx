@@ -25,7 +25,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CodeScreenProps, Project } from "../types";
 import { enclosingSymbol, languageFor, modelText } from "../../modules/editor";
-import { DirEntry, QuickCommand, QuickOpen, baseName, listAllFiles, readFile, relativePath, writeFile } from "../../modules/files";
+import { DirEntry, QuickCommand, QuickOpen, baseName, listAllFiles, readFile, relativePath } from "../../modules/files";
 import { CommitSheet, gitHeadText, markerFor } from "../../modules/git";
 import { TerminalCommand, TerminalSheet, shellQuote } from "../../modules/terminal";
 import { FeedStorage, MentorSheet } from "../../modules/mentor_chat";
@@ -37,6 +37,7 @@ import { useProjectStatus } from "./useProjectStatus";
 import { useMentorNote } from "./useMentorNote";
 import { useCodeKeys } from "./useCodeKeys";
 import { useSavedTabs } from "./useSavedTabs";
+import { useTreeActions } from "./useTreeActions";
 import { laterMilestoneOf } from "./milestoneGroups";
 import { runFileCommand } from "./runCommand";
 import { CodeArea } from "./CodeArea";
@@ -131,27 +132,19 @@ function ProjectCode(props: ProjectCodeProps) {
   };
   const runTests = () => void checks.runTests();
 
-  /**
-   * Creates an empty file at `relativePath` (missing folders too), refreshes the tree and opens
-   * it. Never overwrites: an existing file is reported instead. Resolves to an error or null.
-   */
-  const createFile = async (relativePath: string): Promise<string | null> => {
-    const path = `${root.replace(/\/+$/, "")}/${relativePath}`;
-    const exists = await readFile(path).then(() => true, () => false);
-    if (exists) return `${relativePath} already exists.`;
-    try {
-      await writeFile(path, "");
-    } catch (reason) {
-      return String(reason);
-    }
-    await status.refresh();
-    await files.openFile(path);
-    return null;
-  };
   const startNewFile = () => {
     set("files", true);
     setNewFileSignal((n) => n + 1);
   };
+  // The file tree's name field and right-click menu (new, rename, trash, reveal, terminal).
+  const treeActions = useTreeActions({
+    refresh: status.refresh,
+    files,
+    openInTerminal: (folder) => {
+      set("terminal", true);
+      setCommand({ id: Date.now(), text: `cd ${shellQuote(folder)}` });
+    },
+  });
   const save = async () => {
     if (await files.saveCurrent()) status.refresh();
   };
@@ -228,7 +221,7 @@ function ProjectCode(props: ProjectCodeProps) {
         laterOf={laterOf}
         treeSignal={status.treeSignal}
         onOpenCommit={() => setCommitOpen(true)}
-        onCreateFile={createFile}
+        actions={treeActions}
         newFileSignal={newFileSignal}
       />
       <TerminalSheet

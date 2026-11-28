@@ -38,6 +38,8 @@ quick-xml = "0.42"
 # Local storage for sessions (chats, open tabs, work time), as AGENTS.md's "Build vs reuse"
 # plans. "bundled" builds SQLite into the app, so it doesn't depend on the Mac's own copy.
 rusqlite = { version = "0.43", features = ["bundled"] }
+# "Delete" in the file tree moves to the macOS Trash (NSFileManager), so it can be undone.
+trash = "5"
 
 [dev-dependencies]
 # Throwaway folders for unit tests.

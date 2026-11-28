@@ -45,8 +45,12 @@ return a file's text at HEAD.
 
 `pythonEnv.test.ts`, `runCommand.test.ts`, `milestoneGroups.test.ts`.
 
-## New files
+## New files and the right-click menu
 
-The "+" in the Files panel (or "New file…" in quick open) opens a box for a path relative to the
-project, e.g. `utils/helpers.py`. Missing folders are created; an existing file is never
-overwritten. The path is checked by `newFilePath.ts` (tested); the box is `NewFileBox.tsx`.
+Like Zed, new files and folders are named straight in the tree: the "+" in the Files panel,
+"New file…" in quick open, or New File… / New Folder… in the tree's right-click menu put a name
+field where the item will appear. A name may contain folders (`utils/helpers.py`); missing
+folders are created and nothing is overwritten. The field and menu live in the `files` module;
+`useTreeActions.ts` here does the work behind them: create (and open a new file), rename (closing
+and reopening any tabs inside), Move to Trash (asks first, recoverable from the Trash), Reveal in
+Finder, and Open in Terminal (sends `cd` to the terminal panel).

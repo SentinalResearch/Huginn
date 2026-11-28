@@ -108,17 +108,3 @@ button.mtoast {
   margin-left: 0;
 }
 
-.newfile {
-  padding: 0 12px 8px;
-}
-
-.newfile .cbox input {
-  font: 12.5px/20px var(--mono);
-}
-
-.newfile-err {
-  margin: 4px 4px 0;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--err);
-}

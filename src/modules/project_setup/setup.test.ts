@@ -63,8 +63,8 @@ describe("envHint and madeLineTail", () => {
   });
 
   it("ends the Creates line like the mockup", () => {
-    expect(madeLineTail("venv", "3.12")).toBe(" on Python 3.12, and git.");
-    expect(madeLineTail("conda", "base (3.11)")).toBe(" (base (3.11)), and git.");
+    expect(madeLineTail("venv", "3.12")).toBe(" on Python 3.12, and a git repository.");
+    expect(madeLineTail("conda", "base (3.11)")).toBe(" (base (3.11)), and a git repository.");
   });
 });
 

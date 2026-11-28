@@ -45,3 +45,23 @@ export async function pickFolder(): Promise<string | null> {
   // With `multiple: false` the dialog returns one path or null.
   return typeof choice === "string" ? choice : null;
 }
+
+/** Creates a folder (and missing parents). Rejects if something already exists there. */
+export function createDir(path: string): Promise<void> {
+  return invoke<void>("create_dir", { path });
+}
+
+/** Renames or moves a file or folder. Rejects rather than replace an existing one. */
+export function renamePath(from: string, to: string): Promise<void> {
+  return invoke<void>("rename_path", { from, to });
+}
+
+/** Moves a file or folder to the macOS Trash, where it can be put back. */
+export function trashPath(path: string): Promise<void> {
+  return invoke<void>("trash_path", { path });
+}
+
+/** Shows a file or folder selected in Finder. */
+export function revealInFinder(path: string): Promise<void> {
+  return invoke<void>("reveal_in_finder", { path });
+}

@@ -97,8 +97,8 @@ export function envHint(kind: EnvKind, pythons: PythonFound[], conda: CondaInfo,
 
 /** The end of the "Creates …" line: " on Python 3.12, and git." or " (base (3.11)), and git." */
 export function madeLineTail(kind: EnvKind, optionText: string): string {
-  if (!optionText) return ", and git.";
-  return kind === "venv" ? ` on Python ${optionText}, and git.` : ` (${optionText}), and git.`;
+  if (!optionText) return ", and a git repository.";
+  return kind === "venv" ? ` on Python ${optionText}, and a git repository.` : ` (${optionText}), and a git repository.`;
 }
 
 /** The `EnvChoice` for the chosen kind and menu value, or null when nothing can be chosen. */

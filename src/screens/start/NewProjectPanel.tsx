@@ -140,6 +140,8 @@ export function NewProjectPanel({ open, onProjectCreated }: NewProjectPanelProps
         Creates <code>{joinPath(location, name.trim() || PLACEHOLDER_NAME)}</code> with {kind === "existing" ? "an" : "a"} <b>{ENV_NOUN[kind]}</b>
         {madeLineTail(kind, selected?.text ?? "")}
       </p>
+      {/* Git is part of how Huginn works (checkpoints, changes, commits), so it is always set up. */}
+      <p className="made">Git is set up automatically on branch <code>main</code>, so every step can be saved as a commit.</p>
       {error && <p className="made start-error" role="alert">{error}</p>}
       <button className="btn pri cont" disabled={!choice || creating} onClick={create}>
         {creating ? "Creating…" : "Continue to planning"}

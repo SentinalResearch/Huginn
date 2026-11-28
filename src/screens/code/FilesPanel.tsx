@@ -1,7 +1,7 @@
 /**
  * Code screen: the Files panel docked on the left (mockup `aside.sheet.ftree#ftree`):
  *
- *   habit-tracker              +  ⎇ main     "+" opens the New file box (NewFileBox)
+ *   habit-tracker              +  ⎇ main     "+" starts a new file, typed right in the tree
  *   [ Folders | Milestones ]
  *   ▾ tests …                     the tree (files module's FileTree), or files grouped by plan
  *   ● 3 changes +34 −2   Commit…  the git module's ChangesLine, which opens the Commit page
@@ -10,11 +10,10 @@
  * Later (tagged M3, M4). The screen passes git markers and the plan in; this file only lays out.
  */
 import { useEffect, useState } from "react";
-import { DirEntry, FileTree, fileBadge } from "../../modules/files";
+import { DirEntry, FileTree, TreeActions, fileBadge } from "../../modules/files";
 import { ChangesLine } from "../../modules/git";
 import type { Plan } from "../../modules/project_space";
 import { FileGroup, milestoneGroups } from "./milestoneGroups";
-import { NewFileBox } from "./NewFileBox";
 
 /** What the Files panel needs. */
 export interface FilesPanelProps {
@@ -35,20 +34,21 @@ export interface FilesPanelProps {
   /** Pass to FileTree: re-read folders when it changes. */
   treeSignal: number;
   onOpenCommit: () => void;
-  /** Creates a file at a path relative to the project; resolves to an error, or null when done. */
-  onCreateFile: (relativePath: string) => Promise<string | null>;
-  /** A new value opens the New file box (the quick-open command "New file…"). */
+  /** New file / folder, rename, trash, reveal, open in terminal: used by the tree's name field and right-click menu. */
+  actions: TreeActions;
+  /** A new value starts typing a new file at the top of the tree (quick open's "New file…"). */
   newFileSignal: number;
 }
 
 /** The Files panel. */
 export function FilesPanel(props: FilesPanelProps) {
   const [view, setView] = useState<"folders" | "milestones">("folders");
-  const [creating, setCreating] = useState(false);
-  // The first value is not a request; later values are.
+  // "+" and quick open's "New file…" both ask the tree for a name field at the top. The first
+  // value of the screen's signal is not a request; later values are.
+  const [newItem, setNewItem] = useState<{ kind: "file" | "folder"; id: number } | undefined>();
   const [firstSignal] = useState(props.newFileSignal);
   useEffect(() => {
-    if (props.newFileSignal !== firstSignal) setCreating(true);
+    if (props.newFileSignal !== firstSignal) setNewItem({ kind: "file", id: Date.now() });
   }, [props.newFileSignal, firstSignal]);
   return (
     <aside className={`sheet ftree${props.open ? " on" : ""}${view === "milestones" ? " mview" : ""}`} id="ftree" aria-label="Files" aria-hidden={!props.open}>
@@ -62,14 +62,13 @@ export function FilesPanel(props: FilesPanelProps) {
             Milestones
           </button>
         </span>
-        <button className="tib addf" title="New file" aria-label="New file" onClick={() => setCreating(true)}>
+        <button className="tib addf" title="New file" aria-label="New file" onClick={() => setNewItem({ kind: "file", id: Date.now() })}>
           <svg viewBox="0 0 16 16" aria-hidden>
             <path d="M8 3.5v9M3.5 8h9" />
           </svg>
         </button>
         {props.branch && <BranchLabel branch={props.branch} ahead={props.ahead ?? 0} />}
       </div>
-      {creating && <NewFileBox onCreate={props.onCreateFile} onDone={() => setCreating(false)} />}
       <FileTree
         rootPath={props.root}
         activePath={props.activePath}
@@ -77,6 +76,8 @@ export function FilesPanel(props: FilesPanelProps) {
         statusOf={props.statusOf}
         laterOf={props.laterOf}
         refreshSignal={props.treeSignal}
+        actions={props.actions}
+        newItemSignal={newItem}
       />
       <MilestoneList {...props} />
       <ChangesLine root={props.root} onOpen={props.onOpenCommit} />
