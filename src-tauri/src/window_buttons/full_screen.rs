@@ -19,7 +19,8 @@ use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
 use block2::RcBlock;
-use objc2_app_kit::{NSColor, NSView, NSWindow, NSWindowDidMoveNotification};
+use objc2::MainThreadMarker;
+use objc2_app_kit::{NSApplication, NSColor, NSView, NSWindow, NSWindowDidMoveNotification};
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue};
 
 use super::{move_button, BUTTONS_X, BUTTON_SPACING, HEADER_HEIGHT};
@@ -34,6 +35,8 @@ thread_local! {
     static REVEAL_LISTENER: RefCell<Option<Box<dyn Fn(f64)>>> = RefCell::new(None);
     /// The last distance reported, so the UI only hears about changes.
     static LAST_REPORTED: Cell<f64> = Cell::new(0.0);
+    /// Where the bar's top was last time (see `report_position`), to tell its direction.
+    static LAST_TOP_GAP: Cell<f64> = Cell::new(f64::MIN);
     /// Address of the bar window we already observe (macOS may make a new one per full screen).
     static WATCHED_BAR: Cell<usize> = Cell::new(0);
 }
@@ -100,18 +103,40 @@ fn watch_bar(bar: &NSWindow) {
     std::mem::forget(token); // Lives as long as the app; see the file header.
 }
 
-/// Works out how far the header must slide for the bar's current place, and reports it.
+/// Works out where the header should end up for the bar's movement, and reports it.
 ///
-/// Screen coordinates count y upwards. `gap` is how far below the screen's top edge the bar's
-/// top is (the menu bar's height once it has slid in; 0 or less while hidden above the screen).
-/// The header slides so its middle line (22 pt down) meets the bar's middle (`gap + height/2`).
+/// The UI animates to the reported place with one smooth transition, in step with macOS's own
+/// slide, so this reports the *end* of the move as soon as it starts, never the frames between
+/// (chasing each frame made the header stutter):
+/// - the bar moving down (coming in): the header's middle line (22 pt down) goes to where the
+///   bar's middle will rest, just under the menu bar: `menu bar + bar height / 2`;
+/// - the bar moving up (going away), or fully above the screen: back to 0.
+///
+/// Screen coordinates count y upwards; `top_gap` is how far the bar's top is below the screen's
+/// top edge (negative while it is above the screen).
 fn report_position(bar: &NSWindow) {
     let Some(screen) = bar.screen() else { return };
     let screen_top = screen.frame().origin.y + screen.frame().size.height;
     let frame = bar.frame();
-    let gap = screen_top - (frame.origin.y + frame.size.height);
-    let slide = if gap <= 0.0 { 0.0 } else { (gap + frame.size.height / 2.0 - HEADER_HEIGHT / 2.0).max(0.0) };
-    report(slide);
+    let top_gap = screen_top - (frame.origin.y + frame.size.height);
+    let moving_down = LAST_TOP_GAP.with(|last| top_gap > last.replace(top_gap));
+    let on_screen = frame.origin.y < screen_top;
+    if !(moving_down && on_screen) {
+        return report(0.0);
+    }
+    let resting_middle = menu_bar_height() + frame.size.height / 2.0;
+    report((resting_middle - HEADER_HEIGHT / 2.0).max(0.0));
+}
+
+/// The menu bar's height (points), which the bar comes to rest under. 24 if it can't be read.
+fn menu_bar_height() -> f64 {
+    const USUAL_MENU_BAR_HEIGHT: f64 = 24.0;
+    let Some(main_thread) = MainThreadMarker::new() else { return USUAL_MENU_BAR_HEIGHT };
+    NSApplication::sharedApplication(main_thread)
+        .mainMenu()
+        .map(|menu| menu.menuBarHeight())
+        .filter(|height| *height > 0.0)
+        .unwrap_or(USUAL_MENU_BAR_HEIGHT)
 }
 
 /// Calls the listener with `slide` points if it changed since last time.

@@ -44,15 +44,15 @@ html.fullscreen .hd2 .hl {
 
 /* Full screen, mouse at the top: macOS slides in its (now see-through) title bar with the
    buttons. The whole window slides down by --reveal, so the buttons land in the header's row,
-   and the header makes room for them again, like Safari's address bar. Timing roughly matches
+   and the header makes room for them again, like Safari's address bar. One smooth move to the end place (Rust reports only that), timed like
    macOS's own slide. See shell/useFullscreen.ts and src-tauri/src/window_buttons/full_screen.rs. */
 html.fullscreen .win {
   transform: translateY(var(--reveal, 0px));
-  transition: transform 180ms ease-out;
+  transition: transform 260ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 html.fullscreen .hd2 .hl {
-  transition: padding-left 180ms ease-out;
+  transition: padding-left 260ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 html.fullscreen.revealed .hd2 .hl {

@@ -12,10 +12,12 @@
  * screen shows, the open project and its plan, model settings, test results, appearance) and
  * passes it down. Screens never import each other.
  *
- * Global keys: ⌘M Code ⇄ Project, ⌘N new project, ⌘O open project, ⌘P quick open, ⌘, settings.
+ * Global keys: ⌘M Code ⇄ Project, ⌘N new project, ⌘O open project, ⌘P quick open. ⌘, (settings)
+ * is the Mac menu's Huginn ▸ Settings… item, which sends the "open-settings" event.
  * Code-screen keys (⌘B, ⌘`, ⌘J, ⌘R, ⌘U) belong to the code screen.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { monaco } from "./modules/editor";
 import { chat, completeCode, ModelsView, useModelSettings } from "./modules/model_settings";
 import { registerGhostText } from "./modules/ghost_text";
@@ -138,7 +140,6 @@ export default function App() {
           return true;
         }
         if (key === "p" && project) return navigate("code"), setQuickOpenSignal((n) => n + 1), true;
-        if (key === ",") return navigate(screen === "settings" ? beforeSettings : "settings"), true;
         return false;
       })();
       if (handled) {
@@ -149,6 +150,17 @@ export default function App() {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [project, screen, beforeSettings, navigate]);
+
+  /** Opens Settings, or closes it when it is already showing (⌘, again). */
+  const toggleSettings = useCallback(() => navigate(screen === "settings" ? beforeSettings : "settings"), [navigate, screen, beforeSettings]);
+
+  // The Mac menu's Settings… item (⌘,), from src-tauri/src/app_menu.rs. Outside Tauri: nothing.
+  useEffect(() => {
+    const stop = listen("open-settings", toggleSettings);
+    return () => {
+      stop.then((unlisten) => unlisten()).catch(() => undefined);
+    };
+  }, [toggleSettings]);
 
   const milestones = useMemo(() => plan?.milestones.map(milestoneProgress) ?? [], [plan]);
   const shared: Omit<ScreenProps, "active"> = { theme, project, plan, onPlanChange: changePlan, models, checks, navigate };
@@ -163,6 +175,7 @@ export default function App() {
         hasPlan={!!plan && plan.milestones.length > 0}
         onNavigate={navigate}
         onSwitchProject={() => navigate("start")}
+        onOpenSettings={toggleSettings}
         onQuickOpen={() => {
           navigate("code");
           setQuickOpenSignal((n) => n + 1);

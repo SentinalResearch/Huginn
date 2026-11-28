@@ -8,6 +8,9 @@
  *   project  project ▾ · [Code | Project]   [ search ]
  *   close    project name
  *
+ * A gear at the far right opens Settings (models, help level) on every screen but Settings
+ * itself; the Mac menu bar's Huginn ▸ Settings… (⌘,) does the same (src-tauri/src/app_menu.rs).
+ *
  * The code screen's own controls (Run, tests count, Mentor icon and its note) are drawn by the
  * code screen into the slot `#hdr-code-slot` with a React portal, so this file stays free of
  * code-screen logic. The milestone segments are drawn here because they come from the plan.
@@ -33,6 +36,8 @@ export interface HeaderProps {
   onSwitchProject: () => void;
   /** The search box: quick open on the code screen. */
   onQuickOpen: () => void;
+  /** The gear: opens Settings. */
+  onOpenSettings: () => void;
 }
 
 /** Fills each milestone segment from 0 to its progress, like the mockup's `fill()`, so changes animate. */
@@ -106,7 +111,7 @@ export function Header(props: HeaderProps) {
         <span />
       )}
 
-      <div className="tright" style={{ visibility: afterPlanning ? "visible" : "hidden" }}>
+      <div className="tright">
         {screen === "code" && props.milestones.length > 0 && (
           <button className="ms" title="Project (⌘M)" onClick={() => props.onNavigate("project")}>
             <span className="segs" ref={segsRef}>
@@ -121,6 +126,16 @@ export function Header(props: HeaderProps) {
         )}
         {/* The code screen renders Run, tests and the Mentor icon here. */}
         <div id={HEADER_CODE_SLOT} style={{ display: "contents" }} />
+        {screen !== "settings" && (
+          <button className="ibtn" title="Settings (⌘,)" aria-label="Settings" onClick={props.onOpenSettings}>
+            {/* A plain gear: a circle in a ring of eight short teeth. */}
+            <svg viewBox="0 0 16 16" aria-hidden>
+              <circle cx="8" cy="8" r="2.25" />
+              <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05" />
+              <circle cx="8" cy="8" r="4.25" />
+            </svg>
+          </button>
+        )}
       </div>
     </header>
   );

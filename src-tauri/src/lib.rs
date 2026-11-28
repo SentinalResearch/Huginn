@@ -10,11 +10,13 @@
 //! - `model_client`, `model_stream`, `model_server`, `model_settings` - local models: calls,
 //!   streamed answers, loading and unloading, and saved settings
 //!                                                (README: src/modules/model_settings/README.md)
+//! - `app_menu` - the Mac menu bar, with Settings… (⌘,)
 //! - `window_buttons` - macOS only: keeps the window buttons centred in the header
 //!
 //! Every function marked `#[tauri::command]` in those modules is callable from the UI with
 //! `invoke("<name>", {...})`. A command only works if it is listed in `generate_handler!` below.
 
+pub mod app_menu;
 pub mod checks;
 pub mod files;
 pub mod git;
@@ -36,9 +38,10 @@ pub fn run() {
     tauri::Builder::default()
         // Native "Open Folder" dialog, used by the UI's Open Folder button.
         .plugin(tauri_plugin_dialog::init())
-        // Window buttons centred in the header, and left to macOS in full screen.
+        // Window buttons centred in the header (also in full screen), and the Mac menu bar.
         .setup(|app| {
             place_window_buttons(app);
+            app_menu::install(app)?;
             Ok(())
         })
         // Shared state: the open terminal sessions, looked up by id in each terminal command.
