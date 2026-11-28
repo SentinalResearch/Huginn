@@ -104,7 +104,7 @@ pub fn report_gone() {
 /// itself makes the row taller and centres the buttons in it, the supported way. The compact
 /// size is used because it is closest to the header's height (see below).
 /// It is added a moment later (a zero-second timer), never inside AppKit's layout callbacks.
-fn add_toolbar_soon(window: &NSWindow) {
+pub fn add_toolbar_soon(window: &NSWindow) {
     if TOOLBAR_ADDED.with(Cell::get) || TOOLBAR_PENDING.with(|pending| pending.replace(true)) {
         return;
     }
@@ -218,7 +218,7 @@ fn estimated_slide(bar: &NSWindow) -> f64 {
 /// put them; on some Macs one of those is a few points off, which left the buttons visibly high.
 fn settle_after_slide(bar: &NSWindow, estimate: f64) {
     /// Long enough for macOS's slide (about a quarter of a second) to finish.
-    const SLIDE_SECONDS: f64 = 0.4;
+    const SLIDE_SECONDS: f64 = 0.3;
     let bar_address = bar as *const NSWindow as usize;
     let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
         // SAFETY: as in `watch_bar`: the bar outlives the slide, and timers fire on the main thread.

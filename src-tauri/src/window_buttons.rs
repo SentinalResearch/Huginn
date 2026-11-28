@@ -93,6 +93,8 @@ fn place(window: &NSWindow) {
     let [Some(close), Some(minimize), Some(zoom)] = buttons else { return };
     if window.styleMask().contains(NSWindowStyleMask::FullScreen) {
         // In full screen macOS moves the buttons into a window of their own (the bar).
+        // Give the bar its taller row straight away, so the first hover already looks right.
+        full_screen::add_toolbar_soon(window);
         // If some macOS version kept them in our own window, there is no bar to fit.
         let is_bar = |bar: &NSWindow| !std::ptr::eq(bar, window);
         if let Some(bar) = close.window().filter(|bar| is_bar(bar)) {
