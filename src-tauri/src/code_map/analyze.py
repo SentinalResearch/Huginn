@@ -197,8 +197,12 @@ class ProjectIndex:
                     for name, method_id in self.methods[module.path][node.name].items():
                         self.methods_by_name.setdefault(name, []).append(method_id)
 
-    def resolve(self, module, class_name, call):
-        """The id of the function a call goes to, or None when it is not one of the project's."""
+    def resolve(self, module, class_name, call, local_objects=None):
+        """The id of the function a call goes to, or None when it is not one of the project's.
+
+        `local_objects` maps a variable of the calling function to the methods of the class it
+        was made from (`model = TinyGPT(...)`), so `model.backward()` finds TinyGPT.backward.
+        """
         target = call.func
         if isinstance(target, ast.Name):
             return self.resolve_name(module, target.id)
@@ -212,6 +216,8 @@ class ProjectIndex:
                 path = self.module_files.get(module.module_aliases[owner])
                 return self.functions.get(path, {}).get(target.attr) if path else None
             methods = self.class_methods(module, owner)
+            if methods is None and local_objects:
+                methods = local_objects.get(owner)
             if methods is not None:
                 return methods.get(target.attr)
         # `library.add_book()` on an object: the variable's class is unknown without running the
@@ -280,8 +286,9 @@ def describe(module, index, node, class_name):
     qualname = f"{class_name}.{node.name}" if class_name else node.name
     own_id = f"{module.path}::{qualname}"
     calls = []
+    objects = local_objects(module, index, node)
     for call in (n for n in ast.walk(node) if isinstance(n, ast.Call)):
-        target = index.resolve(module, class_name, call)
+        target = index.resolve(module, class_name, call, objects)
         if target and target != own_id and target not in calls:
             calls.append(target)
     end = getattr(node, "end_lineno", node.lineno) or node.lineno
@@ -303,6 +310,24 @@ def describe(module, index, node, class_name):
         "concepts": concepts(module, node, own_id, class_name),
         "source": "\n".join(module.lines[node.lineno - 1 : shown_end]),
     }
+
+
+def local_objects(module, index, node):
+    """Variables of a function made by calling a project class: {"model": TinyGPT's methods}.
+
+    Only plain `name = ClassName(...)` assignments count; that covers how learners usually make
+    objects, without guessing at anything the code does not say.
+    """
+    found = {}
+    for item in ast.walk(node):
+        if not (isinstance(item, ast.Assign) and len(item.targets) == 1 and isinstance(item.targets[0], ast.Name)):
+            continue
+        value = item.value
+        if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
+            methods = index.class_methods(module, value.func.id)
+            if methods is not None:
+                found[item.targets[0].id] = methods
+    return found
 
 
 def signature(node, qualname):

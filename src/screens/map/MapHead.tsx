@@ -17,7 +17,7 @@ export function MapHead({ projectName, map, loading, checks }: { projectName: st
       <div className="mhead">
         <div>
           <p className="lk2">How {projectName || "the project"} fits together</p>
-          <p className="msub">Click a function to see what it does, what it calls and which tests check it.</p>
+          <p className="msub">Click a function to see what it does, what it calls and which tests check it. Double-click it, or click a line below, to open it in the code.</p>
         </div>
         <div className="mleg">
           <span>

@@ -20,8 +20,8 @@ depends on it, and which test checks it, without reading every file.
   environments (any folder with `pyvenv.cfg`), `__pycache__`, `build`, `dist`, at most 300 files.
 - **Calls** are matched by name: an imported name, then a function in the same file, then the
   one function with that name anywhere. `self.x()` and `Library.open()` find the method;
-  `library.add_book()` on an object counts when exactly one class of the project has an
-  `add_book` (list and dict method names such as `append` never match). A call through a
+  `library.add_book()` on an object counts when the function made it (`library = Library(...)`),
+  or else when exactly one class of the project has an `add_book` (list and dict method names such as `append` never match). A call through a
   variable holding a function is not seen.
 - **Test files** add only their `test…` functions; helpers and fixtures there are left out, and
   a test's temporary files are not counted as the program's data.

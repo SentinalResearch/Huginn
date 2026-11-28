@@ -70,3 +70,55 @@
 .mcanvas {
   min-width: min-content;
 }
+
+/* Room for a real project. The design shows a short example that fits on one screen; a real
+   project's diagram can be long. So the page itself no longer scrolls: the diagram gets the
+   top part with its own scroll (at most 45% of the height), and the picked function and its
+   facts fill the rest, each scrolling on its own. Both stay on screen while you explore. */
+#v-map {
+  overflow: hidden;
+}
+#v-map .map {
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 24px;
+}
+.mscroll {
+  flex: 0 1 auto;
+  max-height: 45%;
+  min-height: 120px;
+  overflow: auto;
+  border-radius: 14px;
+}
+#v-map .mdetail {
+  flex: 1 1 0;
+  min-height: 0;
+  align-items: stretch;
+}
+#v-map .mdetail > .blk,
+#v-map .mdetail > .mside {
+  min-height: 0;
+  overflow: auto;
+}
+#v-map .mdetail > .blk {
+  align-self: start;
+  max-height: 100%;
+}
+/* Narrow windows stack the two; then the pair scrolls together. */
+@media (max-width: 1100px) {
+  #v-map .mdetail {
+    overflow: auto;
+  }
+  #v-map .mdetail > .blk {
+    max-height: none;
+  }
+}
+
+/* The code half of a line opens it in the Code screen. */
+.br > code.mline {
+  cursor: pointer;
+  border-radius: 6px;
+}
+.br > code.mline:hover {
+  background: var(--hover);
+}

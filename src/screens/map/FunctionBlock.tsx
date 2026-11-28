@@ -59,8 +59,9 @@ export function FunctionBlock({ fn, status, authorship, failures, notes, onOpen,
           const accepted = authorship.suggested.has(line);
           const rowClass = `br${accepted ? " acc" : ""}${failure ? " cur badl" : ""}`;
           return (
-            <div className={rowClass} key={line} onDoubleClick={() => onOpen(line)} title={`Line ${line}`}>
-              <code>
+            // A click on the code half of a row opens the Code screen at that line.
+            <div className={rowClass} key={line}>
+              <code className="mline" onClick={() => onOpen(line)} title={`Open line ${line} in the code`}>
                 <CodeLine text={text} />
               </code>
               <p>

@@ -28,15 +28,20 @@ export interface MapCanvasProps {
   /** The dot of a box (tests pass, fail, or none), and the dot of a test box. */
   dotOf: (fn: MapFunction) => Dot;
   onPick: (id: string) => void;
+  /** Double-click on a box: open that function in the Code screen. */
+  onOpen: (id: string) => void;
 }
 
 /** The diagram. Pure display; all data comes in through props. */
-export function MapCanvas({ columns, edges, selected, related, dotOf, onPick }: MapCanvasProps) {
+export function MapCanvas({ columns, edges, selected, related, dotOf, onPick, onOpen }: MapCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   useEdgeDrawing(canvasRef, svgRef, edges, selected);
+  useKeepPickedInView(canvasRef, selected);
 
   return (
+    // The diagram scrolls in its own area, so the picked function below stays in view.
+    <div className="mscroll">
     <div
       className={`mcanvas${selected ? " focus" : ""}`}
       ref={canvasRef}
@@ -49,7 +54,7 @@ export function MapCanvas({ columns, edges, selected, related, dotOf, onPick }: 
           {column.groups.map((group, index) => (
             <Group key={group.title} title={column.groups.length > 1 || index > 0 ? group.title : column.title}>
               {group.functions.map((fn) => (
-                <FunctionBox key={fn.id} fn={fn} dot={dotOf(fn)} selected={fn.id === selected} related={related.has(fn.id)} onPick={onPick} />
+                <FunctionBox key={fn.id} fn={fn} dot={dotOf(fn)} selected={fn.id === selected} related={related.has(fn.id)} onPick={onPick} onOpen={onOpen} />
               ))}
             </Group>
           ))}
@@ -66,7 +71,19 @@ export function MapCanvas({ columns, edges, selected, related, dotOf, onPick }: 
         </div>
       ))}
     </div>
+    </div>
   );
+}
+
+/**
+ * Scrolls the diagram so the picked box is visible, e.g. after clicking a name in the facts
+ * column. "nearest" moves only as far as needed, so a box already in view never jumps.
+ */
+function useKeepPickedInView(canvasRef: React.RefObject<HTMLDivElement | null>, selected: string | null) {
+  useLayoutEffect(() => {
+    if (!selected) return;
+    canvasRef.current?.querySelector<HTMLElement>(`[data-f="${CSS.escape(selected)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [canvasRef, selected]);
 }
 
 /** A file heading and its boxes. */
@@ -80,19 +97,20 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 /** One function's box: a button for code, a quiet row with a pass/fail dot for a test. */
-function FunctionBox({ fn, dot, selected, related, onPick }: { fn: MapFunction; dot: Dot; selected: boolean; related: boolean; onPick: (id: string) => void }) {
+function FunctionBox(props: { fn: MapFunction; dot: Dot; selected: boolean; related: boolean; onPick: (id: string) => void; onOpen: (id: string) => void }) {
+  const { fn, dot, selected, related, onPick, onOpen } = props;
   const state = `${selected ? " sel" : ""}${related ? " rel" : ""}`;
   if (fn.isTest) {
     // `ok` / `bad` colour the dot (design); `unrun` is the app's grey dot before any test run.
     const result = dot === "none" ? " unrun" : ` ${dot}`;
     return (
-      <button className={`mnode test${result}${state}`} data-f={fn.id} onClick={() => onPick(fn.id)} title={fn.file}>
+      <button className={`mnode test${result}${state}`} data-f={fn.id} onClick={() => onPick(fn.id)} onDoubleClick={() => onOpen(fn.id)} title={`${fn.file} · double-click to open in code`}>
         {fn.qualname}
       </button>
     );
   }
   return (
-    <button className={`mnode${state}`} data-f={fn.id} onClick={() => onPick(fn.id)} title={fn.doc || fn.file}>
+    <button className={`mnode${state}`} data-f={fn.id} onClick={() => onPick(fn.id)} onDoubleClick={() => onOpen(fn.id)} title={`${fn.doc || fn.file} · double-click to open in code`}>
       {fn.className ? `${fn.className}.${fn.signature}` : fn.signature}
       <i className={`tb ${dot}`} />
     </button>

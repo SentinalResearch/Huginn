@@ -81,6 +81,14 @@ function MapBody({ map, active, root, models, checks, openInCode }: { map: CodeM
 
   /** Opens `fn` in the Code screen at a line. */
   const openAt = useCallback((line: number) => fn && openInCode({ kind: "file", path: fn.file, line }), [fn, openInCode]);
+  /** Opens any function (a double-clicked box) in the Code screen at its def line. */
+  const openFunction = useCallback(
+    (id: string) => {
+      const target = byId.get(id);
+      if (target) openInCode({ kind: "file", path: target.file, line: target.line });
+    },
+    [byId, openInCode],
+  );
   /** Opens the Mentor with a question about a failing line, for the person to send. */
   const askAbout = useCallback(
     (failure: LineFailure) => fn && openInCode({ kind: "mentor", question: `Why does line ${failure.line} of ${fn.qualname}() fail ${failure.test} with ${failure.reason}?` }),
@@ -89,7 +97,7 @@ function MapBody({ map, active, root, models, checks, openInCode }: { map: CodeM
 
   return (
     <>
-      <MapCanvas columns={columns} edges={edges} selected={selected} related={related} dotOf={dotOf} onPick={setPicked} />
+      <MapCanvas columns={columns} edges={edges} selected={selected} related={related} dotOf={dotOf} onPick={setPicked} onOpen={openFunction} />
       {fn && (
         <div className="mdetail">
           <FunctionBlock
