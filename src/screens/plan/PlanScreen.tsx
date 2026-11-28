@@ -11,10 +11,12 @@
  *
  * The draft plan and conversation live here, in memory, while the project is open. A project
  * that already has a plan opens with it fully drawn (no replay) and a short invitation to change it.
+ * When the saved plan changes on another screen (a task ticked) while the draft holds an unsaved
+ * revision, the two are merged (project_space's `rebaseDraft`) instead of the revision being lost.
  */
 import { useEffect, useRef, useState } from "react";
 import { readFile } from "../../modules/files";
-import { Plan, PlanDraft, mergeDraft } from "../../modules/project_space";
+import { Plan, PlanDraft, hasUnsavedChanges, mergeDraft, rebaseDraft } from "../../modules/project_space";
 import type { ScreenProps } from "../types";
 import { PlanCanvas } from "./PlanCanvas";
 import { PlanChat } from "./PlanChat";
@@ -73,6 +75,20 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
     drawing.show(from);
   };
 
+  /**
+   * The saved plan changed on another screen. An unsaved revision is kept, with the other
+   * screen's edits merged in; with nothing unsaved, the new plan is simply taken.
+   */
+  const followSavedPlan = (latest: Plan) => {
+    const base = adopted.current;
+    const current = draftNow.current;
+    if (!base || !current || !hasUnsavedChanges(current, base)) return adopt(latest);
+    adopted.current = latest;
+    const merged = rebaseDraft(current, base, latest);
+    replaceDraft(merged);
+    drawing.show(merged);
+  };
+
   // When the screen shows: start a new conversation for a newly opened project, or pick up a
   // plan another screen changed. Runs only on these changes, not on every render, on purpose.
   useEffect(() => {
@@ -92,7 +108,7 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
         setRestoring(false);
       });
     } else if (plan && plan !== adopted.current) {
-      adopt(plan);
+      followSavedPlan(plan);
     }
   }, [active, project?.root, plan]); // eslint-disable-line react-hooks/exhaustive-deps
 

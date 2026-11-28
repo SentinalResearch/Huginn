@@ -32,6 +32,7 @@ From `src/modules/project_space` (index.ts):
 | `extractJsonObject(text)` | Finds and parses the first JSON object in a model reply. |
 | `planToDraftJson(plan)`, `planSummary(plan)` | The current plan in the model's JSON shape (sent back when revising), or as one line per milestone (for the chat prompt). |
 | `mergeDraft(previous, draft, context)` | Builds a `Plan` from a draft, keeping ids, task statuses, ticked steps, notes and history of the plan so far. Milestones and tasks match by id first (the model copies them back), then by name or title. A finished task the model dropped is put back. |
+| `rebaseDraft(draft, base, latest)`, `hasUnsavedChanges(draft, base)` | Keeps an unsaved plan revision when the saved plan changed elsewhere meanwhile: a three-way merge that keeps the revision's shape and takes the latest task progress, new tasks, notes and learned (`planRebase.ts`). |
 | `layoutLines(rootName, paths)` | Draws planned paths as the tree in `layout` ("├ main.py"). |
 | `plannedFiles(plan)`, `fileBrief(plan, path)`, `fileHeader(path, brief)`, `languageOf(path)`, `stripCodeFence(reply)` | What new files start with when the person starts coding. |
 
@@ -104,5 +105,5 @@ if (draft) plan = mergeDraft(plan, draft, { idea, rootName: "habit-tracker", now
 
 ## Tests
 
-`api.test.ts` (with the Tauri commands faked), `plan.test.ts`, `planDraft.test.ts`, `planMerge.test.ts` (also covers `layoutTree.ts`),
+`api.test.ts` (with the Tauri commands faked), `plan.test.ts`, `planDraft.test.ts`, `planMerge.test.ts` (also covers `layoutTree.ts`), `planRebase.test.ts`,
 `starterFiles.test.ts`.

@@ -7,6 +7,7 @@ export { PLAN_JSON, PLAN_MD, PlanUnreadableError, loadPlan, savePlan, setBrokenP
 export { extractJsonObject, parsePlanReply, planSummary, planToDraftJson } from "./planDraft";
 export type { DraftMilestone, DraftTask, PlanDraft } from "./planDraft";
 export { mergeDraft } from "./planMerge";
+export { hasUnsavedChanges, rebaseDraft } from "./planRebase";
 export type { MergeContext } from "./planMerge";
 export { layoutLines } from "./layoutTree";
 export { fileBrief, fileHeader, languageOf, plannedFiles, stripCodeFence } from "./starterFiles";
