@@ -4,8 +4,8 @@ Remembers each project's working state between launches, and how long you've wor
 
 ## Why it exists
 
-Closing the app shouldn't lose the Mentor conversation, the planning chat, or which files were
-open. And "time worked" and "sessions" on the Project and Close pages should be real numbers.
+Closing the app shouldn't lose the Mentor conversation, the planning chat and its unsaved plan,
+or which files were open. And "time worked" and "sessions" on the Project and Close pages should be real numbers.
 
 ## What is saved
 
@@ -13,6 +13,7 @@ open. And "time worked" and "sessions" on the Project and Close pages should be 
 | --- | --- | --- |
 | `mentor` | mentor_chat | The Mentor feed: questions, answers, events, hints. |
 | `planner` | Plan screen | The planning conversation. |
+| `planDraft` | Plan screen | The drawn plan while it has unsaved changes (`{ base, draft }`), else null. Saved plans live in the project, not here. |
 | `tabs` | Code screen | Open files, the front file, which panels were open. |
 
 Plus **work sessions**: "still working" signals once a minute while the project is open and the

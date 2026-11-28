@@ -13,6 +13,8 @@
  * that already has a plan opens with it fully drawn (no replay) and a short invitation to change it.
  * When the saved plan changes on another screen (a task ticked) while the draft holds an unsaved
  * revision, the two are merged (project_space's `rebaseDraft`) instead of the revision being lost.
+ * An unsaved draft is also kept in the session store with the conversation, so a relaunch brings
+ * back the drawn plan, not only the chat about it (savedDraft.ts).
  */
 import { useEffect, useRef, useState } from "react";
 import { readFile } from "../../modules/files";
@@ -21,6 +23,7 @@ import type { ScreenProps } from "../types";
 import { PlanCanvas } from "./PlanCanvas";
 import { PlanChat } from "./PlanChat";
 import { setUpFiles } from "./startCoding";
+import { draftToRestore, draftToStore } from "./savedDraft";
 import { metaLine, noteText, pythonVersionFrom, tildePath } from "./text";
 import { useDrawing } from "./useDrawing";
 import { LINES, ThreadItem, usePlanner } from "./usePlanner";
@@ -75,6 +78,13 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
     drawing.show(from);
   };
 
+  /** Shows a draft brought back from the session store, fully drawn, with its toggles. */
+  const showRestoredDraft = (restored: Plan) => {
+    replaceDraft(restored);
+    setToggles({ learningMode: restored.learningMode, starterFiles: restored.starterFiles });
+    drawing.show(restored);
+  };
+
   /**
    * The saved plan changed on another screen. An unsaved revision is kept, with the other
    * screen's edits merged in; with nothing unsaved, the new plan is simply taken.
@@ -98,19 +108,28 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
       sessionRoot.current = root;
       planner.reset();
       adopt(plan);
-      // Bring back this project's planning conversation from the session store, if there is one;
-      // otherwise start with the opening (or "here is your plan") line.
+      // Bring back this project's planning conversation and unsaved draft from the session store,
+      // if there are any; otherwise start with the opening (or "here is your plan") line.
       setRestoring(true);
-      loadState<ThreadItem[]>(root, STATE_KEYS.planner).then((saved) => {
+      Promise.all([loadState<ThreadItem[]>(root, STATE_KEYS.planner), loadState<unknown>(root, STATE_KEYS.planDraft)]).then(([saved, savedDraft]) => {
         if (sessionRoot.current !== root) return;
         if (Array.isArray(saved) && saved.length) planner.restore(saved);
         else planner.say(plan ? LINES.revisit : LINES.opening);
+        const draftBack = draftToRestore(savedDraft, plan);
+        if (draftBack) showRestoredDraft(draftBack);
         setRestoring(false);
       });
     } else if (plan && plan !== adopted.current) {
       followSavedPlan(plan);
     }
   }, [active, project?.root, plan]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Remember the unsaved draft (or that there is none) after every change, once restoring is done.
+  useEffect(() => {
+    if (project && !restoring && sessionRoot.current === project.root) {
+      saveStateSoon(project.root, STATE_KEYS.planDraft, draftToStore(draft, adopted.current));
+    }
+  }, [draft, restoring, project?.root]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Remember the planning conversation for this project after every change.
   useEffect(() => {
@@ -145,6 +164,7 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
     setStarting(true);
     adopted.current = final; // So the plan coming back from App isn't mistaken for an outside change.
     onPlanChange(final);
+    saveStateSoon(project.root, STATE_KEYS.planDraft, null); // Saved now: nothing unsaved to bring back.
     const call = models.choiceFor("planner") ?? models.choiceFor("completions");
     const result = await setUpFiles(project.root, final, call, () => {});
     if (result.created.length) planner.note(`Created ${result.created.length} file${result.created.length === 1 ? "" : "s"}`);

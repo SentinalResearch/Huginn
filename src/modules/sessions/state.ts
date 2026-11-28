@@ -9,7 +9,7 @@
 import { getStateText, setStateText } from "./api";
 
 /** The keys each part of the app saves under. One place, so they never collide. */
-export const STATE_KEYS = { mentor: "mentor", planner: "planner", tabs: "tabs" } as const;
+export const STATE_KEYS = { mentor: "mentor", planner: "planner", planDraft: "planDraft", tabs: "tabs" } as const;
 export type StateKey = (typeof STATE_KEYS)[keyof typeof STATE_KEYS];
 
 /** Wait this long after the last change before writing. */
