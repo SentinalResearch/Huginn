@@ -46,6 +46,10 @@ quick-xml = "0.42"
 # Local storage for sessions (chats, open tabs, work time), as AGENTS.md's "Build vs reuse"
 # plans. "bundled" builds SQLite into the app, so it doesn't depend on the Mac's own copy.
 rusqlite = { version = "0.43", features = ["bundled"] }
+# Timers for streamed answers: check the Stop button while waiting for the model server.
+# Already built into the app as part of Tauri's runtime, so this adds no new code, only the
+# right to use its `time` part directly.
+tokio = { version = "1", features = ["time"] }
 # "Delete" in the file tree moves to the macOS Trash (NSFileManager), so it can be undone.
 trash = "5"
 

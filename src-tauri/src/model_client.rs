@@ -128,18 +128,26 @@ pub(crate) fn chat_request_body(model: &str, messages: &[ChatMessage], options: 
     body
 }
 
-/// Adds the API key (when set) and a timeout to a request, then sends it.
-/// Every failure becomes a readable message.
+/// Adds the API key (when set) and a timeout to a request, then sends it. The timeout covers
+/// the whole exchange, body included. Every failure becomes a readable message.
 pub(crate) async fn send_raw(
     request: reqwest::RequestBuilder,
     api_key: Option<String>,
     timeout: Duration,
 ) -> Result<reqwest::Response, String> {
+    send_with_key(request.timeout(timeout), api_key).await
+}
+
+/// Adds the API key (when set) to a request and sends it, with no limit on the whole exchange:
+/// only the client's own limits apply. Streamed answers use this (see model_stream.rs), because
+/// an answer that keeps coming may take longer than any fixed limit.
+/// Every failure becomes a readable message.
+pub(crate) async fn send_with_key(request: reqwest::RequestBuilder, api_key: Option<String>) -> Result<reqwest::Response, String> {
     let request = match api_key.filter(|key| !key.trim().is_empty()) {
         Some(key) => request.bearer_auth(key.trim()),
         None => request,
     };
-    let response = request.timeout(timeout).send().await.map_err(describe_network_error)?;
+    let response = request.send().await.map_err(describe_network_error)?;
     let status = response.status();
     if status.is_success() {
         return Ok(response);

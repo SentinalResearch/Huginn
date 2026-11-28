@@ -46,7 +46,9 @@ Long answers stream: Rust reads the server's event stream and emits `model-strea
 `streamProgress.ts` turns the state into a phase (waiting, thinking, writing, done, stopped,
 failed), a progress fraction (tokens so far against the role's max length) and a label with
 elapsed time and tokens per second. Stop sets a flag that ends the stream and closes the
-connection, so the server stops generating too.
+connection, so the server stops generating too; it works even before the first word, while the
+server is still loading the model or reading the prompt. A streamed answer has no overall time
+limit: it ends only if the server sends nothing for 5 minutes, with a message that says so.
 
 ## Public interface
 

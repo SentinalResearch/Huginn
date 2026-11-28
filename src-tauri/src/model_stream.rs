@@ -9,22 +9,39 @@
 //!    words, ending with `data: [DONE]`.
 //! 3. For each piece we emit a `model-stream` event to the UI, tagged with the request id the
 //!    UI chose, so several answers can stream at once without mixing.
-//! 4. `model_cancel` sets a flag; the loop sees it, stops reading, and drops the connection,
-//!    which tells the server to stop generating.
+//! 4. `model_cancel` sets a flag. The loop checks it every STOP_CHECK_EVERY, even while the
+//!    server is still silent (loading the model or reading a long prompt), then drops the
+//!    connection, which tells the server to stop generating.
+//!
+//! Time limits: an answer may stream for as long as words keep coming. Only silence ends it: no
+//! bytes for SILENCE_LIMIT. (A limit on the whole answer used to cut long thinking answers off
+//! mid-stream with the unhelpful "error decoding response body".)
 //!
 //! Full module docs: src/modules/model_settings/README.md.
 
-use crate::model_client::{chat_request_body, elapsed_millis, endpoint_url, reasoning_of, send_raw, ChatMessage, ChatOptions, ModelReply, CHAT_TIMEOUT};
+use crate::model_client::{chat_request_body, elapsed_millis, endpoint_url, reasoning_of, send_with_key, ChatMessage, ChatOptions, ModelReply, CHAT_TIMEOUT};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State};
 
 /// Name of the event that carries streamed pieces to the UI. The UI listens for this exact name.
 pub const STREAM_EVENT: &str = "model-stream";
+
+/// The longest the server may send nothing before the answer counts as lost. Loading a big model
+/// and reading a long prompt can take minutes before the first word, so this matches the
+/// non-streamed limit, but it restarts with every piece that arrives.
+const SILENCE_LIMIT: Duration = CHAT_TIMEOUT;
+
+/// How long connecting to the server may take. Servers are on this Mac or the local network.
+const CONNECT_LIMIT: Duration = Duration::from_secs(10);
+
+/// How often the Stop flag is checked while waiting for the server. Short enough to feel instant.
+const STOP_CHECK_EVERY: Duration = Duration::from_millis(200);
 
 /// A "stop" flag for each answer that is streaming now, by request id.
 #[derive(Default)]
@@ -76,7 +93,7 @@ pub fn model_cancel(cancels: State<'_, StreamCancels>, request_id: String) -> Re
     Ok(())
 }
 
-/// The streaming loop itself: read chunks, split them into events, forward each piece.
+/// Sends the request and streams the answer to the UI as `STREAM_EVENT`s.
 #[allow(clippy::too_many_arguments)]
 async fn stream_answer(
     app: &AppHandle,
@@ -88,24 +105,54 @@ async fn stream_answer(
     messages: &[ChatMessage],
     options: &ChatOptions,
 ) -> Result<ModelReply, String> {
-    let started = Instant::now();
     let body = chat_request_body(model, messages, options, true);
-    let request = reqwest::Client::new().post(endpoint_url(base_url, "chat/completions")).json(&body);
-    let mut response = send_raw(request, api_key, CHAT_TIMEOUT).await?;
+    let request = stream_client(SILENCE_LIMIT)?.post(endpoint_url(base_url, "chat/completions")).json(&body);
+    read_stream(request, api_key, stop, |kind, text| {
+        let _ = app.emit(STREAM_EVENT, StreamEvent { request_id: request_id.to_string(), kind, text: text.to_string() });
+    })
+    .await
+}
 
+/// An HTTP client for streamed answers: a limit on connecting and on silence between pieces,
+/// but none on the whole answer (see the file header).
+fn stream_client(silence: Duration) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .connect_timeout(CONNECT_LIMIT)
+        .read_timeout(silence)
+        .build()
+        .map_err(|e| format!("Cannot prepare the model request: {e}"))
+}
+
+/// The streaming loop itself: send, read chunks, split them into events, hand each piece to
+/// `on_piece` ("reasoning" or "text", and the new text). Kept apart from the Tauri app so it can
+/// be tested against a fake server. Returns what arrived so far with `finish: "cancelled"` when
+/// `stop` is set, even while the server has not answered yet.
+async fn read_stream(
+    request: reqwest::RequestBuilder,
+    api_key: Option<String>,
+    stop: &AtomicBool,
+    mut on_piece: impl FnMut(&'static str, &str),
+) -> Result<ModelReply, String> {
+    let started = Instant::now();
     let mut reply = ModelReply { text: String::new(), reasoning: String::new(), millis: 0, finish: String::new() };
+    let Some(sent) = until_stopped(stop, send_with_key(request, api_key)).await else {
+        reply.finish = "cancelled".to_string();
+        return Ok(reply);
+    };
+    let mut response = sent?;
     // Bytes received but not yet split into complete lines.
     let mut pending = String::new();
 
     loop {
-        if stop.load(Ordering::SeqCst) {
+        // Dropping `response` (by leaving the loop) closes the connection, so the server stops too.
+        let Some(next) = until_stopped(stop, response.chunk()).await else {
             reply.finish = "cancelled".to_string();
-            break; // Dropping `response` closes the connection, so the server stops too.
-        }
-        let chunk = match response.chunk().await {
+            break;
+        };
+        let chunk = match next {
             Ok(Some(chunk)) => chunk,
             Ok(None) => break, // The server closed the stream: the answer is complete.
-            Err(error) => return Err(format!("The answer stopped early: {error}")),
+            Err(error) => return Err(describe_stream_error(&error)),
         };
         pending.push_str(&String::from_utf8_lossy(&chunk));
         for data in take_sse_data(&mut pending) {
@@ -117,21 +164,45 @@ async fn stream_answer(
             if !piece.finish.is_empty() {
                 reply.finish = piece.finish;
             }
-            forward(app, request_id, "reasoning", piece.reasoning, &mut reply.reasoning);
-            forward(app, request_id, "text", piece.text, &mut reply.text);
+            add_piece("reasoning", piece.reasoning, &mut reply.reasoning, &mut on_piece);
+            add_piece("text", piece.text, &mut reply.text, &mut on_piece);
         }
     }
     reply.millis = elapsed_millis(started);
     Ok(reply)
 }
 
-/// Sends one non-empty piece to the UI and adds it to the full reply.
-fn forward(app: &AppHandle, request_id: &str, kind: &'static str, text: String, total: &mut String) {
+/// Waits for `future`, checking `stop` every STOP_CHECK_EVERY. Returns None as soon as `stop`
+/// is set, or the future's output. Why: a plain `.await` would not notice Stop until the server
+/// sent something, which can be minutes while it reads a long prompt.
+async fn until_stopped<F: Future>(stop: &AtomicBool, future: F) -> Option<F::Output> {
+    let mut future = std::pin::pin!(future);
+    loop {
+        if stop.load(Ordering::SeqCst) {
+            return None;
+        }
+        if let Ok(output) = tokio::time::timeout(STOP_CHECK_EVERY, &mut future).await {
+            return Some(output);
+        }
+    }
+}
+
+/// A broken stream as a sentence the person can act on.
+fn describe_stream_error(error: &reqwest::Error) -> String {
+    if error.is_timeout() {
+        format!("The model server sent nothing for {} minutes, so the answer was stopped.", SILENCE_LIMIT.as_secs() / 60)
+    } else {
+        format!("The answer stopped early: {error}")
+    }
+}
+
+/// Hands one non-empty piece to `on_piece` and adds it to the full reply.
+fn add_piece(kind: &'static str, text: String, total: &mut String, on_piece: &mut impl FnMut(&'static str, &str)) {
     if text.is_empty() {
         return;
     }
     total.push_str(&text);
-    let _ = app.emit(STREAM_EVENT, StreamEvent { request_id: request_id.to_string(), kind, text });
+    on_piece(kind, &text);
 }
 
 /// Locks the stop-flag map, turning a poisoned lock into a readable error.
@@ -175,6 +246,69 @@ fn parse_delta(json: &Value) -> Delta {
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    /// A fake model server on this machine. It waits `before_first` before answering, then sends
+    /// each piece of `words` with `gap` between them, and returns its address.
+    fn fake_server(before_first: Duration, words: &'static [&'static str], gap: Duration) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let Ok((mut socket, _)) = listener.accept() else { return };
+            let _ = socket.read(&mut [0u8; 8192]);
+            std::thread::sleep(before_first);
+            let _ = socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n");
+            for (index, word) in words.iter().enumerate() {
+                if index > 0 {
+                    std::thread::sleep(gap);
+                }
+                let event = format!("data: {}\n\n", json!({ "choices": [{ "delta": { "content": word } }] }));
+                let _ = socket.write_all(format!("{:x}\r\n{event}\r\n", event.len()).as_bytes());
+            }
+            let _ = socket.write_all(b"e\r\ndata: [DONE]\n\n\r\n0\r\n\r\n");
+        });
+        format!("http://{address}")
+    }
+
+    /// Streams from `url` with a silence limit of `silence`, setting Stop after `stop_after`.
+    fn stream_from(url: &str, silence: Duration, stop_after: Option<Duration>) -> (Result<ModelReply, String>, Duration) {
+        let stop = Arc::new(AtomicBool::new(false));
+        if let Some(delay) = stop_after {
+            let stop = stop.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(delay);
+                stop.store(true, Ordering::SeqCst);
+            });
+        }
+        let started = Instant::now();
+        let request = stream_client(silence).unwrap().post(format!("{url}/v1/chat/completions")).body("{}");
+        let result = tauri::async_runtime::block_on(read_stream(request, None, &stop, |_, _| {}));
+        (result, started.elapsed())
+    }
+
+    #[test]
+    fn an_answer_may_stream_longer_than_the_silence_limit() {
+        // 6 pieces 300 ms apart: 1.5 s in all, with a 1 s silence limit.
+        let url = fake_server(Duration::ZERO, &["a ", "b ", "c ", "d ", "e ", "f"], Duration::from_millis(300));
+        let (result, _) = stream_from(&url, Duration::from_secs(1), None);
+        assert_eq!(result.unwrap().text, "a b c d e f");
+    }
+
+    #[test]
+    fn a_silent_server_ends_the_answer_with_a_clear_message() {
+        let url = fake_server(Duration::ZERO, &["a ", "b"], Duration::from_secs(3));
+        let (result, _) = stream_from(&url, Duration::from_secs(1), None);
+        assert!(result.unwrap_err().contains("sent nothing"));
+    }
+
+    #[test]
+    fn stop_works_while_the_server_has_not_answered_yet() {
+        let url = fake_server(Duration::from_secs(5), &["late"], Duration::ZERO);
+        let (result, took) = stream_from(&url, Duration::from_secs(30), Some(Duration::from_millis(300)));
+        assert_eq!(result.unwrap().finish, "cancelled");
+        assert!(took < Duration::from_secs(2), "Stop took {took:?}");
+    }
 
     #[test]
     fn complete_lines_are_taken_and_a_partial_line_waits() {
