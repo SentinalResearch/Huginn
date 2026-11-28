@@ -35,7 +35,7 @@ MAX_FUNCTION_LINES = 300
 MAX_CONCEPTS = 6
 
 # A string that looks like a data file name: "habits.json", "data/scores.csv".
-DATA_FILE = re.compile(r"^[\w./ -]+\.(json|csv|tsv|txt|db|sqlite|sqlite3|yaml|yml|toml|xml|dat|log|pkl|pickle|ini)$")
+DATA_FILE = re.compile(r"^[\w./ -]+\.(json|csv|tsv|txt|db|sqlite|sqlite3|yaml|yml|toml|xml|dat|log|pkl|pickle|ini|npy|npz|pt|pth)$")
 
 # Methods that write a file or its contents, and ones that read. Matched by attribute name.
 WRITE_CALLS = {"dump", "write", "write_text", "write_bytes", "writerow", "writerows", "writelines", "to_csv", "to_json", "savetxt"}
