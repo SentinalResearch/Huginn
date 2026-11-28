@@ -107,6 +107,14 @@ fn place_window_buttons(app: &tauri::App) {
     let ns_window = unsafe { &*(pointer as *const objc2_app_kit::NSWindow) };
     // Tell the UI how far to slide the header when macOS's full-screen title bar slides in
     // (src/shell/useFullscreen.ts listens). A failed emit only means the header doesn't slide.
+    // macOS also moves the buttons on resizes, focus changes and leaving full screen without a
+    // notice we can observe, so place them again after those window events.
+    let events_handle = app.handle().clone();
+    window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
+            let _ = events_handle.run_on_main_thread(window_buttons::place_again);
+        }
+    });
     let handle = app.handle().clone();
     window_buttons::keep_in_header(ns_window, move |slide| {
         use tauri::Emitter;

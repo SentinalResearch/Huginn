@@ -50,9 +50,28 @@ const CLOSE_ENOUGH: f64 = 0.25;
 /// `on_reveal` is called (on the main thread) with how far, in points, the header should move
 /// down because macOS's full-screen title bar slid in; 0 when it is gone.
 pub fn keep_in_header(window: &NSWindow, on_reveal: impl Fn(f64) + 'static) {
+    MAIN_WINDOW.with(|main| main.set(window as *const NSWindow as usize));
     full_screen::set_reveal_listener(on_reveal);
     place(window);
     watch(window);
+}
+
+thread_local! {
+    /// Address of the main window, so `place_again` can be called without one (main thread only;
+    /// the window lives as long as the app).
+    static MAIN_WINDOW: std::cell::Cell<usize> = std::cell::Cell::new(0);
+}
+
+/// Puts the buttons back in place now. For moments macOS moves them without a frame-change
+/// notice we can see: after leaving full screen, on resize and on focus (`lib.rs` calls it
+/// from Tauri's window events). Must run on the main thread. Does nothing before setup.
+pub fn place_again() {
+    let address = MAIN_WINDOW.with(std::cell::Cell::get);
+    if address == 0 {
+        return;
+    }
+    // SAFETY: set by `keep_in_header` from our main window, which lives until the app quits.
+    place(unsafe { &*(address as *const NSWindow) });
 }
 
 /// Centres the buttons on the header's middle line, from `BUTTONS_X`, unless in full screen.

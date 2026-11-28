@@ -77,7 +77,12 @@ pub fn report_gone() {
     report(0.0);
     let Some(accessory) = ROOM.with(|room| room.borrow_mut().take()) else { return };
     // Removed a moment later, like it was added: never inside AppKit's own layout callbacks.
-    let block = RcBlock::new(move |_timer: NonNull<NSTimer>| accessory.removeFromParentViewController());
+    let block = RcBlock::new(move |_timer: NonNull<NSTimer>| {
+        accessory.removeFromParentViewController();
+        // Taking the accessory away lays the title bar out again, which puts the buttons back
+        // in macOS's default place; put them back on the header's line straight after.
+        super::place_again();
+    });
     // SAFETY: a one-shot timer on the main run loop; the block owns the accessory.
     unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
 }
