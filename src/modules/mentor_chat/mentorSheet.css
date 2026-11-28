@@ -120,3 +120,32 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/*
+ * Composer like Zed's assistant: no framed box, just a thin line across the panel above where
+ * you type (asked for on 2026-11-28, with the divider-style conversation above). Overrides the
+ * mockup's `.comp2` card inside the Mentor panel only; the Plan screen keeps its card.
+ */
+.mentor .mf {
+  padding: 0;
+}
+
+.mentor .comp2 {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.mentor .comp2:focus-within {
+  border-top-color: var(--line2);
+}
+
+.mentor .comp2 textarea {
+  padding: 12px 16px 4px;
+}
+
+.mentor .comp2 .crow {
+  padding: 4px 12px 12px;
+}
