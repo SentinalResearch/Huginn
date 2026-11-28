@@ -3,7 +3,8 @@
  *
  * Each question goes in as a `.u.you` bubble with its "habits.py:16" chip; the answer streams
  * (shown live by MentorFeed.tsx) and is added as a `.m` item when it ends. The Mentor is sent
- * the open file, the current task, and, when "Include terminal" is on, the latest failures.
+ * the open file, the current task, the project's learning mode, and, when "Include terminal" is
+ * on, the latest failures and what the terminal showed lately.
  *
  * Uses model_settings (useStreamedAnswer, choiceFor("mentor")) and prompts, through their index.
  */
@@ -28,6 +29,8 @@ export interface MentorChatInput {
   plan?: Plan | null;
   /** The "Include terminal" toggle. */
   includeTerminal: boolean;
+  /** What the terminal showed lately (run_records), sent with "Include terminal"; "" or missing for none. */
+  getTerminalOutput?: () => string;
 }
 
 /** What useMentorChat returns. */
@@ -65,7 +68,7 @@ function finishNote(finish: string): string {
  * The Mentor's chat. Side effects: model calls (streaming), feed updates, and a re-check of the
  * endpoint after each answer (servers load a model on first use, which changes its state).
  */
-export function useMentorChat({ models, feed, getContext, checks, plan, includeTerminal }: MentorChatInput): MentorChat {
+export function useMentorChat({ models, feed, getContext, checks, plan, includeTerminal, getTerminalOutput }: MentorChatInput): MentorChat {
   const answer = useStreamedAnswer();
   const streaming = isActive(answer.state);
   const { add, itemsRef } = feed;
@@ -85,7 +88,12 @@ export function useMentorChat({ models, feed, getContext, checks, plan, includeT
       const history = turnsFrom([...itemsRef.current, asked]);
       add(asked);
 
-      const system = mentorSystemPrompt(context, { task: taskLine(plan), terminal: includeTerminal ? terminalSummary(checks) : "" });
+      const system = mentorSystemPrompt(context, {
+        task: taskLine(plan),
+        terminal: includeTerminal ? terminalSummary(checks) : "",
+        terminalOutput: includeTerminal ? (getTerminalOutput?.() ?? "") : "",
+        learningMode: !!plan?.learningMode,
+      });
       const messages = buildMessages(system, history);
       // Remind the model, in the newest message only, that it already has the file (not shown in the chat).
       const last = messages[messages.length - 1];
@@ -95,7 +103,7 @@ export function useMentorChat({ models, feed, getContext, checks, plan, includeT
       if (!reply) return; // The effect above adds the error.
       add({ id: newItemId(), at: Date.now(), kind: "mentor", text: reply.text, reasoning: reply.reasoning, note: finishNote(reply.finish) });
     },
-    [models, streaming, getContext, itemsRef, add, plan, includeTerminal, checks, answer],
+    [models, streaming, getContext, itemsRef, add, plan, includeTerminal, checks, answer, getTerminalOutput],
   );
 
   return { answer, streaming, ask };

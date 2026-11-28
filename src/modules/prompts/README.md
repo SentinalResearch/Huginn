@@ -14,7 +14,10 @@ From `src/modules/prompts` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `mentorSystemPrompt(context)` | The Mentor's instructions plus the open file. Rule one: guide, don't take over. |
+| `mentorSystemPrompt(context, extras?)` | The Mentor's instructions plus the open file. Rule one: guide, don't take over; in learning mode (`extras.learningMode`) never write the finished code, even when asked. `extras` may also carry the task, test failures and recent terminal output. |
+| `hintLadderPrompt(request)` | Four graded hints as JSON. The last rung is said in words in learning mode; a fix must make the failing test pass. |
+| `anotherWayPrompt(request)` | One better way to write lines just changed, as JSON. Never a bug fix; keeps every return. |
+| `planChatSystemPrompt`, `planJsonSystemPrompt`, `planJsonUserMessage` (planning.ts) | The Plan screen's spoken reply and its plan JSON. The JSON names a pytest test per task, keeps ids and finished tasks, and follows what the chat just said. |
 | `plannerSystemPrompt(context)` | The Planner's instructions plus the open file: small scope, clear finish lines. |
 | `fileReminder(context)` | A line added to the newest question: the Mentor already has the file, so it must not ask for it. |
 | `trimCode(code)`, `MAX_CONTEXT_CHARS` | Cuts long files to about 3k tokens, marking the cut. |

@@ -53,17 +53,24 @@ export interface IdeaGate {
   lastAskedAt: number;
   /** True while an earlier idea is still showing: one card at a time. */
   ideaShowing: boolean;
+  /**
+   * True when the latest test run has failures. "Another way" is for code that already works:
+   * while a test fails, a "better way" is usually the fix in disguise, which would hand over
+   * the answer. The hint ladder is the place for that, one step at a time.
+   */
+  testsFailing: boolean;
   now: number;
 }
 
 /**
  * Decides whether a save should be checked for an idea: Python only, not tiny files, not more
- * than once per IDEA_INTERVAL_MS, and not while another idea waits for an answer.
+ * than once per IDEA_INTERVAL_MS, not while another idea waits for an answer, and not while a
+ * test fails.
  * (Once per save is the caller's job: it calls this only when `lastSaved.at` changes.)
  */
 export function shouldAskForIdea(gate: IdeaGate): boolean {
   if (!gate.path.toLowerCase().endsWith(".py")) return false;
-  if (gate.ideaShowing) return false;
+  if (gate.ideaShowing || gate.testsFailing) return false;
   if (gate.now - gate.lastAskedAt < IDEA_INTERVAL_MS) return false;
   const codeLines = gate.text.split("\n").filter((line) => line.trim() !== "");
   return codeLines.length >= MIN_IDEA_FILE_LINES;
@@ -132,8 +139,30 @@ export function enclosingFunction(lines: string[], line: number): string {
 }
 
 /**
+ * Python statements that end or hand back from a function, or define one. A rewrite that has
+ * fewer of them than the lines it replaces has lost behaviour: in testing, a model's "simpler"
+ * streak() dropped its `return count`, so the function would have returned None.
+ */
+const NEEDED_STATEMENT = /^\s*(return|yield|raise|def|class)\b/;
+
+/** How many lines start with a NEEDED_STATEMENT keyword. */
+function neededStatements(lines: string[]): number {
+  return lines.filter((line) => NEEDED_STATEMENT.test(line)).length;
+}
+
+/**
+ * True when the new lines would drop code the old lines need: fewer return, yield, raise,
+ * def or class statements. Crude on purpose: it never misses a dropped return, and an idea it
+ * wrongly turns away costs nothing (ideas are optional).
+ */
+export function dropsNeededCode(oldLines: string[], newLines: string[]): boolean {
+  return neededStatements(newLines) < neededStatements(oldLines);
+}
+
+/**
  * Turns the model's answer into an Idea, or null when it found nothing or the answer can't be
- * trusted (bad JSON, lines out of range, too many lines, away from what changed, or no change).
+ * trusted (bad JSON, lines out of range, too many lines, away from what changed, no change, or
+ * a change that drops needed code such as a `return`; see dropsNeededCode).
  * Inputs: the raw answer, the saved file, and the changed range (null when unknown).
  */
 export function parseIdea(answer: string, path: string, fileText: string, changed: { from: number; to: number } | null): Idea | null {
@@ -149,6 +178,7 @@ export function parseIdea(answer: string, path: string, fileText: string, change
   const oldLines = lines.slice(fromLine - 1, toLine);
   const newLines = matchIndent(newCode.split("\n"), oldLines[0]);
   if (newLines.join("\n").trim() === oldLines.join("\n").trim()) return null;
+  if (dropsNeededCode(oldLines, newLines)) return null;
   return { path, fromLine, toLine, oldLines, newLines, why, functionName: enclosingFunction(lines, fromLine) };
 }
 

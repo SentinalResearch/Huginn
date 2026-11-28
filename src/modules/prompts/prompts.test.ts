@@ -40,6 +40,18 @@ describe("mentor extras", () => {
 
   it("leaves out empty extras", () => {
     expect(mentorSystemPrompt(null, { task: "", terminal: "" })).not.toContain("Latest tests");
+    expect(mentorSystemPrompt(null, { terminalOutput: "" })).not.toContain("terminal showed");
+  });
+
+  it("sends recent terminal output, such as a traceback", () => {
+    const prompt = mentorSystemPrompt(null, { terminalOutput: "$ python tracker.py\nKeyError: 'walk'" });
+    expect(prompt).toContain("terminal showed lately");
+    expect(prompt).toContain("KeyError: 'walk'");
+  });
+
+  it("never writes the finished code in learning mode", () => {
+    expect(mentorSystemPrompt(null, { learningMode: true })).toContain("learning mode: never write the finished code");
+    expect(mentorSystemPrompt(null, { learningMode: false })).toContain("Guide first");
   });
 });
 
@@ -58,6 +70,14 @@ describe("hintLadderPrompt", () => {
     expect(system.content).toContain('{"hints"');
     expect(system.content).toContain("A nudge");
     expect(user.content).toContain("FAILED test_x");
+    expect(system.content).toContain("the fix must make that test pass");
+  });
+
+  it("keeps the last rung in words in learning mode", () => {
+    const [learning] = hintLadderPrompt({ context: null, terminal: "", task: "", question: "", learningMode: true });
+    const [free] = hintLadderPrompt({ context: null, terminal: "", task: "", question: "" });
+    expect(learning.content).toContain("without writing the code");
+    expect(free.content).toContain("at most 3 lines of code");
   });
 });
 
@@ -67,6 +87,7 @@ describe("anotherWayPrompt", () => {
     expect(system.content).toContain('{"found": false}');
     expect(user.content).toContain("2| b");
     expect(user.content).toContain("lines 2 to 2");
+    expect(system.content).toContain("Never fix a bug or a failing test");
   });
 });
 

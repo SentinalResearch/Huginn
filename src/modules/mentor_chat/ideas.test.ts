@@ -1,6 +1,6 @@
 /** Tests for ideas.ts: when to ask for "Another way", and trusting the model's answer. */
 import { describe, expect, it } from "vitest";
-import { IDEA_INTERVAL_MS, changedRange, dedent, enclosingFunction, matchIndent, parseIdea, shouldAskForIdea } from "./ideas";
+import { IDEA_INTERVAL_MS, changedRange, dedent, dropsNeededCode, enclosingFunction, matchIndent, parseIdea, shouldAskForIdea } from "./ideas";
 
 const FILE = [
   "import json",
@@ -18,7 +18,7 @@ const FILE = [
 ].join("\n");
 
 describe("shouldAskForIdea", () => {
-  const gate = { path: "/p/habits.py", text: FILE, lastAskedAt: 0, ideaShowing: false, now: IDEA_INTERVAL_MS * 10 };
+  const gate = { path: "/p/habits.py", text: FILE, lastAskedAt: 0, ideaShowing: false, testsFailing: false, now: IDEA_INTERVAL_MS * 10 };
 
   it("asks for a real Python file", () => {
     expect(shouldAskForIdea(gate)).toBe(true);
@@ -29,6 +29,8 @@ describe("shouldAskForIdea", () => {
     expect(shouldAskForIdea({ ...gate, text: "x = 1\n\n" })).toBe(false);
     expect(shouldAskForIdea({ ...gate, lastAskedAt: gate.now - 1000 })).toBe(false);
     expect(shouldAskForIdea({ ...gate, ideaShowing: true })).toBe(false);
+    // While a test fails, a "better way" would be the fix in disguise.
+    expect(shouldAskForIdea({ ...gate, testsFailing: true })).toBe(false);
   });
 });
 
@@ -74,9 +76,22 @@ describe("parseIdea", () => {
     expect(parseIdea(answer, "/p/habits.py", FILE, { from: 1, to: 1 })).toBeNull();
   });
 
+  it("refuses an idea that drops a return (seen in testing: streak() lost `return count`)", () => {
+    const dropped = '{"found": true, "fromLine": 8, "toLine": 9, "newCode": "    with open(HABITS_FILE) as f:\\n        json.load(f)", "why": "shorter"}';
+    expect(parseIdea(dropped, "/p/habits.py", FILE, null)).toBeNull();
+  });
+
   it("refuses an idea that changes nothing", () => {
     const same = '{"found": true, "fromLine": 12, "toLine": 12, "newCode": "    print(load_habits())", "why": "same"}';
     expect(parseIdea(same, "/p/habits.py", FILE, null)).toBeNull();
+  });
+});
+
+describe("dropsNeededCode", () => {
+  it("counts return, yield, raise, def and class statements", () => {
+    expect(dropsNeededCode(["    count += 1", "    return count"], ["    count += 1"])).toBe(true);
+    expect(dropsNeededCode(["    if x:", "        raise ValueError()"], ["    assert x"])).toBe(true);
+    expect(dropsNeededCode(["    for h in habits:", "        total += h", "    return total"], ["    return sum(habits)"])).toBe(false);
   });
 });
 

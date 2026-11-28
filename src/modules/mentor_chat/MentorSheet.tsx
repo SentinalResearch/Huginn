@@ -41,6 +41,11 @@ export interface MentorSheetProps {
   onNote?: (note: string | null) => void;
   /** Test and problem results: shown as events in the feed, and sent when "Include terminal" is on. */
   checks?: ChecksState;
+  /**
+   * What the terminal showed lately (a run and its traceback), from the run_records module;
+   * sent with questions when "Include terminal" is on. Missing: only test results are sent.
+   */
+  getTerminalOutput?: () => string;
   /** The plan: for "Milestone done" events and to keep advice on the current task. */
   plan?: Plan | null;
   /** The last saved file; a new save may produce an "Another way" idea. */

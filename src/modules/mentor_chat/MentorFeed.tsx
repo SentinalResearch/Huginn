@@ -51,9 +51,9 @@ export function MentorFeed(props: MentorSheetProps) {
 
   const feed = useMentorFeed(props.feedStorage);
   useFeedEvents(feed, checks, plan);
-  const chat = useMentorChat({ models, feed, getContext, checks, plan, includeTerminal });
+  const chat = useMentorChat({ models, feed, getContext, checks, plan, includeTerminal, getTerminalOutput: props.getTerminalOutput });
   const hints = useHints({ models, feed, getContext, checks, plan });
-  const ideas = useIdeas({ models, feed, lastSaved, open, onNote });
+  const ideas = useIdeas({ models, feed, lastSaved, open, onNote, checks });
 
   const state = chat.answer.state;
   const phaseWord = PHASE_WORD[state.phase] ?? (hints.busy ? "thinking…" : null);
@@ -187,7 +187,10 @@ function FeedEntry(entry: { item: FeedItem; now: number; visible: boolean; lates
       return <HintCard item={item} onNext={() => actions.hints.nextHint(item.id)} onRetry={() => void actions.hints.requestHint("")} />;
     case "idea": {
       const { idea } = item;
-      const { onReveal, onApply } = props;
+      const { onReveal } = props;
+      // Learning mode: no Apply. The person rewrites it themselves ("I'll rewrite it"), so they
+      // write and understand every line; the diff still shows what the other way looks like.
+      const onApply = props.plan?.learningMode ? undefined : props.onApply;
       const done = () => actions.ideas.dismiss(item.id);
       return (
         <IdeaCard

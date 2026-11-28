@@ -30,19 +30,26 @@ answers are about your actual code. It is told to guide rather than write the so
   - **Another way** (`.sug`): see below.
   - Empty feed: one calm line in the mentor's voice.
 - **Composer** (`.mf .comp2`): **Enter** sends, **Shift+Enter** adds a line, **Esc** calls
-  `onClose`. **Include terminal** (on by default) sends the latest test failures and problems
-  with your question. **Hint** asks for a hint ladder (about what you typed, if anything).
+  `onClose`. **Include terminal** (on by default) sends the latest test failures and problems,
+  and what the terminal showed lately (`getTerminalOutput`, from `run_records`: a run of
+  `python main.py` and its traceback), with your question. **Hint** asks for a hint ladder (about what you typed, if anything).
   `.mstat` says "watching habits.py", or "thinking…" / "writing…" while the mentor works (the
   same goes to `onActivity` as "Mentor writing…"). **Stop** ends an answer early.
   `focusSignal` focuses the textarea.
+- **Learning mode** (on the plan): the Mentor is told never to write the finished code for the
+  task, even when asked; the hint ladder's last rung says what to change in words; idea cards
+  have no **Apply** (the person rewrites it themselves).
 - **Another way**: after a save (`lastSaved.at` changes) of a Python file with at least 5 code
-  lines, at most once a minute and never while another idea is showing, the Mentor model is
+  lines, at most once a minute, never while another idea is showing and never while a test
+  fails (a "better way" would then be the fix, handed over), the Mentor model is
   asked (thinking off, strict JSON) whether ONE clearly simpler, safer or more idiomatic way
   exists to write the lines just changed. If so, the card shows the function and line (a link
   that calls `onReveal`), the old and new lines as a diff, one sentence on why, and
   **I'll rewrite it** (dismiss and go to the line), **Apply** (calls `onApply`), **Not now**.
   The old lines always come from the saved file, never from the model, so Apply replaces
-  exactly what the diff shows. While the panel is closed, `onNote("New idea for line N")` tells
+  exactly what the diff shows. An idea with fewer `return`, `yield`, `raise`, `def` or `class`
+  lines than the lines it replaces is dropped (`dropsNeededCode`): in testing, a model's
+  "simpler" version of a function lost its `return count`. While the panel is closed, `onNote("New idea for line N")` tells
   the header; opening the panel or dismissing the card calls `onNote(null)`.
 - No header: the mockup hides it (`.mentor .mh{display:none}`). The Code screen opens and closes
   the sheet (header icon, ⌘J).
@@ -54,7 +61,7 @@ From `src/modules/mentor_chat` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `MentorSheet` | The panel. Props (`MentorSheetProps`): `open`, `onClose` (Esc in the composer), `models` (from `useModelSettings`), `getContext()` (open file and cursor line, or null), `focusSignal`; optional `onActivity(text \| null)`, `onNote(text \| null)`, `checks`, `plan`, `lastSaved` (`SavedFile`: `path`, `text`, `at`), `onReveal(path, line)`, `onApply(path, fromLine, toLine, newText)`. |
+| `MentorSheet` | The panel. Props (`MentorSheetProps`): `open`, `onClose` (Esc in the composer), `models` (from `useModelSettings`), `getContext()` (open file and cursor line, or null), `focusSignal`; optional `onActivity(text \| null)`, `onNote(text \| null)`, `checks`, `getTerminalOutput()`, `plan`, `lastSaved` (`SavedFile`: `path`, `text`, `at`), `onReveal(path, line)`, `onApply(path, fromLine, toLine, newText)`. |
 | `SavedFile` | The type of `lastSaved`. |
 | `MentorPanel` | Older name, kept so imports compile: the same feed always open, with `models`, `getContext`, `focusSignal`, `onActivity`. Nothing in the app uses it. |
 

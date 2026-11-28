@@ -18,8 +18,11 @@
  *    "Another way" prompts added.
  * 3: the Mentor is told plainly that it always sees the current file (it used to ask the student
  *    to paste code it already had).
+ * 4: learning mode changes the Mentor (no finished fixes) and the hint ladder (the last rung
+ *    says what to change in words); the hint "fix" must make the failing test pass; "Another
+ *    way" never fixes bugs and keeps every return; the Mentor sees recent terminal output.
  */
-export const PROMPTS_VERSION = 3;
+export const PROMPTS_VERSION = 4;
 
 /**
  * A short reminder added to the end of the student's newest message before it goes to the
@@ -54,6 +57,16 @@ export interface MentorExtras {
   terminal?: string;
   /** The task the person is on, in a line ("T-7 Check in a habit: …"), or "" when unknown. */
   task?: string;
+  /**
+   * What the terminal showed lately (a run of `python main.py` with its traceback, say), as
+   * plain text from the run_records module, or "" for none. Sent with "Include terminal".
+   */
+  terminalOutput?: string;
+  /**
+   * The project's learning mode (on the plan). On: the Mentor never hands over finished code
+   * for the student's task, only hints, questions and tiny examples on other data.
+   */
+  learningMode?: boolean;
 }
 
 /** The most file text we send. Local models have small context windows; 12k characters is about 3k tokens. */
@@ -87,7 +100,23 @@ function extrasBlock(extras: MentorExtras | undefined): string {
   let block = "";
   if (extras?.task) block += `\n\nThe task they are on: ${extras.task}`;
   if (extras?.terminal) block += `\n\nLatest tests and problems:\n${extras.terminal}`;
+  if (extras?.terminalOutput) block += `\n\nWhat the student's terminal showed lately (newest last):\n\`\`\`\n${extras.terminalOutput}\n\`\`\``;
   return block;
+}
+
+/**
+ * Rule 1 of the Mentor, which depends on learning mode. In learning mode the student asked to
+ * learn by writing, so the Mentor must not write their solution even when asked; outside it,
+ * the Mentor still guides first but may show a short fix when the student asks for one.
+ */
+function guideRule(learningMode: boolean | undefined): string {
+  if (learningMode) {
+    return (
+      "1. The student is in learning mode: never write the finished code for their task or the fixed lines, " +
+      "even if they ask. Give a hint, a question, or a tiny example on different data, and point at the line to change.\n"
+    );
+  }
+  return "1. Guide first. Prefer a hint, a question, or a small example over writing their whole solution.\n";
 }
 
 /**
@@ -95,14 +124,14 @@ function extrasBlock(extras: MentorExtras | undefined): string {
  * The first rule matters most: guide, don't take over.
  *
  * @param context the open file, or null when none is open.
- * @param extras optional task and terminal lines ("Include terminal").
+ * @param extras optional task, terminal lines and output ("Include terminal"), and learning mode.
  */
 export function mentorSystemPrompt(context: CodeContext | null, extras?: MentorExtras): string {
   return (
     "You are a patient programming mentor inside a learning-first code editor. " +
     "The student writes the code; you help them understand it and get unstuck.\n" +
     "Rules:\n" +
-    "1. Guide first. Prefer a hint, a question, or a small example over writing their whole solution.\n" +
+    guideRule(extras?.learningMode) +
     "2. When you show code, keep it short and explain why it works in one or two plain sentences.\n" +
     "3. Name the concept involved (for example: dictionaries, loops, file I/O) so they can learn it.\n" +
     "4. Be brief and friendly. Use Markdown, with code in ``` blocks. Wrap the one key idea in ==double equals== to highlight it.\n" +
@@ -140,6 +169,8 @@ export interface HintRequest {
   task: string;
   /** What the student asked, if they typed something, else "". */
   question: string;
+  /** Learning mode: the last rung says what to change in words instead of giving the code. */
+  learningMode?: boolean;
 }
 
 /** How many rungs the hint ladder has: nudge, concept, example, fix. */
@@ -151,13 +182,18 @@ export const HINT_STEPS = 4;
  * Expected answer: {"hints": ["nudge", "concept", "example", "fix"]}.
  */
 export function hintLadderPrompt(request: HintRequest): PromptMessage[] {
+  // In learning mode even the last rung leaves the typing to the student.
+  const lastRung = request.learningMode
+    ? "4. The fix, in words: name the exact line and say what to change there, without writing the code.\n"
+    : "4. The fix: what to change in their code, with at most 3 lines of code.\n";
   const system =
     "You are a programming mentor giving a student hints in a learning-first editor. " +
     `Write exactly ${HINT_STEPS} hints, each more direct than the last:\n` +
     "1. A nudge: a question that points at where to look. No code.\n" +
     "2. The concept: name the idea or tool they need and what it does. No code from their file.\n" +
     "3. An example: a tiny example of that idea on different data, not their code.\n" +
-    "4. The fix: what to change in their code, with at most 3 lines of code.\n" +
+    lastRung +
+    "When a test fails, the fix must make that test pass: read what the test expects before you write it.\n" +
     "Each hint is one or two short sentences. Inline code goes in `backticks`.\n" +
     'Answer with JSON only, no other text: {"hints": ["...", "...", "...", "..."]}';
   const parts = [
@@ -195,6 +231,8 @@ export function anotherWayPrompt(request: AnotherWayRequest): PromptMessage[] {
     "You review a student's Python in a learning-first editor. Most code is fine: only speak up when " +
     "there is ONE clearly simpler, safer or more idiomatic way to write a few lines. Style nits, " +
     "renames and personal taste do not count. When unsure, answer found false.\n" +
+    "Never fix a bug or a failing test: the new code must do exactly what the old code does. " +
+    "Keep every return, yield and raise.\n" +
     `The lines you replace must be at most ${MAX_IDEA_LINES} and must be ones the student just changed.\n` +
     'Answer with JSON only, no other text. Either {"found": false} or ' +
     '{"found": true, "fromLine": <first line replaced>, "toLine": <last line replaced>, ' +

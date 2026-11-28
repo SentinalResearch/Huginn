@@ -3,7 +3,7 @@
  *
  * When the person asks for a hint (the composer's Hint button, or "Get a hint" under a failing
  * test run), the Mentor model writes four graded hints in one call: nudge, concept, example,
- * fix. Only the first shows; each "Next hint →" reveals one more, so the answer never comes
+ * fix (in learning mode the fix is said in words, not code). Only the first shows; each "Next hint →" reveals one more, so the answer never comes
  * first. Thinking is turned off and the answer is strict JSON (see hints.ts).
  *
  * Uses model_settings (chat, choiceFor("mentor")) and prompts, through their index.
@@ -60,7 +60,7 @@ export function useHints({ models, feed, getContext, checks, plan }: HintsInput)
       const item: HintItem = { id: newItemId(), at: Date.now(), kind: "hint", status: "loading", hints: [], shown: 0, error: "" };
       add(item);
       setBusy(true);
-      const messages = hintLadderPrompt({ context: getContext(), terminal: terminalSummary(checks), task: taskLine(plan), question });
+      const messages = hintLadderPrompt({ context: getContext(), terminal: terminalSummary(checks), task: taskLine(plan), question, learningMode: !!plan?.learningMode });
       const options = { ...call.options, reasoningEffort: "none", maxTokens: HINT_MAX_TOKENS, temperature: HINT_TEMPERATURE };
       const change = await chat(call.endpoint, call.model, messages, options)
         .then((reply) => {
