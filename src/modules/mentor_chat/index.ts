@@ -3,5 +3,5 @@
  */
 export { MentorPanel } from "./MentorPanel";
 export { MentorSheet } from "./MentorSheet";
-export type { MentorSheetProps } from "./MentorSheet";
+export type { MentorSheetProps, SavedFile } from "./MentorSheet";
 export type { MentorPanelProps } from "./MentorPanel";

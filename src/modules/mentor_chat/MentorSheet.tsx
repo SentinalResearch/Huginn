@@ -6,7 +6,18 @@
  */
 import type { CodeContext } from "../prompts";
 import type { ModelSettingsHandle } from "../model_settings";
+import type { ChecksState } from "../checks";
+import type { Plan } from "../project_space";
 import { MentorPanel } from "./MentorPanel";
+
+/** A file the person just saved, for the mentor's proactive "another way" ideas. */
+export interface SavedFile {
+  /** Absolute path. */
+  path: string;
+  text: string;
+  /** Date.now() when saved; a new value means a new save. */
+  at: number;
+}
 
 export interface MentorSheetProps {
   open: boolean;
@@ -23,6 +34,19 @@ export interface MentorSheetProps {
    * header's pip and fading toast; null when there is none.
    */
   onNote?: (note: string | null) => void;
+  /** Test and problem results: shown as events in the feed, and sent when "Include terminal" is on. */
+  checks?: ChecksState;
+  /** The plan: for "Milestone done" events and to keep advice on the current task. */
+  plan?: Plan | null;
+  /** The last saved file; a new save may produce an "Another way" idea. */
+  lastSaved?: SavedFile | null;
+  /** Scrolls the editor to a line in a file (the "load_habits · line 8" link). */
+  onReveal?: (path: string, line: number) => void;
+  /**
+   * Applies a suggestion: replace the lines `fromLine`..`toLine` (1-based, inclusive) of `path`
+   * with `newText`. The person chose "Apply"; "I'll rewrite it" never calls this.
+   */
+  onApply?: (path: string, fromLine: number, toLine: number, newText: string) => void;
 }
 
 export function MentorSheet({ open, models, getContext, focusSignal, onActivity }: MentorSheetProps) {
