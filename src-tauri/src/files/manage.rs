@@ -1,8 +1,10 @@
 //! `files` module: the file tree's right-click actions: new folder, rename, move to Trash,
 //! reveal in Finder. (New files use `write_file` in files.rs, which also creates folders.)
 //!
-//! Nothing here deletes for good: "Delete" moves to the macOS Trash (the `trash` crate uses
-//! Finder's own NSFileManager call), so the person can put it back. Renaming never replaces an
+//! Nothing here deletes for good: "Move to Trash" moves to the macOS Trash with Apple's own
+//! `NSFileManager trashItemAtURL` (through the `trash` crate), so the person can take it back
+//! out. The crate's default instead asks Finder through AppleScript, which needs the person to
+//! allow "Huginn wants to control Finder"; when that was declined, Trash failed without a word. Renaming never replaces an
 //! existing file. Full module docs: src/modules/files/README.md.
 
 use std::fs;
@@ -39,7 +41,21 @@ pub fn rename_path(from: String, to: String) -> Result<(), String> {
 /// Side effect: the item leaves the project. Errors: it is missing or can't be moved.
 #[tauri::command]
 pub fn trash_path(path: String) -> Result<(), String> {
-    trash::delete(&path).map_err(|e| format!("Cannot move {} to the Trash: {e}", name_of(&path)))
+    trash_context()
+        .delete(&path)
+        .map_err(|e| format!("Cannot move {} to the Trash: {e}", name_of(&path)))
+}
+
+/// The `trash` crate set to use NSFileManager on macOS (see the file header for why).
+fn trash_context() -> trash::TrashContext {
+    #[allow(unused_mut)] // Only changed on macOS.
+    let mut context = trash::TrashContext::default();
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        context.set_delete_method(DeleteMethod::NsFileManager);
+    }
+    context
 }
 
 /// Shows `path` selected in a Finder window (`open -R`).
@@ -63,6 +79,18 @@ fn name_of(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Really moves a scratch file to this Mac's Trash (so it is not run by default):
+    /// `cargo test trash_moves_a_file -- --ignored`. Leaves one tiny file in the Trash.
+    #[test]
+    #[ignore]
+    fn trash_moves_a_file_without_asking_finder() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("huginn-trash-check.txt");
+        fs::write(&file, "check").unwrap();
+        trash_path(file.to_string_lossy().into_owned()).unwrap();
+        assert!(!file.exists());
+    }
 
     #[test]
     fn creates_folders_but_not_over_existing_ones() {

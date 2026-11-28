@@ -8,7 +8,7 @@
  * and nothing is deleted for good: "Move to Trash" asks, and the Trash can put it back.
  */
 import { useMemo } from "react";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask, message } from "@tauri-apps/plugin-dialog";
 import { DirEntry, TreeActions, createDir, readFile, renamePath, revealInFinder, trashPath, writeFile, isInside } from "../../modules/files";
 import type { OpenFilesHandle } from "./useOpenFiles";
 
@@ -19,6 +19,14 @@ export interface TreeActionsInput {
   files: OpenFilesHandle;
   /** Opens the terminal in a folder (types `cd '<folder>'`). */
   openInTerminal: (folder: string) => void;
+}
+
+/**
+ * Tells the person an action failed, in a small macOS alert. Before, failures only went to the
+ * developer console, so a Trash or Reveal that did nothing gave no clue why.
+ */
+function showFailure(error: unknown): void {
+  void message(String(error), { title: "That didn't work", kind: "error" });
 }
 
 /** Joins a folder and a name typed in the tree ("utils/helpers.py" allowed). */
@@ -63,7 +71,7 @@ export function useTreeActions({ refresh, files, openInTerminal }: TreeActionsIn
       },
 
       trash: async (entry: DirEntry) => {
-        const sure = await ask(`Move ${entry.name} to the Trash? You can put it back from the Trash in Finder.`, {
+        const sure = await ask(`Move ${entry.name} to the Trash? You can drag it back out of the Trash in Finder.`, {
           title: "Move to Trash",
           kind: "warning",
           okLabel: "Move to Trash",
@@ -71,11 +79,11 @@ export function useTreeActions({ refresh, files, openInTerminal }: TreeActionsIn
         });
         if (!sure) return;
         await closeTabsIn(entry.path);
-        await trashPath(entry.path).catch((error) => console.warn(error));
+        await trashPath(entry.path).catch(showFailure);
         await refresh();
       },
 
-      reveal: (path) => void revealInFinder(path).catch((error) => console.warn(error)),
+      reveal: (path) => void revealInFinder(path).catch(showFailure),
       openInTerminal,
     };
   }, [refresh, files, openInTerminal]);
