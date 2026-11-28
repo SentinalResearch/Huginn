@@ -8,6 +8,8 @@
 //! drew a black strip over the header when the mouse reached the top of the screen.
 //!
 //! What this does instead:
+//! - It centres the buttons on the header's middle line, measured in the window, so they line
+//!   up with the header's text and controls.
 //! - It watches the buttons' frames. Whenever macOS moves them, they are put back at once,
 //!   before anything is drawn, so they never visibly move.
 //! - In full screen it does nothing: macOS shows its own title bar, with the buttons, when the
@@ -25,12 +27,14 @@ use objc2_foundation::{NSNotification, NSNotificationCenter, NSOperationQueue};
 
 /// Left edge of the red button, from the window's left edge (points). Safari uses about this.
 const BUTTONS_X: f64 = 18.0;
-/// How far down the buttons sit (points). The title bar container is made `button height + 22`
-/// tall; macOS keeps the buttons near its bottom, which puts their middle on the 44 pt header's
-/// middle line. Same value as the old `trafficLightPosition.y`, which was checked on screen.
-const BUTTONS_Y: f64 = 22.0;
+/// Height of the app's header (points), `.hd2` in the design. The buttons' middle goes on its
+/// middle line, so they line up with the project name, the Plan/Code/Project switch and search.
+const HEADER_HEIGHT: f64 = 44.0;
 /// Distance between the left edges of neighbouring buttons (points), macOS's own spacing.
 const BUTTON_SPACING: f64 = 20.0;
+/// Frames closer than this (points) count as already in place. Stops the frame observers below
+/// from re-placing forever over rounding.
+const CLOSE_ENOUGH: f64 = 0.25;
 
 /// Places the window buttons for the header and keeps them there for the life of the window.
 ///
@@ -43,8 +47,12 @@ pub fn keep_in_header(window: &NSWindow) {
     watch(window);
 }
 
-/// Puts the buttons at `BUTTONS_X`, `BUTTONS_Y` unless the window is in full screen.
-/// Only changes a frame that is wrong, so the frame observers below do not loop forever.
+/// Centres the buttons on the header's middle line, from `BUTTONS_X`, unless in full screen.
+///
+/// Positions are worked out in window coordinates (points, y counted up from the window's
+/// bottom edge), not in the buttons' own parent view. Newer macOS versions lay the title bar
+/// out from the top, so the old trick of only making the title bar taller no longer moved the
+/// buttons down; measuring in the window works whichever way the views are laid out.
 fn place(window: &NSWindow) {
     if window.styleMask().contains(NSWindowStyleMask::FullScreen) {
         return; // Full screen: macOS owns the title bar; see the file header.
@@ -52,36 +60,57 @@ fn place(window: &NSWindow) {
     let buttons = [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton]
         .map(|kind| window.standardWindowButton(kind));
     let [Some(close), Some(minimize), Some(zoom)] = buttons else { return };
-    // The buttons sit in a small view inside the title bar's container view. Making the
-    // container taller (it hangs from the top of the window) moves the buttons down.
-    let Some(container) = title_bar_container(&close) else { return };
-    grow_title_bar(window, &container, close.frame().size.height + BUTTONS_Y);
+    // The title bar's views must reach the header's bottom edge, or the moved buttons are cut off.
+    let (Some(holder), Some(container)) = (parent_of(&close), title_bar_container(&close)) else { return };
+    hang_from_top(&container, window.frame().size.height, HEADER_HEIGHT);
+    hang_from_top(&holder, container.frame().size.height, HEADER_HEIGHT);
+    let middle_line = window.frame().size.height - HEADER_HEIGHT / 2.0;
     for (index, button) in [close, minimize, zoom].iter().enumerate() {
-        let mut origin = button.frame().origin;
-        let left = BUTTONS_X + index as f64 * BUTTON_SPACING;
-        if origin.x != left {
-            origin.x = left;
-            button.setFrameOrigin(origin);
-        }
+        move_button(button, BUTTONS_X + index as f64 * BUTTON_SPACING, middle_line);
     }
+}
+
+/// Moves one button so its left edge is at `left` and its middle at `middle_y`, both in window
+/// coordinates. Does nothing when it is already there.
+fn move_button(button: &NSView, left: f64, middle_y: f64) {
+    let Some(holder) = parent_of(button) else { return };
+    let frame = button.frame();
+    let in_window = holder.convertRect_toView(frame, None);
+    let shift_x = left - in_window.origin.x;
+    let shift_y = middle_y - (in_window.origin.y + in_window.size.height / 2.0);
+    if shift_x.abs() < CLOSE_ENOUGH && shift_y.abs() < CLOSE_ENOUGH {
+        return;
+    }
+    let mut origin = frame.origin;
+    origin.x += shift_x;
+    // A "flipped" parent counts y downwards, so the same move goes the other way.
+    origin.y += if holder.isFlipped() { -shift_y } else { shift_y };
+    button.setFrameOrigin(origin);
+}
+
+/// The view a button sits in.
+fn parent_of(view: &NSView) -> Option<objc2::rc::Retained<NSView>> {
+    // SAFETY: `superview` only reads AppKit's view tree; we are on the main thread.
+    unsafe { view.superview() }
 }
 
 /// The title bar's container view: the button's parent's parent (the same view Tauri used).
 fn title_bar_container(close: &NSView) -> Option<objc2::rc::Retained<NSView>> {
-    // SAFETY: `superview` only reads AppKit's view tree; we are on the main thread.
-    unsafe { close.superview().and_then(|holder| holder.superview()) }
+    parent_of(close).and_then(|holder| parent_of(&holder))
 }
 
-/// Sets the title bar container to `height` points, hanging from the top of the window.
-fn grow_title_bar(window: &NSWindow, container: &NSView, height: f64) {
-    let mut frame = container.frame();
-    let top = window.frame().size.height - height;
-    if frame.size.height == height && frame.origin.y == top {
+/// Makes `view` at least `height` points tall, keeping its top edge at the top of its parent
+/// (`parent_height` tall). Never shrinks it, so macOS's own taller layouts are left alone.
+fn hang_from_top(view: &NSView, parent_height: f64, height: f64) {
+    let Some(parent) = parent_of(view) else { return };
+    let mut frame = view.frame();
+    if frame.size.height >= height - CLOSE_ENOUGH {
         return;
     }
     frame.size.height = height;
-    frame.origin.y = top;
-    container.setFrame(frame);
+    // In a flipped parent the top edge is y = 0; otherwise it is the parent's height.
+    frame.origin.y = if parent.isFlipped() { 0.0 } else { parent_height - height };
+    view.setFrame(frame);
 }
 
 /// Re-places the buttons whenever macOS moves a button or resizes the title bar.
