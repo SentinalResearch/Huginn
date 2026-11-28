@@ -2,11 +2,20 @@
  * Plan screen: a React hook for the planning conversation and its two model calls.
  *
  * For each message the person sends, it asks the Planner model (models.choiceFor("planner"))
- * two things at once:
- *   - a short reply for the chat, streamed into the thread with `useStreamedAnswer`. While the
- *     model thinks, or before the first word, the thread shows the typing dots;
- *   - the plan as JSON (one non-streamed `chat` call), read with `parsePlanReply`. A usable
- *     draft goes to `onDraft`; otherwise a calm line says the plan could not be drawn.
+ * two things, one after the other:
+ *   1. a short reply for the chat, streamed into the thread with `useStreamedAnswer`. While the
+ *      model thinks, or before the first word, the thread shows the typing dots. It uses the
+ *      Planner's own thinking setting;
+ *   2. the plan as JSON (one non-streamed `chat` call), read with `parsePlanReply`. A usable
+ *      draft goes to `onDraft`; otherwise a calm line says the plan could not be drawn.
+ * The JSON call comes second on purpose: it sees the reply just spoken, so the drawn plan
+ * agrees with what the chat said ("leave streaks for later" means no streaks milestone). When
+ * they ran side by side, the two often disagreed.
+ *
+ * The JSON call always runs with thinking off. With thinking on ("low" on Gemma 4), a revision
+ * spent all 12,000 tokens thinking and never wrote the JSON, twice, after about 2.5 minutes;
+ * with thinking off the same revision took 18 s (tested 2026-11-28). If the first answer can't
+ * be read, it asks once more with a firmer "JSON only" line before giving up.
  * The conversation lives in memory only, so it survives switching screens but not a restart.
  *
  * Side effects: model calls through the model_settings module.
@@ -58,15 +67,21 @@ export const LINES = {
   revisit:
     "Here is your plan. Tell me what changed, for example \"we're tokenizing characters, not words\", and I'll update the milestones and tasks. Finished work stays finished.",
   noModel: "To plan together I need a Planner model. Pick one in **Models** (⌘,), then send your message again.",
-  noAnswer: "I couldn't reach the Planner model just now. Check it in **Models** (⌘,) and try again.",
+  noAnswer: "I couldn't reach the Planner model just now. Check it in **Models** (⌘,) and try again, or press **Skip planning** in the header to start coding without a plan.",
   noPlan: "I couldn't turn that into a plan this time. Try saying it another way, or add a little more detail.",
 };
 
 /** The mockup's mentorSays() timings: dots appear, then the words replace them. */
 const SAY_WAIT_MS = 200;
 const SAY_TYPING_MS = 900;
-/** The plan JSON is long; give it room even if the role's limit is small. Thinking counts too. */
+/** The plan JSON is long; give it room even if the role's limit is small. */
 const MIN_PLAN_TOKENS = 4096;
+/** "none" switches thinking off (see chatOptionsFor in model_settings); see the header for why. */
+const PLAN_JSON_THINKING = "none";
+/** One first try and one retry when the answer held no readable plan. */
+const PLAN_JSON_ATTEMPTS = 2;
+/** Added to the request on the retry: small models often answer in prose the first time. */
+const RETRY_NUDGE = "\n\nYour last answer was not a JSON object. Reply with the JSON object only, starting with {.";
 /** JSON needs steady output more than variety. */
 const PLAN_TEMPERATURE = 0.2;
 /** Small local models have small context windows: only the latest messages go to the JSON call. */
@@ -85,20 +100,31 @@ function conversationText(history: ChatMessage[]): string {
   return history.map((m) => `${m.role === "user" ? "Student" : "Planner"}: ${m.content}`).join("\n");
 }
 
-/** Asks for the plan as JSON and reads it. Resolves null when there is nothing usable. */
-async function requestDraft(call: RoleCall, history: ChatMessage[], plan: Plan | null): Promise<PlanDraft | null> {
-  const messages: ChatMessage[] = [
-    { role: "system", content: planJsonSystemPrompt() },
-    { role: "user", content: planJsonUserMessage(conversationText(history), plan ? planToDraftJson(plan) : null) },
-  ];
-  const options = { ...call.options, maxTokens: Math.max(call.options.maxTokens, MIN_PLAN_TOKENS), temperature: PLAN_TEMPERATURE };
-  try {
-    const reply = await chat(call.endpoint, call.model, messages, options);
-    // A thinking model that ran out of room may have left the JSON only in its thinking.
-    return parsePlanReply(reply.text) ?? parsePlanReply(reply.reasoning);
-  } catch {
-    return null;
+/**
+ * Asks for the plan as JSON (thinking off) and reads it, retrying once when the answer holds no
+ * readable plan. Resolves null when there is still nothing usable, or at once when the model
+ * can't be reached (a retry would only fail again). Side effect: up to two model calls.
+ */
+export async function requestDraft(call: RoleCall, history: ChatMessage[], plan: Plan | null): Promise<PlanDraft | null> {
+  const request = planJsonUserMessage(conversationText(history), plan ? planToDraftJson(plan) : null);
+  const options = {
+    ...call.options,
+    reasoningEffort: PLAN_JSON_THINKING,
+    maxTokens: Math.max(call.options.maxTokens, MIN_PLAN_TOKENS),
+    temperature: PLAN_TEMPERATURE,
+  };
+  for (let attempt = 1; attempt <= PLAN_JSON_ATTEMPTS; attempt++) {
+    const messages: ChatMessage[] = [
+      { role: "system", content: planJsonSystemPrompt() },
+      { role: "user", content: attempt === 1 ? request : request + RETRY_NUDGE },
+    ];
+    const reply = await chat(call.endpoint, call.model, messages, options).catch(() => null);
+    if (!reply) return null;
+    // A model that thinks anyway may have left the JSON only in its thinking.
+    const draft = parsePlanReply(reply.text) ?? parsePlanReply(reply.reasoning);
+    if (draft) return draft;
   }
+  return null;
 }
 
 /** Holds the planning conversation. */
@@ -167,23 +193,23 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
       setDrafting(true);
 
       const system: ChatMessage = { role: "system", content: planChatSystemPrompt(planSummary(plan)) };
-      const spoken = startStream(call.endpoint, call.model, [system, ...history], call.options).then((reply) => {
-        if (id !== request.current) return false;
+      void (async () => {
+        // 1. The spoken reply.
+        const reply = await startStream(call.endpoint, call.model, [system, ...history], call.options);
+        if (id !== request.current) return;
         const words = visibleAnswer(reply?.text ?? "");
         add("m", words || LINES.noAnswer, replyId);
         setStreamingId(null);
-        return words.length > 0;
-      });
+        // No reply means the model is down: the JSON call would fail too, and "couldn't reach" was said.
+        if (!words) return setDrafting(false);
 
-      requestDraft(call, history, plan).then(async (draft) => {
-        if (id !== request.current) return;
-        if (draft) latest.current.onDraft(draft);
-        // Say "couldn't draw" after the spoken reply, and not at all if that already said "couldn't reach".
-        const spokeFine = await spoken;
+        // 2. The plan, written after (and from) what was just said.
+        const draft = await requestDraft(call, [...history, { role: "assistant", content: words }], plan);
         if (id !== request.current) return;
         setDrafting(false);
-        if (!draft && spokeFine) say(LINES.noPlan);
-      });
+        if (draft) latest.current.onDraft(draft);
+        else say(LINES.noPlan);
+      })();
     },
     [add, busy, models, say, startStream],
   );

@@ -11,7 +11,7 @@ function draft(...names: string[]): PlanDraft {
   return {
     title: "Habits",
     sessions: 5,
-    milestones: names.map((name) => ({ name, learn: "x", marks: [], files: [], tasks: [{ title: `${name} task`, what: "", doneWhen: [], steps: [], learn: [], files: [`${name}.py`] }] })),
+    milestones: names.map((name) => ({ id: "", name, learn: "x", marks: [], files: [], tasks: [{ id: "", title: `${name} task`, what: "", doneWhen: [], steps: [], learn: [], files: [`${name}.py`] }] })),
     layout: names.map((name) => `${name}.py`),
     suggestions: [],
   };
@@ -37,8 +37,40 @@ describe("mergeDraft", () => {
     expect(revised.createdAt).toBe(first.createdAt);
   });
 
+  it("matches a renamed task by its id, keeping its status and ticked steps", () => {
+    const first = mergeDraft(null, draft("add"), context);
+    first.milestones[0].tasks[0] = { ...first.milestones[0].tasks[0], status: "done", steps: ["a", "b"], stepsDone: 1 };
+    const renamed = draft("add");
+    renamed.milestones[0].tasks[0] = { ...renamed.milestones[0].tasks[0], id: "T-1", title: "Add a habit to the list", steps: ["a", "b", "c"] };
+    const task = mergeDraft(first, renamed, context).milestones[0].tasks[0];
+    expect(task).toMatchObject({ id: "T-1", title: "Add a habit to the list", status: "done", stepsDone: 1 });
+  });
+
+  it("never leaves more steps ticked than the revised task has", () => {
+    const first = mergeDraft(null, draft("add"), context);
+    first.milestones[0].tasks[0] = { ...first.milestones[0].tasks[0], steps: ["a", "b", "c"], stepsDone: 3 };
+    const shorter = draft("add");
+    shorter.milestones[0].tasks[0].steps = ["a"];
+    expect(mergeDraft(first, shorter, context).milestones[0].tasks[0].stepsDone).toBe(1);
+  });
+
+  it("ignores an id the old plan never had", () => {
+    const first = mergeDraft(null, draft("add"), context);
+    const invented = draft("add", "check");
+    invented.milestones[1].tasks[0].id = "T-99";
+    expect(mergeDraft(first, invented, context).milestones[1].tasks[0].id).toBe("T-2");
+  });
+
+  it("puts back a finished task the model left out", () => {
+    const first = mergeDraft(null, draft("add", "check"), context);
+    first.milestones[1].tasks[0].status = "done";
+    const revised = mergeDraft(first, draft("add", "streaks"), context);
+    // "check" is gone, so its finished task joins the first milestone, ahead of the others.
+    expect(revised.milestones[0].tasks.map((t) => `${t.id} ${t.status}`)).toEqual(["T-2 done", "T-1 doing"]);
+  });
+
   it("gives a milestone without tasks one task of its own", () => {
-    const empty = { ...draft("add"), milestones: [{ name: "add", learn: "lists", marks: [], files: [], tasks: [] }] };
+    const empty = { ...draft("add"), milestones: [{ id: "", name: "add", learn: "lists", marks: [], files: [], tasks: [] }] };
     expect(mergeDraft(null, empty, context).milestones[0].tasks[0].title).toBe("add");
   });
 });

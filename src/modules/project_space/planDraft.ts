@@ -13,6 +13,11 @@ import type { Plan } from "./plan";
 
 /** One task as the model wrote it, cleaned. */
 export interface DraftTask {
+  /**
+   * The id the model copied from the current plan ("T-3"), or "" for a new task. Revisions send
+   * each task's id, so the merge can keep its status and ticked steps even if the title changed.
+   */
+  id: string;
   title: string;
   what: string;
   doneWhen: string[];
@@ -23,6 +28,8 @@ export interface DraftTask {
 
 /** One milestone as the model wrote it, cleaned. `learn` has the ** marks removed; they are in `marks`. */
 export interface DraftMilestone {
+  /** The id copied from the current plan ("M-2"), or "" for a new milestone. */
+  id: string;
   name: string;
   learn: string;
   marks: string[];
@@ -148,6 +155,7 @@ function readTask(raw: unknown): DraftTask | null {
   const title = text(item.title ?? item.name);
   if (!title) return null;
   return {
+    id: text(item.id),
     title,
     what: text(item.what ?? item.description),
     doneWhen: list(item.doneWhen ?? item.done_when),
@@ -166,7 +174,7 @@ function readMilestone(raw: unknown): DraftMilestone | null {
   const learn = splitMarks(text(item.learn ?? item.teaches));
   const marks = [...new Set([...learn.marks, ...list(item.mark ?? item.marks)])].filter((m) => learn.text.includes(m));
   const tasks = (Array.isArray(item.tasks) ? item.tasks : []).map(readTask).filter((t): t is DraftTask => t !== null);
-  return { name, learn: learn.text, marks, files: paths(item.files), tasks: tasks.slice(0, MAX_TASKS) };
+  return { id: text(item.id), name, learn: learn.text, marks, files: paths(item.files), tasks: tasks.slice(0, MAX_TASKS) };
 }
 
 /** A whole number of sessions, or null. Accepts "6" and "about 6". */
@@ -206,17 +214,20 @@ export function parsePlanReply(reply: string): PlanDraft | null {
 
 /**
  * The current plan in the same JSON shape the model writes, to send back when revising.
- * Key words are marked with ** again so the model keeps them.
+ * Key words are marked with ** again so the model keeps them. Ids and task statuses are
+ * included, so the model can see which work is finished and copy the ids back (the merge
+ * matches by id first). Ticked steps are not sent: the merge keeps them by id.
  *
  * @param plan The current plan.
  * @returns Compact JSON text.
  */
 export function planToDraftJson(plan: Plan): string {
   const milestones = plan.milestones.map((m) => ({
+    id: m.id,
     name: m.name,
     learn: (m.learnMarks ?? []).reduce((learn, word) => learn.replace(word, `**${word}**`), m.learn),
     files: m.files,
-    tasks: m.tasks.map((t) => ({ title: t.title, what: t.what, doneWhen: t.doneWhen, steps: t.steps, learn: t.learn, files: t.files })),
+    tasks: m.tasks.map((t) => ({ id: t.id, status: t.status, title: t.title, what: t.what, doneWhen: t.doneWhen, steps: t.steps, learn: t.learn, files: t.files })),
   }));
   return JSON.stringify({ title: plan.title, sessions: plan.sessions, milestones, layout: plan.layoutFiles ?? [], suggestions: plan.suggestions ?? [] });
 }

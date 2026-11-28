@@ -15,6 +15,14 @@ describe("planning prompts", () => {
     expect(JSON.parse(example).milestones).toHaveLength(1);
   });
 
+  it("asks for a pytest test per task, a tests file, kept ids and kept finished tasks", () => {
+    const prompt = planJsonSystemPrompt();
+    expect(prompt).toContain("name of a pytest test");
+    expect(prompt).toContain("tests/test_<name>.py");
+    expect(prompt).toContain('Never drop a task whose status is "done"');
+    expect(prompt).toContain("Follow what the Planner said");
+  });
+
   it("includes the current plan only when revising", () => {
     expect(planJsonUserMessage("Student: hi", null)).not.toContain("Current plan");
     expect(planJsonUserMessage("Student: hi", '{"title":"x"}')).toContain('Current plan:\n{"title":"x"}');

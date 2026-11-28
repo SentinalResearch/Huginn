@@ -4,9 +4,14 @@
  *
  * Used by the Plan screen after every planner reply. On the first reply there is no plan yet;
  * on later replies ("make streaks optional") the model sends back a whole new draft, and this
- * file matches it against the current plan so that ids, task statuses, notes and what was
- * learned survive the revision. Milestones match by name and tasks by title (ignoring case and
- * spaces), because those are what the model keeps when it changes only part of a plan.
+ * file matches it against the current plan so that ids, task statuses, ticked steps, notes and
+ * what was learned survive the revision. The current plan is sent with its ids (planDraft.ts,
+ * `planToDraftJson`), so milestones and tasks match by id first; when the model left an id out,
+ * they match by name or title (ignoring case and spaces). An id the old plan never had is
+ * ignored, so a model cannot claim another task's id by inventing one.
+ *
+ * Finished work stays finished (the Plan screen promises it): a done task the model left out
+ * is put back, in its old milestone if that is still there, or else in the first one.
  *
  * Pure functions only; tested in planMerge.test.ts.
  */
@@ -43,8 +48,22 @@ function idMaker(prefix: string, used: string[]): () => string {
   return () => `${prefix}-${++next}`;
 }
 
-/** A task from the draft, keeping the id, status and tag of a task with the same title. */
+/**
+ * Finds the old task or milestone a draft item stands for: the same id, else the same name.
+ * `used` holds ids already matched, so two draft items never take over the same old one (the
+ * second one becomes new). Side effect: adds the match's id to `used`.
+ */
+function claimOld<T extends { id: string }>(id: string, name: string, byId: Map<string, T>, byName: Map<string, T>, used: Set<string>): T | undefined {
+  const candidates = [byId.get(id), byName.get(key(name))];
+  const found = candidates.find((item): item is T => item !== undefined && !used.has(item.id));
+  if (found) used.add(found.id);
+  return found;
+}
+
+/** A task from the draft, keeping the id, status, ticked steps and tag of the old task it stands for. */
 function mergeTask(draft: DraftTask, old: Task | undefined, newId: () => string): Task {
+  // Ticked steps stay ticked; a revision that shortened the steps can't leave more ticked than exist.
+  const stepsDone = old?.stepsDone ? Math.min(old.stepsDone, draft.steps.length) : 0;
   return {
     id: old?.id ?? newId(),
     title: draft.title,
@@ -55,7 +74,25 @@ function mergeTask(draft: DraftTask, old: Task | undefined, newId: () => string)
     learn: draft.learn,
     status: old?.status ?? "todo",
     ...(old?.tag ? { tag: old.tag } : {}),
+    ...(stepsDone ? { stepsDone } : {}),
   };
+}
+
+/**
+ * Puts back finished tasks the draft left out: each one goes to the new milestone that has its
+ * old milestone's id, or to the first milestone when that one is gone. Finished tasks go first,
+ * in their old order, because they were done first.
+ */
+function keepFinishedTasks(milestones: Milestone[], previous: Milestone[], used: Set<string>): Milestone[] {
+  if (milestones.length === 0) return milestones;
+  const extra = new Map<number, Task[]>();
+  for (const oldMilestone of previous) {
+    const dropped = oldMilestone.tasks.filter((t) => t.status === "done" && !used.has(t.id));
+    if (dropped.length === 0) continue;
+    const home = Math.max(0, milestones.findIndex((m) => m.id === oldMilestone.id));
+    extra.set(home, [...(extra.get(home) ?? []), ...dropped]);
+  }
+  return milestones.map((m, i) => (extra.has(i) ? { ...m, tasks: [...extra.get(i)!, ...m.tasks] } : m));
 }
 
 /**
@@ -64,7 +101,7 @@ function mergeTask(draft: DraftTask, old: Task | undefined, newId: () => string)
  */
 function tasksOf(draft: DraftMilestone): DraftTask[] {
   if (draft.tasks.length) return draft.tasks;
-  return [{ title: draft.name, what: draft.learn, doneWhen: [], steps: [], learn: draft.marks, files: draft.files }];
+  return [{ id: "", title: draft.name, what: draft.learn, doneWhen: [], steps: [], learn: draft.marks, files: draft.files }];
 }
 
 /** When nothing has been started, the first task of the first milestone becomes "doing". */
@@ -77,7 +114,8 @@ function markFirstTaskDoing(milestones: Milestone[]): Milestone[] {
 }
 
 /**
- * Builds the plan from a draft, keeping ids, statuses, notes and history from `previous`.
+ * Builds the plan from a draft, keeping ids, statuses, ticked steps, finished tasks, notes and
+ * history from `previous`.
  *
  * @param previous The current plan, or null for the first draft.
  * @param draft What the model just wrote, from `parsePlanReply`.
@@ -86,14 +124,19 @@ function markFirstTaskDoing(milestones: Milestone[]): Milestone[] {
  */
 export function mergeDraft(previous: Plan | null, draft: PlanDraft, context: MergeContext): Plan {
   const base = previous ?? emptyPlan(context.idea, context.now);
-  const oldMilestones = new Map(base.milestones.map((m) => [key(m.name), m]));
-  const oldTasks = new Map(base.milestones.flatMap((m) => m.tasks).map((t) => [key(t.title), t]));
+  const allOldTasks = base.milestones.flatMap((m) => m.tasks);
+  const milestonesById = new Map(base.milestones.map((m) => [m.id, m]));
+  const milestonesByName = new Map(base.milestones.map((m) => [key(m.name), m]));
+  const tasksById = new Map(allOldTasks.map((t) => [t.id, t]));
+  const tasksByTitle = new Map(allOldTasks.map((t) => [key(t.title), t]));
   const newMilestoneId = idMaker("M", base.milestones.map((m) => m.id));
-  const newTaskId = idMaker("T", [...oldTasks.values()].map((t) => t.id));
+  const newTaskId = idMaker("T", allOldTasks.map((t) => t.id));
+  const usedMilestones = new Set<string>();
+  const usedTasks = new Set<string>();
 
-  const milestones = draft.milestones.map((d): Milestone => {
-    const old = oldMilestones.get(key(d.name));
-    const tasks = tasksOf(d).map((t) => mergeTask(t, oldTasks.get(key(t.title)), newTaskId));
+  const drawn = draft.milestones.map((d): Milestone => {
+    const old = claimOld(d.id, d.name, milestonesById, milestonesByName, usedMilestones);
+    const tasks = tasksOf(d).map((t) => mergeTask(t, claimOld(t.id, t.title, tasksById, tasksByTitle, usedTasks), newTaskId));
     const files = d.files.length ? d.files : [...new Set(tasks.flatMap((t) => t.files))];
     return {
       id: old?.id ?? newMilestoneId(),
@@ -105,6 +148,7 @@ export function mergeDraft(previous: Plan | null, draft: PlanDraft, context: Mer
       ...(old?.doneAt ? { doneAt: old.doneAt } : {}),
     };
   });
+  const milestones = keepFinishedTasks(drawn, base.milestones, usedTasks);
 
   return {
     ...base,

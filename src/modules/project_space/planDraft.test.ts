@@ -82,4 +82,14 @@ describe("helpers", () => {
     expect(planSummary(plan)).toContain("1. Add and list habits: Functions and lists");
     expect(planSummary(null)).toBeNull();
   });
+
+  it("sends ids and task statuses back, and reads the ids the model copies", () => {
+    const plan = mergeDraft(null, parsePlanReply(GOOD)!, { idea: "habits", rootName: "habit-tracker", now: new Date(0) });
+    const json = JSON.parse(planToDraftJson(plan));
+    expect(json.milestones[0]).toMatchObject({ id: "M-1" });
+    expect(json.milestones[0].tasks[0]).toMatchObject({ id: "T-1", status: "doing" });
+    const again = parsePlanReply(planToDraftJson(plan))!;
+    expect(again.milestones[0].id).toBe("M-1");
+    expect(again.milestones[0].tasks[0].id).toBe("T-1");
+  });
 });

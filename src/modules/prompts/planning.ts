@@ -16,8 +16,13 @@
  * Pure functions only; tested in planning.test.ts.
  */
 
-/** Bumped whenever a planning prompt's meaning changes. */
-export const PLANNING_PROMPTS_VERSION = 1;
+/**
+ * Bumped whenever a planning prompt's meaning changes.
+ * 2: the JSON plan names a pytest test in each task's "doneWhen" and a tests/ file in the
+ *    layout (so passing tests can tick tasks off); it keeps task ids and finished tasks when
+ *    revising; and it follows what the Planner just said in the chat, so the two agree.
+ */
+export const PLANNING_PROMPTS_VERSION = 2;
 
 /**
  * Instructions for the chat side of planning: a short, warm reply while the plan draws itself.
@@ -55,7 +60,7 @@ const PLAN_JSON_EXAMPLE = `{
         {
           "title": "Add a recipe",
           "what": "When I run add, the recipe is kept in a list.",
-          "doneWhen": ["add then list shows the recipe"],
+          "doneWhen": ["test_add_recipe: add then list shows the recipe"],
           "steps": ["Write add_recipe(name)", "Call it from main.py"],
           "learn": ["lists"],
           "files": ["recipes.py"]
@@ -80,11 +85,16 @@ export function planJsonSystemPrompt(): string {
     "1. 3 to 5 milestones, in the order to build them. Each one is something the student can run and see.\n" +
     "2. Each milestone has 1 to 4 small tasks of under an hour each.\n" +
     "3. \"learn\" says what the milestone teaches in a few words; wrap the 1 or 2 key words in **double stars**.\n" +
-    "4. \"files\" are paths relative to the project folder. \"layout\" lists every file the plan creates.\n" +
-    "5. \"sessions\" is about how many one-hour sessions the whole plan takes.\n" +
-    "6. \"suggestions\" are 2 or 3 short follow-ups the student might say next, under 5 words each.\n" +
-    "7. Use Python unless the student asked for another language. Keep it small enough to finish.\n" +
-    "8. When a current plan is given, change only what the student asked for and keep the rest the same.\n" +
+    "4. \"files\" are paths relative to the project folder. \"layout\" lists every file the plan creates, " +
+    "including one test file such as tests/test_<name>.py.\n" +
+    "5. Each task's first \"doneWhen\" line starts with the name of a pytest test that proves it, then a colon " +
+    "and what it checks, for example \"test_add_recipe: add then list shows the recipe\".\n" +
+    "6. \"sessions\" is about how many one-hour sessions the whole plan takes.\n" +
+    "7. \"suggestions\" are 2 or 3 short follow-ups the student might say next, under 5 words each.\n" +
+    "8. Use Python unless the student asked for another language. Keep it small enough to finish.\n" +
+    "9. Follow what the Planner said in its last message of the conversation: if it said to leave something for later, leave it out.\n" +
+    "10. When a current plan is given, change only what the student asked for and keep the rest the same. " +
+    "Keep each existing task's \"id\" and \"status\" exactly; new tasks have no id. Never drop a task whose status is \"done\".\n" +
     "Example of the shape (use the student's idea, not this content):\n" +
     PLAN_JSON_EXAMPLE
   );

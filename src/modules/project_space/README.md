@@ -29,7 +29,7 @@ From `src/modules/project_space` (index.ts):
 | `parsePlanReply(text)` | Reads the Planner's JSON reply into a `PlanDraft`, even with prose, fences, thinking tags or trailing commas around it. Null if nothing usable. |
 | `extractJsonObject(text)` | Finds and parses the first JSON object in a model reply. |
 | `planToDraftJson(plan)`, `planSummary(plan)` | The current plan in the model's JSON shape (sent back when revising), or as one line per milestone (for the chat prompt). |
-| `mergeDraft(previous, draft, context)` | Builds a `Plan` from a draft, keeping ids, task statuses, notes and history of the plan so far. Milestones match by name, tasks by title. |
+| `mergeDraft(previous, draft, context)` | Builds a `Plan` from a draft, keeping ids, task statuses, ticked steps, notes and history of the plan so far. Milestones and tasks match by id first (the model copies them back), then by name or title. A finished task the model dropped is put back. |
 | `layoutLines(rootName, paths)` | Draws planned paths as the tree in `layout` ("├ main.py"). |
 | `plannedFiles(plan)`, `fileBrief(plan, path)`, `fileHeader(path, brief)`, `languageOf(path)`, `stripCodeFence(reply)` | What new files start with when the person starts coding. |
 
@@ -72,6 +72,10 @@ through revisions. A new plan starts with the first task of milestone 1 as "doin
 The Planner writes a smaller shape (`PlanDraft` in `planDraft.ts`; prompt in
 `src/modules/prompts/planning.ts`): `title`, `sessions`, `milestones[]` with `name`, `learn`
 (key words in `**stars**`), `files` and `tasks[]`, plus `layout` (plain paths) and `suggestions`.
+When revising, the current plan goes back with each milestone's and task's `id` and each task's
+`status`, so the model can see finished work and copy the ids; an id the old plan never had is
+ignored. Each task's first "Done when" line names a pytest test ("test_add_habit: …") so a
+passing test can tick it on the Project page.
 
 ## Depends on
 
