@@ -101,7 +101,8 @@ pub fn report_gone() {
 /// near its top, so the header had to tuck under the menu bar to line up with them, which made
 /// it look smaller. Moving the buttons further down got them clipped or put back, and resizing
 /// AppKit's title bar views crashed (endless re-layout). With a toolbar ("unified" style) macOS
-/// itself makes the row taller and centres the buttons in it, the supported way.
+/// itself makes the row taller and centres the buttons in it, the supported way. The compact
+/// size is used because it is closest to the header's height (see below).
 /// It is added a moment later (a zero-second timer), never inside AppKit's layout callbacks.
 fn add_toolbar_soon(window: &NSWindow) {
     if TOOLBAR_ADDED.with(Cell::get) || TOOLBAR_PENDING.with(|pending| pending.replace(true)) {
@@ -118,7 +119,9 @@ fn add_toolbar_soon(window: &NSWindow) {
         let Some(main_thread) = MainThreadMarker::new() else { return };
         let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(main_thread), &NSString::from_str(TOOLBAR_ID));
         window.setToolbar(Some(&toolbar));
-        window.setToolbarStyle(NSWindowToolbarStyle::Unified);
+        // "Unified compact": a row close to our 44 pt header. Plain "unified" is Safari's 52 pt row,
+        // which centred the buttons 26 pt down and left a 4 pt strip above the header.
+        window.setToolbarStyle(NSWindowToolbarStyle::UnifiedCompact);
         TOOLBAR_ADDED.with(|added| added.set(true));
     });
     // SAFETY: a one-shot timer on the main run loop; the block owns everything it uses.
