@@ -1,6 +1,6 @@
 /**
  * Code screen: reopens a project the way it was left: the same open files, the same file in
- * front, and the same panels (Files, Terminal, Mentor). Saved per project in the session store
+ * front, the same panels (Files, Terminal, Mentor) and the Terminal's dragged height. Saved per project in the session store
  * (src/modules/sessions) after every change; restored once when the project opens.
  */
 import { useEffect, useState } from "react";
@@ -15,6 +15,8 @@ interface SavedTabs {
   /** The file in front, or null. */
   active: string | null;
   panels: Record<PanelName, boolean>;
+  /** The Terminal panel's height in px; missing in sessions saved before it could be dragged. */
+  terminalHeight?: number;
 }
 
 /** Restores, then keeps saving, the tabs and panels of the project at `root`. */
@@ -32,6 +34,7 @@ export function useSavedTabs(root: string, files: OpenFilesHandle, panels: Panel
         for (const name of ["files", "terminal", "mentor"] as PanelName[]) {
           if (current && saved.panels?.[name]) panels.set(name, true);
         }
+        if (current && typeof saved.terminalHeight === "number") panels.setTerminalHeight(saved.terminalHeight);
       }
       if (current) setRestored(true);
     });
@@ -44,9 +47,10 @@ export function useSavedTabs(root: string, files: OpenFilesHandle, panels: Panel
   const paths = files.tabs.files.map((f) => f.path);
   const active = files.tabs.activePath;
   const { files: filesOpen, terminal, mentor } = panels.panels;
+  const terminalHeight = panels.terminalHeight;
   useEffect(() => {
     if (!restored) return;
-    const saved: SavedTabs = { files: paths, active, panels: { files: filesOpen, terminal, mentor } };
+    const saved: SavedTabs = { files: paths, active, panels: { files: filesOpen, terminal, mentor }, terminalHeight };
     saveStateSoon(root, STATE_KEYS.tabs, saved);
-  }, [restored, root, paths.join("\n"), active, filesOpen, terminal, mentor]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [restored, root, paths.join("\n"), active, filesOpen, terminal, mentor, terminalHeight]); // eslint-disable-line react-hooks/exhaustive-deps
 }

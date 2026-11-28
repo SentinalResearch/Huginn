@@ -63,3 +63,22 @@ html.fullscreen.revealed .hd2 .hl {
 [hidden] {
   display: none !important;
 }
+
+/* The Terminal panel can be dragged taller or shorter (terminal/ResizeEdge.tsx), so its height
+   comes from --term-h, which screens/code/usePanels.ts writes on #win (208 px, the design's
+   height, until dragged). The editor already makes room by --bw, set to the same value. */
+.sheet.term {
+  height: var(--term-h, 208px);
+}
+
+/* While the edge is dragged, the panel and the editor follow the pointer at once instead of
+   sliding there over 0.4 s, and the resize cursor stays on even off the thin edge. */
+html.resizing-terminal .sheet.term,
+html.resizing-terminal #v-code {
+  transition: none;
+}
+html.resizing-terminal,
+html.resizing-terminal * {
+  cursor: row-resize !important;
+  user-select: none;
+}

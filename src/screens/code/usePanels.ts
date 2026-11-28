@@ -7,6 +7,10 @@
  * stylesheet (09-code-editor.css) moves `#v-code` and the terminal sheet by them, with a soft
  * transition, so the editor shrinks instead of being covered. Panels open independently.
  *
+ * The Terminal panel's height can be dragged (its top edge, see the terminal module's
+ * ResizeEdge). The height lives here too, because the editor's `--bw` room must follow it; it is
+ * also written as `--term-h`, which app.css gives the panel as its height.
+ *
  * The open/closed state lives here and survives screen switches (the screen stays mounted);
  * the variables are only set while the screen is showing, so other screens get the full window.
  */
@@ -18,11 +22,17 @@ export type PanelName = "files" | "terminal" | "mentor";
 /** Open (true) or closed for each panel. */
 export type Panels = Record<PanelName, boolean>;
 
-/** Panel sizes from the mockup: Files 240 px wide, Mentor 400 px wide, Terminal 208 px tall. */
+/** Panel sizes from the mockup: Files 240 px wide, Mentor 400 px wide, Terminal 208 px tall (until dragged). */
 const FILES_WIDTH = "240px";
 const MENTOR_WIDTH = "400px";
-const TERMINAL_HEIGHT = "208px";
+/** The Terminal panel's normal height, in px (also what a double-click on its edge returns to). */
+export const TERMINAL_HEIGHT = 208;
 const NONE = "0px";
+
+/** The shortest Terminal panel, in px: its 36 px tab row plus about four lines of output. */
+export const TERMINAL_MIN_HEIGHT = 120;
+/** Room always left above the Terminal panel for the header and some code, in px. */
+const ROOM_ABOVE_TERMINAL = 160;
 
 /** The id of the window element that carries the variables (rendered by App.tsx). */
 const WINDOW_ID = "win";
@@ -34,6 +44,19 @@ export interface PanelsHandle {
   toggle: (name: PanelName) => void;
   /** Opens or closes one panel. */
   set: (name: PanelName, open: boolean) => void;
+  /** The Terminal panel's height in px (208 until dragged). */
+  terminalHeight: number;
+  /** Sets the Terminal panel's height in px; kept between the shortest and what the window allows. */
+  setTerminalHeight: (height: number) => void;
+}
+
+/**
+ * Keeps a wanted Terminal height (px) between `TERMINAL_MIN_HEIGHT` and the window's height
+ * minus room for the header and some code. Returns whole pixels. No side effects.
+ */
+export function clampTerminalHeight(height: number, windowHeight: number): number {
+  const tallest = Math.max(TERMINAL_MIN_HEIGHT, windowHeight - ROOM_ABOVE_TERMINAL);
+  return Math.round(Math.min(Math.max(height, TERMINAL_MIN_HEIGHT), tallest));
 }
 
 /**
@@ -42,25 +65,28 @@ export interface PanelsHandle {
  */
 export function usePanels(active: boolean): PanelsHandle {
   const [panels, setPanels] = useState<Panels>({ files: false, terminal: false, mentor: false });
+  const [terminalHeight, setHeight] = useState(TERMINAL_HEIGHT);
 
   useEffect(() => {
     const style = document.getElementById(WINDOW_ID)?.style;
     if (!style) return;
     style.setProperty("--lw", active && panels.files ? FILES_WIDTH : NONE);
     style.setProperty("--rw", active && panels.mentor ? MENTOR_WIDTH : NONE);
-    style.setProperty("--bw", active && panels.terminal ? TERMINAL_HEIGHT : NONE);
-  }, [active, panels]);
+    style.setProperty("--bw", active && panels.terminal ? `${terminalHeight}px` : NONE);
+    style.setProperty("--term-h", `${terminalHeight}px`);
+  }, [active, panels, terminalHeight]);
 
   // Leave the window as we found it if the screen ever goes away.
   useEffect(
     () => () => {
       const style = document.getElementById(WINDOW_ID)?.style;
-      for (const name of ["--lw", "--rw", "--bw"]) style?.removeProperty(name);
+      for (const name of ["--lw", "--rw", "--bw", "--term-h"]) style?.removeProperty(name);
     },
     [],
   );
 
   const toggle = useCallback((name: PanelName) => setPanels((now) => ({ ...now, [name]: !now[name] })), []);
   const set = useCallback((name: PanelName, open: boolean) => setPanels((now) => ({ ...now, [name]: open })), []);
-  return { panels, toggle, set };
+  const setTerminalHeight = useCallback((height: number) => setHeight(clampTerminalHeight(height, window.innerHeight)), []);
+  return { panels, toggle, set, terminalHeight, setTerminalHeight };
 }

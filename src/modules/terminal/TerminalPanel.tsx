@@ -46,6 +46,8 @@ export interface TerminalPanelProps {
  * step with the tokens. Background is --surface (the panel), text and cursor --ink, and the
  * ANSI colours map to --err, --ok, --warn and --accent-fg so `pytest` output uses the design's
  * red and green. "white" maps to --sub in light mode, or it would vanish on the white panel.
+ * The scrollbar uses --line2 (and --faint while hovered or dragged), like the app's other quiet
+ * scrollbars, instead of xterm.js's default grey slab.
  */
 const THEMES = {
   light: {
@@ -55,6 +57,7 @@ const THEMES = {
     magenta: "#8a4fb0", cyan: "#1f7a8c", white: "#5e5d58",
     brightBlack: "#8d8c86", brightRed: "#c0352b", brightGreen: "#2f7d4f", brightYellow: "#a5600f",
     brightBlue: "#2a44e0", brightMagenta: "#8a4fb0", brightCyan: "#1f7a8c", brightWhite: "#1c1b19",
+    scrollbarSliderBackground: "#d6d5cf", scrollbarSliderHoverBackground: "#b9b8b2", scrollbarSliderActiveBackground: "#b9b8b2",
   },
   dark: {
     background: "#1e1e1c", foreground: "#ecebe6", cursor: "#ecebe6", cursorAccent: "#1e1e1c",
@@ -63,6 +66,7 @@ const THEMES = {
     magenta: "#c99ee8", cyan: "#7fc8d6", white: "#ecebe6",
     brightBlack: "#77766f", brightRed: "#ff7a6e", brightGreen: "#6cc48f", brightYellow: "#e0a458",
     brightBlue: "#8c9eff", brightMagenta: "#c99ee8", brightCyan: "#7fc8d6", brightWhite: "#ffffff",
+    scrollbarSliderBackground: "#3a3a36", scrollbarSliderHoverBackground: "#4a4945", scrollbarSliderActiveBackground: "#4a4945",
   },
 };
 
@@ -77,6 +81,9 @@ const FONT_SIZE = 12.5;
  * is about 16.5 px tall, so 1.2 gives the mockup's 20 px lines.
  */
 const LINE_HEIGHT = 1.2;
+
+/** The mockup's caret (`.caret`): a 2 px bar, not xterm.js's default full block. */
+const CURSOR_WIDTH = 2;
 
 /** Below this height (in pixels) the panel is collapsed, and we must not shrink the shell to 0 rows. */
 const MIN_FIT_HEIGHT = 30;
@@ -111,6 +118,8 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal }
       fontSize: FONT_SIZE,
       lineHeight: LINE_HEIGHT,
       cursorBlink: true,
+      cursorStyle: "bar",
+      cursorWidth: CURSOR_WIDTH,
       theme: THEMES[theme],
     });
     // FitAddon works out how many columns and rows fit in the panel.

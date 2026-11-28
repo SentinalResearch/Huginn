@@ -25,3 +25,32 @@
 
 /* Buttons with nothing to do (Run file with no runnable file open). */
 .term .tib:disabled { opacity: .4; cursor: default; background: none; }
+
+/* The draggable top edge (ResizeEdge.tsx). A 6 px strip along the panel's top (the panel clips
+   anything outside it, so the strip cannot reach above the border); on hover (after a short pause, like macOS split views) or while
+   dragging, the border turns into a 2 px accent line so the person sees what they grabbed. */
+.term .tresize {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 6px;
+  cursor: row-resize;
+}
+.term .tresize::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: transparent;
+  transition: background 0.15s 0s;
+}
+.term .tresize:hover::after { background: var(--accent); transition-delay: 0.3s; }
+html.resizing-terminal .term .tresize::after { background: var(--accent); transition: none; }
+
+/* Rows that open their test or problem line (CheckPanes.tsx) show the pointer, like links. */
+.tlist li[data-open] { cursor: pointer; }
+.tlist li[data-open]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
