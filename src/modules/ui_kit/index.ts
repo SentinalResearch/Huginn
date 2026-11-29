@@ -4,3 +4,22 @@
  */
 export { ProgressBar } from "./ProgressBar";
 export type { ProgressBarProps } from "./ProgressBar";
+export { SplitView } from "./SplitView";
+export type { SplitViewProps } from "./SplitView";
+export { trackPaneDrag } from "./paneDrag";
+export type { PaneDragHandlers, PaneDropTarget } from "./paneDrag";
+export {
+  MIN_SHARE,
+  dropSideAt,
+  hasLeaf,
+  isLayoutNode,
+  layoutDividers,
+  leafIds,
+  leafRects,
+  moveLeaf,
+  removeLeaf,
+  resizeSplit,
+  singleLeaf,
+  splitLeaf,
+} from "./splitLayout";
+export type { DropSide, LayoutDivider, LayoutLeaf, LayoutNode, LayoutRect, LayoutSplit, LeafRect, SplitDirection } from "./splitLayout";

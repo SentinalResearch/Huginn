@@ -20,3 +20,7 @@ export { useEditorSettings } from "./useEditorSettings";
 export type { EditorSettingsHandle } from "./useEditorSettings";
 export { DEFAULT_EDITOR_SETTINGS, FONT_SIZES, TAB_SIZES, ZOOMS, loadEditorSettings, nextZoom, saveEditorSettings } from "./editorSettings";
 export type { EditorSettings } from "./editorSettings";
+export { EMPTY_EDITOR_GROUPS, editorGroupsReducer, focusedGroup, groupsShowing, openPaths, restoreGroups } from "./editorGroups";
+export type { EditorGroup, EditorGroupsAction, EditorGroupsState } from "./editorGroups";
+export { EMPTY_HISTORY, JUMP_LINES, canGoBack, canGoForward, forgetFile, recordPlace, stepHistory } from "./navigationHistory";
+export type { CodePlace, NavigationHistory } from "./navigationHistory";

@@ -8,6 +8,9 @@ everywhere.
 Model loading and streamed answers show progress in the Models screen and in the Mentor chat.
 Rather than each module drawing its own bar, they share this one.
 
+Split panes are shared the same way: the Code screen lays out editor groups (files side by
+side) and the terminal module lays out several shells with the same layout, dividers and drag.
+
 ## Public interface
 
 From `src/modules/ui_kit` (index.ts):
@@ -15,10 +18,15 @@ From `src/modules/ui_kit` (index.ts):
 | Name | What it does |
 | --- | --- |
 | `ProgressBar` | Props: `value` (0 to 1, or `null` for an animated "end unknown" bar), optional `label`, optional `tone` (`clay` or `sage`). |
+| `SplitView` | Draws a split layout: each pane in its rectangle and a draggable 1 px divider between neighbours. Props: `name` (the view's name, for drags), `layout`, `renderPane(id)`, `onResize(splitId, index, boundary, minShare)`, optional `dropTarget` (highlights where a drag would land), `paneClassName(id)`, `minPanePx` (default 160), `className`. Every pane is a direct child keyed by its id, so moving a pane never remounts it (a shell keeps running). |
+| `splitLayout.ts` functions | The layout as plain data, all pure: `singleLeaf`, `splitLeaf(layout, target, newId, side)`, `removeLeaf`, `moveLeaf`, `resizeSplit`, `leafIds`, `hasLeaf`, `leafRects`, `layoutDividers`, `dropSideAt(x, y)`, `isLayoutNode` (checks a saved layout). Types `LayoutNode`, `DropSide` (`left`, `right`, `top`, `bottom`, `center`). |
+| `trackPaneDrag(press, view, handlers)` | Turns a press into a drag onto panes of a SplitView (after 4 px of movement, so a click stays a click). Reports `onHover(target)` for the highlight and `onDrop(target)`; optional `sidesFor(paneId)` limits where a drop may land. Uses pointer events, not HTML drag and drop, which is unreliable inside the Tauri window. |
 
 ## Depends on
 
-React only. Styles are in `src/App.css` under `.progress`.
+React only. Styles are in `src/styles/app.css`: `.progress`, and `.splitview`, `.splitpane`,
+`.splitdivider`, `.splitdrop` for split panes (`html.resizing-panes` and `html.dragging-pane`
+while dragging).
 
 ## Data it owns
 
@@ -32,6 +40,18 @@ import { ProgressBar } from "../ui_kit";
 <ProgressBar value={null} label="Loading qwen3.8-27b… 8 s" />
 <ProgressBar value={0.4} label="Writing… 30 tokens/s" />
 ```
+
+```tsx
+import { SplitView, singleLeaf, splitLeaf, resizeSplit } from "../ui_kit";
+
+const [layout, setLayout] = useState(splitLeaf(singleLeaf("a"), "a", "b", "right"));
+<SplitView name="demo" layout={layout} renderPane={(id) => <p>pane {id}</p>}
+  onResize={(split, index, at, min) => setLayout((now) => resizeSplit(now, split, index, at, min))} />
+```
+
+## Tests
+
+`splitLayout.test.ts` shows every layout change.
 
 ## Rules for adding here
 

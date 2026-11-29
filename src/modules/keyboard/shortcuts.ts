@@ -41,7 +41,7 @@ export const CODE_ACTIONS: ActionShortcut[] = [
 export interface FixedShortcut {
   label: string;
   keys: string;
-  /** Where it works: "Everywhere" or "In the editor". */
+  /** Where it works: "Everywhere", "Code screen" or "In the editor". */
   where: string;
   combo?: KeyCombo;
 }
@@ -55,6 +55,8 @@ export const FIXED_SHORTCUTS: FixedShortcut[] = [
   { label: "Open a project", keys: "⌘O", where: "Everywhere", combo: combo("o") },
   { label: "Zoom in, out, back to 100 %", keys: "⌘=  ⌘-  ⌘0", where: "Everywhere", combo: combo("=") },
   { label: "Close a panel or sheet", keys: "Esc", where: "Everywhere" },
+  { label: "Split the editor", keys: "⌘\\", where: "Code screen", combo: combo("\\") },
+  { label: "Back, forward (or a mouse's side buttons)", keys: "⌃-  ⌃⇧-", where: "Code screen" },
   { label: "Accept ghost text", keys: "Tab", where: "In the editor" },
   { label: "Find and replace in the file", keys: "⌘F  ⌥⌘F", where: "In the editor", combo: combo("f") },
   { label: "Format the file with Ruff", keys: "⌥⇧F", where: "In the editor" },

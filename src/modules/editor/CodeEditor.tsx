@@ -29,6 +29,10 @@ export interface RevealRequest {
   path: string;
   /** 1-based line number. */
   line: number;
+  /** Optional 1-based column for the cursor; 1 when missing. */
+  column?: number;
+  /** Optional: false skips the yellow flash (Back and Forward only move the cursor). */
+  flash?: boolean;
   id: number;
 }
 
@@ -55,6 +59,10 @@ export interface CodeEditorProps {
   reveal?: RevealRequest | null;
   /** Font size, tab size and word wrap (editorSettings.ts); the defaults when missing. */
   settings?: EditorSettings;
+  /** Optional: the person clicked or tabbed into this editor; gets the cursor's line and column. */
+  onFocus?: (line: number, column: number) => void;
+  /** Optional: false keeps the keyboard where it is when the editor appears (default true). */
+  focusOnMount?: boolean;
 }
 
 /** Wait this long after typing stops before recomputing gutter marks (ms). */
@@ -107,7 +115,7 @@ function optionsFor(settings: EditorSettings): monaco.editor.IStandaloneEditorCo
 }
 
 /** Shows one file in Monaco. */
-export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme, baseText, reveal, settings = DEFAULT_EDITOR_SETTINGS }: CodeEditorProps) {
+export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme, baseText, reveal, settings = DEFAULT_EDITOR_SETTINGS, onFocus, focusOnMount = true }: CodeEditorProps) {
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   // Monaco mounts a moment after the first render; effects below wait for it through this flag.
   const [mounted, setMounted] = useState(false);
@@ -115,12 +123,15 @@ export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme
   // always call the newest callbacks, instead of the versions from the first render.
   const onSaveRef = useRef(onSave);
   const onCursorRef = useRef(onCursorChange);
+  const onFocusRef = useRef(onFocus);
   useEffect(() => {
     onSaveRef.current = onSave;
     onCursorRef.current = onCursorChange;
-  }, [onSave, onCursorChange]);
+    onFocusRef.current = onFocus;
+  }, [onSave, onCursorChange, onFocus]);
 
   useGutterMarks(editorRef, mounted, path, text, baseText ?? null);
+  useReportCursorOnSwitch(editorRef, mounted, path, onCursorRef);
   useReveal(editorRef, mounted, path, reveal ?? null);
 
   const handleMount: OnMount = (editor) => {
@@ -129,7 +140,11 @@ export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme
     // keystroke, React may not have re-rendered yet and its copy would miss that keystroke.
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => onSaveRef.current(editor.getValue()));
     editor.onDidChangeCursorPosition((event) => onCursorRef.current?.(event.position.lineNumber, event.position.column));
-    editor.focus();
+    editor.onDidFocusEditorText(() => {
+      const position = editor.getPosition();
+      onFocusRef.current?.(position?.lineNumber ?? 1, position?.column ?? 1);
+    });
+    if (focusOnMount) editor.focus();
     setMounted(true);
   };
 
@@ -142,6 +157,10 @@ export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme
       onChange={(value) => onChange(value ?? "")}
       onMount={handleMount}
       options={optionsFor(settings)}
+      // Two editor groups can show one file (one Monaco model). Without this, closing one
+      // group would dispose the model the other still shows. Closed files' models are
+      // disposed by the Code screen instead (useOpenFiles.ts, useDisposeClosedModels).
+      keepCurrentModel
     />
   );
 }
@@ -172,6 +191,18 @@ function useGutterMarks(editorRef: EditorRef, mounted: boolean, path: string, te
   }, [editorRef, mounted, path, text, baseText]);
 }
 
+/**
+ * Reports the cursor once the editor shows another file. Monaco does not always send a cursor
+ * event when it swaps files, and the footer and the Back history need to know where the
+ * cursor is in the file now in front.
+ */
+function useReportCursorOnSwitch(editorRef: EditorRef, mounted: boolean, path: string, onCursorRef: RefObject<CodeEditorProps["onCursorChange"]>) {
+  useEffect(() => {
+    const position = editorRef.current?.getPosition();
+    if (position) onCursorRef.current?.(position.lineNumber, position.column);
+  }, [editorRef, mounted, path, onCursorRef]);
+}
+
 /** Scrolls to a requested line, puts the cursor there and highlights it for a moment. */
 function useReveal(editorRef: EditorRef, mounted: boolean, path: string, reveal: RevealRequest | null) {
   const doneRef = useRef<number | null>(null);
@@ -181,8 +212,9 @@ function useReveal(editorRef: EditorRef, mounted: boolean, path: string, reveal:
     doneRef.current = reveal.id;
     const line = Math.min(Math.max(reveal.line, 1), editor.getModel()?.getLineCount() ?? 1);
     editor.revealLineInCenter(line, monaco.editor.ScrollType.Smooth);
-    editor.setPosition({ lineNumber: line, column: 1 });
+    editor.setPosition({ lineNumber: line, column: Math.max(reveal.column ?? 1, 1) });
     editor.focus();
+    if (reveal.flash === false) return;
     const flash = editor.createDecorationsCollection([
       { range: new monaco.Range(line, 1, line, 1), options: { isWholeLine: true, className: "ed-flash" } },
     ]);

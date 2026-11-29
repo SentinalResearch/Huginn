@@ -3,9 +3,12 @@
  * `.sheet.term`), with Terminal, Tests and Problems tabs.
  *
  * - Terminal: the real shell (TerminalPanel.tsx), kept running while the panel is hidden.
+ *   "New terminal" starts another shell beside the one in use (⌥-click: underneath); shells
+ *   can be resized by their dividers and rearranged by dragging their titles (useShells.ts).
+ *   Run file, Stop, Clear and the Mentor's reading go to the shell in use.
  * - Tests and Problems: what the `checks` module found (CheckPanes.tsx); a row opens its
  *   test or the problem's line.
- * - Icon actions: run file, run tests, new terminal (a fresh shell), clear, close.
+ * - Icon actions: run file, run tests, new terminal (another shell), clear, close.
  * - After a failing test run, a "Mentor read this run: …" line from the Mentor model
  *   (useRunReading.ts), with "Ask →" to open the Mentor about it.
  *
@@ -13,7 +16,8 @@
  *
  * The Code screen places it and owns whether it is open and how tall it is.
  */
-import { useEffect, useState } from "react";
+import { PointerEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { PaneDropTarget, SplitView, trackPaneDrag } from "../ui_kit";
 import type { ChecksState } from "../checks";
 import type { ModelSettingsHandle } from "../model_settings";
 import { shellName } from "./api";
@@ -22,6 +26,7 @@ import { ResizeEdge } from "./ResizeEdge";
 import { problemsTabCount, sessionLabel, TabCount, testsTabCount } from "./sheetText";
 import { TerminalCommand, TerminalPanel } from "./TerminalPanel";
 import { useRunReading } from "./useRunReading";
+import { ShellsHandle, useShells } from "./useShells";
 import "./terminalSheet.css";
 
 /** What the panel needs from the Code screen. */
@@ -71,6 +76,9 @@ type Tab = "sh" | "tests" | "probs";
 /** The tab names callers use in `tabSignal`, as the mockup's `data-t` names. */
 const TAB_FOR_SIGNAL: Record<"terminal" | "tests" | "problems", Tab> = { terminal: "sh", tests: "tests", problems: "probs" };
 
+/** The SplitView name of the shells (keeps a dragged shell title off the editor's panes). */
+const SHELL_VIEW = "terminal";
+
 /** The macOS default shell, shown until Rust says which shell it starts. */
 const DEFAULT_SHELL_NAME = "zsh";
 
@@ -79,9 +87,11 @@ export function TerminalSheet(props: TerminalSheetProps) {
   const { cwd, startCommand, theme, open, onClose, command, checks, onAskMentor, onRunFile, models, tabSignal } = props;
   const { height, onResize, onResetHeight } = props;
   const [tab, setTab] = useState<Tab>("sh");
-  // A new key gives TerminalPanel a fresh mount: the old shell stops and a new one starts.
-  const [sessionKey, setSessionKey] = useState(0);
-  const [clearSignal, setClearSignal] = useState(0);
+  const shells = useShells();
+  // Clear presses per shell: a shell clears its screen when its own count goes up.
+  const [clears, setClears] = useState<Record<string, number>>({});
+  const routed = useRoutedCommand(command, shells.state.focusedId);
+  const registerReader = useFocusedReader(props.onReader, shells.state.focusedId);
   const shell = useShellName();
   const reading = useRunReading(checks.tests, models);
 
@@ -124,10 +134,23 @@ export function TerminalSheet(props: TerminalSheetProps) {
           <button className="tib" title="Run tests (⌘U)" aria-label="Run tests" disabled={checks.running} onClick={runTests}>
             <svg viewBox="0 0 16 16"><path d="M6 2.5h4M7 2.5v4l-3.5 6a1 1 0 0 0 .9 1.5h7.2a1 1 0 0 0 .9-1.5L9 6.5v-4" /></svg>
           </button>
-          <button className="tib" title="New terminal" aria-label="New terminal" onClick={() => { setTab("sh"); setSessionKey((n) => n + 1); }}>
+          <button
+            className="tib"
+            title="New terminal, beside this one · ⌥-click: underneath"
+            aria-label="New terminal"
+            onClick={(event) => {
+              setTab("sh");
+              shells.addShell(event.altKey ? "bottom" : "right");
+            }}
+          >
             <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9" /></svg>
           </button>
-          <button className="tib" title="Clear" aria-label="Clear" onClick={() => setClearSignal((n) => n + 1)}>
+          <button
+            className="tib"
+            title="Clear"
+            aria-label="Clear"
+            onClick={() => setClears((now) => ({ ...now, [shells.state.focusedId]: (now[shells.state.focusedId] ?? 0) + 1 }))}
+          >
             <svg viewBox="0 0 16 16"><path d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8h5l.5-8" /></svg>
           </button>
           <i className="tsep" />
@@ -137,7 +160,20 @@ export function TerminalSheet(props: TerminalSheetProps) {
         </div>
       </div>
       <div className={`tpane tshell${tab === "sh" ? " on" : ""}`} data-t="sh" role="tabpanel">
-        <TerminalPanel key={sessionKey} cwd={cwd} startCommand={startCommand} theme={theme} command={command} clearSignal={clearSignal} onReader={props.onReader} />
+        <ShellPanes
+          shells={shells}
+          shellName={shell}
+          render={(id) => (
+            <TerminalPanel
+              cwd={cwd}
+              startCommand={startCommand}
+              theme={theme}
+              command={routed?.shellId === id ? routed.command : null}
+              clearSignal={clears[id]}
+              onReader={(read) => registerReader(id, read)}
+            />
+          )}
+        />
       </div>
       <div className={`tpane${tab === "tests" ? " on" : ""}`} data-t="tests" role="tabpanel">
         <TestsPane checks={checks} onRunTests={runTests} onOpen={props.onOpenTest} onInstall={install} />
@@ -154,6 +190,89 @@ export function TerminalSheet(props: TerminalSheetProps) {
       )}
     </section>
   );
+}
+
+/**
+ * The shells, laid out by ui_kit's SplitView. With more than one, each gets a small title
+ * ("zsh 2  ×") that can be dragged onto another shell's side to rearrange them; the shell in
+ * use has its title in ink. A press anywhere in a shell makes it the one in use.
+ */
+function ShellPanes(props: { shells: ShellsHandle; shellName: string; render: (id: string) => ReactNode }) {
+  const { shells, shellName, render } = props;
+  const [dropTarget, setDropTarget] = useState<PaneDropTarget | null>(null);
+  const several = shells.ids.length > 1;
+  const startDrag = (id: string, event: PointerEvent<HTMLDivElement>) =>
+    trackPaneDrag(event.nativeEvent, SHELL_VIEW, {
+      onHover: setDropTarget,
+      onDrop: (target) => target && shells.moveShell(id, target.paneId, target.side),
+      // Dropping a shell into another shell means nothing: only its sides.
+      sidesFor: () => ["left", "right", "top", "bottom"],
+    });
+  return (
+    <SplitView
+      name={SHELL_VIEW}
+      layout={shells.state.layout}
+      onResize={shells.resizeShells}
+      dropTarget={dropTarget}
+      minPanePx={120}
+      paneClassName={(id) => (several && id === shells.state.focusedId ? "tshellpane focused" : "tshellpane")}
+      renderPane={(id) => (
+        <div className="tshellbox" onPointerDownCapture={() => shells.focusShell(id)}>
+          {several && (
+            <div className="tshelltitle" title="Drag to move this terminal" onPointerDown={(event) => startDrag(id, event)}>
+              <span>
+                {shellName} {shells.numberOf(id)}
+              </span>
+              <button
+                title="Close this terminal"
+                aria-label={`Close terminal ${shells.numberOf(id)}`}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => shells.closeShell(id)}
+              >
+                ×
+              </button>
+            </div>
+          )}
+          {render(id)}
+        </div>
+      )}
+    />
+  );
+}
+
+/**
+ * Sends each new command (Run file, Stop, cd) to the shell in use when it arrives, and keeps
+ * it there: a shell focused later must not run an old command again.
+ */
+function useRoutedCommand(command: TerminalCommand | null, focusedId: string) {
+  const [routed, setRouted] = useState<{ shellId: string; command: TerminalCommand } | null>(null);
+  const focusedRef = useRef(focusedId);
+  focusedRef.current = focusedId;
+  useEffect(() => {
+    if (command) setRouted({ shellId: focusedRef.current, command });
+  }, [command]);
+  return routed;
+}
+
+/**
+ * Gives the Code screen one reader that always reads the shell in use, so the Mentor sees the
+ * run the person is looking at. Returns the function each shell hands its own reader to
+ * (TerminalPanel's `onReader`), or null when the shell goes.
+ */
+function useFocusedReader(onReader: TerminalSheetProps["onReader"], focusedId: string) {
+  // Each shell's reader of its newest lines, by shell id.
+  const readers = useRef(new Map<string, () => string[]>());
+  const focusedRef = useRef(focusedId);
+  focusedRef.current = focusedId;
+  const read = useCallback(() => readers.current.get(focusedRef.current)?.() ?? [], []);
+  useEffect(() => {
+    onReader?.(read);
+    return () => onReader?.(null);
+  }, [onReader, read]);
+  return useCallback((id: string, reader: (() => string[]) | null) => {
+    if (reader) readers.current.set(id, reader);
+    else readers.current.delete(id);
+  }, []);
 }
 
 /** One tab button, with its count when there is one (red when it is bad news). */
