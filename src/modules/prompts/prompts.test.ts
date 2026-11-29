@@ -57,6 +57,8 @@ describe("mentor extras", () => {
     for (const prompt of [mentorSystemPrompt(null, { mode: "build" }), mentorSystemPrompt(null)]) {
       expect(prompt).toContain("Answer directly");
       expect(prompt).toContain("name the exact function or module");
+      // The file is shown numbered ("9| def save"); answers must not copy those marks into code.
+      expect(prompt).toContain("never put line numbers or `|` marks inside a code block");
       expect(prompt).not.toContain("never write the finished code");
     }
   });

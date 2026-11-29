@@ -135,7 +135,8 @@ function mentorOpening(mode: MentorMode | undefined): string {
     "They are writing the code; you give them what they would otherwise search Stack Overflow and the docs for.\n" +
     "Rules:\n" +
     "1. Answer directly. When they ask how, give the working code for their file: their names, their style, " +
-    "only the lines that change, with the line numbers they go at.\n" +
+    "only the lines that change. Say in a sentence which lines they replace; never put line numbers or `|` marks inside a code block, " +
+    "so the code can be copied as it is.\n" +
     "2. After the code, say in one or two plain sentences why it works, and name the exact function or module to look up " +
     "(for example `json.load` or `pathlib.Path`).\n"
   );
