@@ -14,7 +14,7 @@
  *
  * This file only wires the parts together; each part has its own file in this folder:
  * usePanels (room for panels), useOpenFiles (tabs, save, apply), useProjectStatus (git and
- * Python), useMentorNote (pip, note, nudge), useCodeKeys (shortcuts), CodeArea (tabs, editor,
+ * Python), usePythonSmarts (basedpyright, from the language_server module), useMentorNote (pip, note, nudge), useCodeKeys (shortcuts), CodeArea (tabs, editor,
  * nudge), HeaderControls, StatusFooter, FilesPanel, useCodeRequest (links from other screens). The Terminal, Mentor, Commit, quick
  * open and Find in files panels come from their modules.
  *
@@ -31,6 +31,7 @@ import { CommitSheet, gitHeadText, markerFor } from "../../modules/git";
 import { TerminalCommand, TerminalSheet, shellQuote } from "../../modules/terminal";
 import { FeedStorage, MentorSheet } from "../../modules/mentor_chat";
 import { recentOutput } from "../../modules/run_records";
+import { usePythonSmarts } from "../../modules/language_server";
 import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import type { CodeContext } from "../../modules/prompts";
 import { TERMINAL_HEIGHT, usePanels } from "./usePanels";
@@ -97,6 +98,14 @@ function ProjectCode(props: ProjectCodeProps) {
   // Each refresh (files changed on disk, window focus, a save) also catches open tabs up.
   const { syncWithDisk } = files;
   useEffect(() => void syncWithDisk(), [status.treeSignal, syncWithDisk]);
+  // Hover, completions, go to definition, rename, type errors: basedpyright (language_server).
+  const smarts = usePythonSmarts(root, {
+    openLocation: (path, line) => void files.revealLine(path, line),
+    editOtherFile: async (path, change) => {
+      await files.replaceInFiles([path], change);
+      void status.refresh();
+    },
+  });
   // Reopen the tabs and panels as they were left (session store).
   useSavedTabs(root, files, panelsHandle);
   const note = useMentorNote(panels.mentor);
@@ -322,6 +331,7 @@ function ProjectCode(props: ProjectCodeProps) {
         cursor={current ? cursor : null}
         mode={plan?.mode ?? null}
         error={files.error}
+        smartsNote={smarts.state === "off" ? smarts.note : null}
       />
       <div className={`scrim${active && (quickOpen || commitOpen || findOpen) ? " on" : ""}`} id="scrim" onClick={closeSheets} />
       <QuickOpen

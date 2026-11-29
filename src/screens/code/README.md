@@ -43,6 +43,14 @@ call: a file git calls unchanged *is* its committed text; a file git does not tr
 none (all lines new). Files already modified when opened get no marks until the git module can
 return a file's text at HEAD.
 
+## Python smarts
+
+`usePythonSmarts` (language_server module) runs basedpyright for the project: hover, completions,
+parameter hints, go to definition (F12 or ⌘-click; another file opens in its tab), rename (F2;
+other files change through `replaceInFiles`, like Replace all), go to symbol (⌘⇧O) and type
+errors as squiggles. When basedpyright is not installed the footer shows "No Python smarts",
+with how to install it in its tooltip.
+
 ## Find in files
 
 ⌘⇧F (or "Find in files" in quick open) opens the files module's `FindInFiles` sheet. Open tabs

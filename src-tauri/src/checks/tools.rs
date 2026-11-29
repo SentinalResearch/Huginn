@@ -42,9 +42,17 @@ pub fn find_python(root: &Path) -> Python {
 /// Finds Ruff: the project's `.venv` first (the version the project pinned), then the folder of
 /// the chosen Python, then the search path. `None` when Ruff is not installed anywhere.
 pub fn find_ruff(root: &Path, python: &Python) -> Option<PathBuf> {
-    let next_to_python = python.path.parent().map(|bin| bin.join("ruff"));
-    let candidates = [Some(root.join(".venv/bin/ruff")), next_to_python];
-    candidates.into_iter().flatten().find(|path| path.is_file()).or_else(|| find_on_search_path("ruff"))
+    find_project_tool(root, python, "ruff")
+}
+
+/// Finds a Python tool's program by name (`ruff`, `basedpyright-langserver`), in the same order
+/// as `find_ruff`: the project's `.venv/bin`, the chosen Python's folder, then the search path
+/// (with ~/.local/bin, where `uv tool install` puts programs). `None` when it is not installed.
+/// Also used by the `language_server` module to find basedpyright.
+pub fn find_project_tool(root: &Path, python: &Python, program: &str) -> Option<PathBuf> {
+    let next_to_python = python.path.parent().map(|bin| bin.join(program));
+    let candidates = [Some(root.join(".venv/bin").join(program)), next_to_python];
+    candidates.into_iter().flatten().find(|path| path.is_file()).or_else(|| find_on_search_path(program))
 }
 
 /// Reads the `python` entry of `.learneditor.json`. A relative path counts from the project.
