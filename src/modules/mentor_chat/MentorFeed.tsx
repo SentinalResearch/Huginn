@@ -7,6 +7,7 @@
  * MentorSheet.tsx puts it in the sheet; MentorPanel.tsx shows it without one.
  */
 import { useEffect, useRef, useState } from "react";
+import { isLearning } from "../project_space";
 import { Composer } from "./Composer";
 import { MAX_MENTIONS, attachmentBlock, mentionedPaths, parseCommand } from "./composerTokens";
 import { baseName } from "./context";
@@ -188,9 +189,9 @@ function FeedEntry(entry: { item: FeedItem; now: number; visible: boolean; lates
     case "idea": {
       const { idea } = item;
       const { onReveal } = props;
-      // Learning mode: no Apply. The person rewrites it themselves ("I'll rewrite it"), so they
+      // Learn mode: no Apply. The person rewrites it themselves ("I'll rewrite it"), so they
       // write and understand every line; the diff still shows what the other way looks like.
-      const onApply = props.plan?.learningMode ? undefined : props.onApply;
+      const onApply = isLearning(props.plan) ? undefined : props.onApply;
       const done = () => actions.ideas.dismiss(item.id);
       return (
         <IdeaCard

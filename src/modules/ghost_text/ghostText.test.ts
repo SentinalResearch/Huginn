@@ -25,16 +25,16 @@ describe("fimSuffix", () => {
 });
 
 describe("effectiveLevel", () => {
-  it("turns Full line into Hint in learning mode", () => {
+  it("turns Full line into Hint in Learn mode", () => {
     expect(effectiveLevel("line", true)).toBe("hint");
   });
 
-  it("keeps Hint and Off as chosen in learning mode", () => {
+  it("keeps Hint and Off as chosen in Learn mode", () => {
     expect(effectiveLevel("hint", true)).toBe("hint");
     expect(effectiveLevel("off", true)).toBe("off");
   });
 
-  it("keeps the chosen level outside learning mode", () => {
+  it("keeps the chosen level in Build mode", () => {
     expect(effectiveLevel("line", false)).toBe("line");
   });
 });

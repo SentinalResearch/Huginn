@@ -1,12 +1,13 @@
 /**
  * Code screen: the thin bar along the bottom of the window (mockup `footer.sbar#sbar`):
  *
- *   [Files] [Terminal 1 failed]                main  Python 3.12 (.venv)  Ln 16, Col 17  UTF-8  Learning mode
+ *   [Files] [Terminal 1 failed]                main  Python 3.12 (.venv)  Ln 16, Col 17  UTF-8  Build mode
  *
  * The left buttons open and close the Files and Terminal panels (⌘B, ⌘`). The right side is
  * quiet status. Shown only while the Code screen is showing (`.sbar.on`). Display only: the
  * screen passes everything in.
  */
+import type { ProjectMode } from "../../modules/project_space";
 
 /** What the footer shows. */
 export interface StatusFooterProps {
@@ -24,7 +25,8 @@ export interface StatusFooterProps {
   interpreter: string;
   /** Cursor position (1-based), or null when no file is open. */
   cursor: { line: number; column: number } | null;
-  learningMode: boolean;
+  /** The project's mode, shown at the right end ("Build mode", "Learn mode"); null without a plan. */
+  mode: ProjectMode | null;
   /** A short problem to mention (a file could not be saved), or null. */
   error: string | null;
 }
@@ -61,7 +63,7 @@ export function StatusFooter(props: StatusFooterProps) {
         </span>
       )}
       <span>UTF-8</span>
-      {props.learningMode && <span className="lm">Learning mode</span>}
+      {props.mode && <span className="lm">{props.mode === "learn" ? "Learn mode" : "Build mode"}</span>}
     </footer>
   );
 }

@@ -21,7 +21,7 @@ panels docked around it, a footer bar, quick open, and the screen's controls in 
 | `useCodeKeys.ts` | ⌘B ⌘` ⌘J ⌘P ⌘R ⌘U ⌘S and Esc, in the capture phase so Monaco doesn't eat them. |
 | `CodeArea.tsx` | The view: file tabs with crumbs, the editor, the nudge. |
 | `HeaderControls.tsx` | Run, tests "passed/total", Mentor icon, portalled into the header's `HEADER_CODE_SLOT`. |
-| `StatusFooter.tsx` | `#sbar`: Files and Terminal toggles, branch, Python, Ln/Col, UTF-8, Learning mode. |
+| `StatusFooter.tsx` | `#sbar`: Files and Terminal toggles, branch, Python, Ln/Col, UTF-8, and the project mode ("Build mode" or "Learn mode"). |
 | `FilesPanel.tsx` | `.sheet.ftree`: Folders / Milestones views, branch, and the git module's ChangesLine. |
 | `EmptyStates.tsx` | No project open; no file open. |
 | `codeScreen.css` | Only what the design stylesheet does not cover. |

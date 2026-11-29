@@ -3,8 +3,9 @@
  *
  * When the person asks for a hint (the composer's Hint button, or "Get a hint" under a failing
  * test run), the Mentor model writes four graded hints in one call: nudge, concept, example,
- * fix (in learning mode the fix is said in words, not code). Only the first shows; each "Next hint →" reveals one more, so the answer never comes
- * first. Thinking is turned off and the answer is JSON, held to HINT_LADDER_SCHEMA by JSON mode (read in hints.ts).
+ * fix. In Learn mode the fix is said in words, not code, and only the first hint shows; each
+ * "Next hint →" reveals one more, so the answer never comes first. In Build mode all four show
+ * at once, ending with the fix in code. Thinking is turned off and the answer is JSON, held to HINT_LADDER_SCHEMA by JSON mode (read in hints.ts).
  *
  * Uses model_settings (chat, choiceFor("mentor")) and prompts, through their index.
  */
@@ -13,6 +14,7 @@ import type { ChecksState } from "../checks";
 import type { ModelSettingsHandle } from "../model_settings";
 import { chat } from "../model_settings";
 import type { Plan } from "../project_space";
+import { isLearning } from "../project_space";
 import type { CodeContext } from "../prompts";
 import { HINT_LADDER_SCHEMA, hintLadderPrompt } from "../prompts";
 import { taskLine, terminalSummary } from "./context";
@@ -58,14 +60,16 @@ export function useHints({ models, feed, getContext, checks, plan }: HintsInput)
       const call = models.choiceFor("mentor");
       if (!call || busy) return;
       const item: HintItem = { id: newItemId(), at: Date.now(), kind: "hint", status: "loading", hints: [], shown: 0, error: "" };
+      const learning = isLearning(plan);
       add(item);
       setBusy(true);
-      const messages = hintLadderPrompt({ context: getContext(), terminal: terminalSummary(checks), task: taskLine(plan), question, learningMode: !!plan?.learningMode });
+      const messages = hintLadderPrompt({ context: getContext(), terminal: terminalSummary(checks), task: taskLine(plan), question, mode: plan?.mode });
       const options = { ...call.options, reasoningEffort: "none", maxTokens: HINT_MAX_TOKENS, temperature: HINT_TEMPERATURE, jsonSchema: HINT_LADDER_SCHEMA };
       const change = await chat(call.endpoint, call.model, messages, options)
         .then((reply) => {
           const hints = parseHints(reply.text);
-          return hints ? { status: "ready" as const, hints, shown: 1 } : { status: "failed" as const, error: "The model's hints didn't come out right. Try again." };
+          // Learn: one rung at a time, so the answer never comes first. Build: the whole ladder at once.
+          return hints ? { status: "ready" as const, hints, shown: learning ? 1 : hints.length } : { status: "failed" as const, error: "The model's hints didn't come out right. Try again." };
         })
         .catch((error) => ({ status: "failed" as const, error: `Couldn't get a hint: ${String(error)}` }));
       update(item.id, (old) => (old.kind === "hint" ? { ...old, ...change } : old));

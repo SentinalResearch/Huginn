@@ -36,8 +36,12 @@ answers are about your actual code. It is told to guide rather than write the so
   `.mstat` says "watching habits.py", or "thinking…" / "writing…" while the mentor works (the
   same goes to `onActivity` as "Mentor writing…"). **Stop** ends an answer early.
   `focusSignal` focuses the textarea.
-- **Learning mode** (on the plan): the Mentor is told never to write the finished code for the
-  task, even when asked; the hint ladder's last rung says what to change in words; idea cards
+- **The project's mode** (`plan.mode`, chosen on the Plan screen, switchable on the Project
+  page). **Build** (the default): the Mentor pairs like a senior engineer and answers directly
+  with working code fitted to the file, plus the function or module to look up; a hint shows
+  its whole ladder at once, ending with the fix in code; idea cards offer **Apply**.
+  **Learn**: the Mentor never writes the finished code for the task, even when asked; the hint
+  ladder shows one rung at a time and its last rung says what to change in words; idea cards
   have no **Apply** (the person rewrites it themselves).
 - **Another way**: after a save (`lastSaved.at` changes) of a Python file with at least 5 code
   lines, at most once a minute, never while another idea is showing and never while a test

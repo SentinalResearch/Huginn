@@ -67,7 +67,8 @@ export interface PlannerInput {
 
 /** Mentor lines, in the design's calm voice. Exported so the screen uses the same words. */
 export const LINES = {
-  opening: "Your folder is ready. Tell me **what you want to build**, in your own words. Who is it for, and what should it do on day one?",
+  opening:
+    "Your folder is ready. Below, pick **Build** to work at full speed with answers from your own code, or **Learn** to be guided step by step. Then tell me **what you want to build**: who is it for, and what should it do on day one?",
   revisit:
     "Here is your plan. Tell me what changed, for example \"we're tokenizing characters, not words\", and I'll update the milestones and tasks. Finished work stays finished.",
   noModel: "To plan together I need a Planner model. Pick one in **Models** (⌘,), then send your message again.",

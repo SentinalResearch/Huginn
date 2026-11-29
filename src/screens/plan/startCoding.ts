@@ -5,7 +5,7 @@
  * created (existing files are never touched), with a small, explained starting point written by
  * the Planner model (or the Completions model), or just a header comment (purpose and a TODO,
  * from project_space's `fileHeader`) if that fails. With "Starter files" off, nothing is created:
- * the person makes their files themselves, which is the point of learning mode.
+ * the person makes their files themselves (often what someone in Learn mode wants).
  *
  * Missing folders are fine: the `write_file` command creates them.
  *

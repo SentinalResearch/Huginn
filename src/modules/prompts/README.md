@@ -14,8 +14,8 @@ From `src/modules/prompts` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `mentorSystemPrompt(context, extras?)` | The Mentor's instructions plus the open file. Rule one: guide, don't take over; in learning mode (`extras.learningMode`) never write the finished code, even when asked. `extras` may also carry the task, test failures and recent terminal output. |
-| `hintLadderPrompt(request)` | Four graded hints as JSON. The last rung is said in words in learning mode; a fix must make the failing test pass. |
+| `mentorSystemPrompt(context, extras?)` | The Mentor's instructions plus the open file, in the project's mode (`extras.mode`). Build (default): a senior engineer pairing with the person, answering directly with working code fitted to their file and the function or module to look up. Learn: a tutor that never writes the finished code, even when asked. `extras` may also carry the task, test failures and recent terminal output. |
+| `hintLadderPrompt(request)` | Four graded hints as JSON. The last rung is said in words in Learn mode (`mode: "learn"`); a fix must make the failing test pass. |
 | `anotherWayPrompt(request)` | One better way to write lines just changed, as JSON. Never a bug fix; keeps every return. |
 | `planChatSystemPrompt`, `planJsonSystemPrompt`, `planJsonUserMessage` (planning.ts) | The Plan screen's spoken reply and its plan JSON. The JSON names a pytest test per task, keeps ids and finished tasks, and follows what the chat just said. |
 | `lineNotesPrompt(request)`, `CODE_MAP_PROMPTS_VERSION` (codeMap.ts) | The Map page's line notes: a one-sentence summary of a function and a short note per line worth explaining, as JSON with real file line numbers. Never fixes the code. |

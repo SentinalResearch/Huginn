@@ -30,6 +30,7 @@ import {
   PlanUnreadableError,
   applyPlanChange,
   currentMilestoneIndex,
+  isLearning,
   loadPlan,
   milestoneProgress,
   savePlan,
@@ -119,8 +120,8 @@ export default function App() {
       return choice;
     };
     const registration = registerGhostText(monaco, {
-      // Learning mode (on the plan) turns "Full line" into "Hint": the person writes the code.
-      getLevel: () => effectiveLevel(modelsRef.current.settings.helpLevel, !!planRef.current?.learningMode),
+      // Learn mode (on the plan) turns "Full line" into "Hint": the person writes the code.
+      getLevel: () => effectiveLevel(modelsRef.current.settings.helpLevel, isLearning(planRef.current)),
       complete: async (prefix, suffix) => {
         const { endpoint, model } = completions();
         return (await completeCode(endpoint, model, prefix, suffix, COMPLETION_TOKENS)).text;

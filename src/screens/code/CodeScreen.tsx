@@ -312,7 +312,7 @@ function ProjectCode(props: ProjectCodeProps) {
         pythonLabel={status.python.label}
         interpreter={status.python.interpreter}
         cursor={current ? cursor : null}
-        learningMode={!!plan?.learningMode}
+        mode={plan?.mode ?? null}
         error={files.error}
       />
       <div className={`scrim${active && (quickOpen || commitOpen) ? " on" : ""}`} id="scrim" onClick={closeSheets} />

@@ -37,7 +37,15 @@ describe("saving", () => {
   it("round-trips through JSON and fills missing fields", () => {
     const p = plan(milestone("a", ["todo"]));
     expect(parsePlan(JSON.stringify(p))).toEqual(p);
-    expect(parsePlan(JSON.stringify({ milestones: [] }))?.learningMode).toBe(true);
+    expect(parsePlan(JSON.stringify({ milestones: [] }))?.mode).toBe("build");
+  });
+
+  it("reads the mode of plans saved before version 2 from learningMode", () => {
+    const learning = parsePlan(JSON.stringify({ milestones: [], learningMode: true }));
+    expect(learning?.mode).toBe("learn");
+    expect(learning).not.toHaveProperty("learningMode");
+    expect(parsePlan(JSON.stringify({ milestones: [], learningMode: false }))?.mode).toBe("build");
+    expect(parsePlan(JSON.stringify({ milestones: [], mode: "learn", learningMode: false }))?.mode).toBe("learn");
   });
 
   it("rejects text that is not a plan", () => {

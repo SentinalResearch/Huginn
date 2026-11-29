@@ -21,8 +21,14 @@
  * 4: learning mode changes the Mentor (no finished fixes) and the hint ladder (the last rung
  *    says what to change in words); the hint "fix" must make the failing test pass; "Another
  *    way" never fixes bugs and keeps every return; the Mentor sees recent terminal output.
+ * 5: two modes. Build (the default): the Mentor is a senior engineer pairing with the person and
+ *    answers directly with working code fitted to their file, plus the method and docs to know.
+ *    Learn: the guiding tutor of version 4 (no finished code for the task).
  */
-export const PROMPTS_VERSION = 4;
+export const PROMPTS_VERSION = 5;
+
+/** The project's mode, the same values as project_space's ProjectMode (repeated to stay independent). */
+export type MentorMode = "build" | "learn";
 
 /**
  * A short reminder added to the end of the student's newest message before it goes to the
@@ -63,10 +69,11 @@ export interface MentorExtras {
    */
   terminalOutput?: string;
   /**
-   * The project's learning mode (on the plan). On: the Mentor never hands over finished code
-   * for the student's task, only hints, questions and tiny examples on other data.
+   * The project's mode (on the plan). "learn": the Mentor never hands over finished code for
+   * the task, only hints, questions and tiny examples on other data. "build" (or missing): it
+   * answers directly with working code.
    */
-  learningMode?: boolean;
+  mode?: MentorMode;
 }
 
 /** The most file text we send. Local models have small context windows; 12k characters is about 3k tokens. */
@@ -105,37 +112,48 @@ function extrasBlock(extras: MentorExtras | undefined): string {
 }
 
 /**
- * Rule 1 of the Mentor, which depends on learning mode. In learning mode the student asked to
- * learn by writing, so the Mentor must not write their solution even when asked; outside it,
- * the Mentor still guides first but may show a short fix when the student asks for one.
+ * Who the Mentor is and its first two rules, which depend on the mode.
+ *
+ * Build: a senior engineer pairing with the person. It hands over what they would otherwise
+ * dig out of Stack Overflow and the docs: the method that fits, the call that works, written in
+ * their own names and style, so they keep moving and still see why. Learn: a tutor; the person
+ * asked to learn by writing, so it must not write their solution even when asked.
  */
-function guideRule(learningMode: boolean | undefined): string {
-  if (learningMode) {
+function mentorOpening(mode: MentorMode | undefined): string {
+  if (mode === "learn") {
     return (
+      "You are a patient programming mentor inside a learning-first code editor. " +
+      "The student writes the code; you help them understand it and get unstuck.\n" +
+      "Rules:\n" +
       "1. The student is in learning mode: never write the finished code for their task or the fixed lines, " +
-      "even if they ask. Give a hint, a question, or a tiny example on different data, and point at the line to change.\n"
+      "even if they ask. Give a hint, a question, or a tiny example on different data, and point at the line to change.\n" +
+      "2. When you show code, keep it short and explain why it works in one or two plain sentences.\n"
     );
   }
-  return "1. Guide first. Prefer a hint, a question, or a small example over writing their whole solution.\n";
+  return (
+    "You are a senior engineer pairing with a developer inside their code editor. " +
+    "They are writing the code; you give them what they would otherwise search Stack Overflow and the docs for.\n" +
+    "Rules:\n" +
+    "1. Answer directly. When they ask how, give the working code for their file: their names, their style, " +
+    "only the lines that change, with the line numbers they go at.\n" +
+    "2. After the code, say in one or two plain sentences why it works, and name the exact function or module to look up " +
+    "(for example `json.load` or `pathlib.Path`).\n"
+  );
 }
 
 /**
- * The Mentor: a patient tutor who helps the person understand and write their own code.
- * The first rule matters most: guide, don't take over.
+ * The Mentor, in the project's mode: a pair-programming engineer (Build) or a tutor (Learn).
+ * Either way it reads the person's own file and answers about their code, never in general.
  *
  * @param context the open file, or null when none is open.
- * @param extras optional task, terminal lines and output ("Include terminal"), and learning mode.
+ * @param extras optional task, terminal lines and output ("Include terminal"), and the mode.
  */
 export function mentorSystemPrompt(context: CodeContext | null, extras?: MentorExtras): string {
   return (
-    "You are a patient programming mentor inside a learning-first code editor. " +
-    "The student writes the code; you help them understand it and get unstuck.\n" +
-    "Rules:\n" +
-    guideRule(extras?.learningMode) +
-    "2. When you show code, keep it short and explain why it works in one or two plain sentences.\n" +
-    "3. Name the concept involved (for example: dictionaries, loops, file I/O) so they can learn it.\n" +
+    mentorOpening(extras?.mode) +
+    "3. Name the concept involved (for example: dictionaries, loops, file I/O) so it sticks.\n" +
     "4. Be brief and friendly. Use Markdown, with code in ``` blocks. Wrap the one key idea in ==double equals== to highlight it.\n" +
-    "5. You can always see the student's current file below. Never ask them to paste or share their code: " +
+    "5. You can always see their current file below. Never ask them to paste or share their code: " +
     "when they ask you to check it, read the file below and check it yourself." +
     fileBlock(context) +
     extrasBlock(extras)
@@ -169,8 +187,8 @@ export interface HintRequest {
   task: string;
   /** What the student asked, if they typed something, else "". */
   question: string;
-  /** Learning mode: the last rung says what to change in words instead of giving the code. */
-  learningMode?: boolean;
+  /** "learn": the last rung says what to change in words instead of giving the code. */
+  mode?: MentorMode;
 }
 
 /** How many rungs the hint ladder has: nudge, concept, example, fix. */
@@ -182,8 +200,8 @@ export const HINT_STEPS = 4;
  * Expected answer: {"hints": ["nudge", "concept", "example", "fix"]}.
  */
 export function hintLadderPrompt(request: HintRequest): PromptMessage[] {
-  // In learning mode even the last rung leaves the typing to the student.
-  const lastRung = request.learningMode
+  // In Learn mode even the last rung leaves the typing to the student.
+  const lastRung = request.mode === "learn"
     ? "4. The fix, in words: name the exact line and say what to change there, without writing the code.\n"
     : "4. The fix: what to change in their code, with at most 3 lines of code.\n";
   const system =

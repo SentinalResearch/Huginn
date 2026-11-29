@@ -14,8 +14,8 @@ describe("prompts", () => {
     expect(mentorSystemPrompt(null)).toContain("No file is open");
   });
 
-  it("the mentor guides rather than takes over", () => {
-    expect(mentorSystemPrompt(null)).toContain("Guide first");
+  it("the mentor reads the person's own file in either mode", () => {
+    for (const mode of ["build", "learn"] as const) expect(mentorSystemPrompt(null, { mode })).toContain("Never ask them to paste");
   });
 });
 
@@ -49,9 +49,16 @@ describe("mentor extras", () => {
     expect(prompt).toContain("KeyError: 'walk'");
   });
 
-  it("never writes the finished code in learning mode", () => {
-    expect(mentorSystemPrompt(null, { learningMode: true })).toContain("learning mode: never write the finished code");
-    expect(mentorSystemPrompt(null, { learningMode: false })).toContain("Guide first");
+  it("never writes the finished code in Learn mode", () => {
+    expect(mentorSystemPrompt(null, { mode: "learn" })).toContain("learning mode: never write the finished code");
+  });
+
+  it("answers directly with working code in Build mode, the default", () => {
+    for (const prompt of [mentorSystemPrompt(null, { mode: "build" }), mentorSystemPrompt(null)]) {
+      expect(prompt).toContain("Answer directly");
+      expect(prompt).toContain("name the exact function or module");
+      expect(prompt).not.toContain("never write the finished code");
+    }
   });
 });
 
@@ -73,8 +80,8 @@ describe("hintLadderPrompt", () => {
     expect(system.content).toContain("the fix must make that test pass");
   });
 
-  it("keeps the last rung in words in learning mode", () => {
-    const [learning] = hintLadderPrompt({ context: null, terminal: "", task: "", question: "", learningMode: true });
+  it("keeps the last rung in words in Learn mode", () => {
+    const [learning] = hintLadderPrompt({ context: null, terminal: "", task: "", question: "", mode: "learn" });
     const [free] = hintLadderPrompt({ context: null, terminal: "", task: "", question: "" });
     expect(learning.content).toContain("without writing the code");
     expect(free.content).toContain("at most 3 lines of code");

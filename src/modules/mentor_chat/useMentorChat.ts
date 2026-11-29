@@ -3,7 +3,7 @@
  *
  * Each question goes in as a `.u.you` bubble with its "habits.py:16" chip; the answer streams
  * (shown live by MentorFeed.tsx) and is added as a `.m` item when it ends. The Mentor is sent
- * the open file, the current task, the project's learning mode, and, when "Include terminal" is
+ * the open file, the current task, the project's mode (Build or Learn), and, when "Include terminal" is
  * on, the latest failures and what the terminal showed lately.
  *
  * Uses model_settings (useStreamedAnswer, choiceFor("mentor")) and prompts, through their index.
@@ -92,7 +92,7 @@ export function useMentorChat({ models, feed, getContext, checks, plan, includeT
         task: taskLine(plan),
         terminal: includeTerminal ? terminalSummary(checks) : "",
         terminalOutput: includeTerminal ? (getTerminalOutput?.() ?? "") : "",
-        learningMode: !!plan?.learningMode,
+        mode: plan?.mode,
       });
       const messages = buildMessages(system, history);
       // Remind the model, in the newest message only, that it already has the file (not shown in the chat).

@@ -22,7 +22,7 @@ import "./models-view.css";
 
 /** The help levels as the segmented control shows them, with what each one does. */
 const HELP_LEVELS: { value: HelpLevel; label: string; about: string }[] = [
-  { value: "line", label: "Line", about: "Suggests the whole next line of code. Tab accepts it. Projects in learning mode get hints instead." },
+  { value: "line", label: "Line", about: "Suggests the whole next line of code. Tab accepts it. Projects in Learn mode get hints instead." },
   { value: "hint", label: "Hint", about: "Suggests a short comment about the next step; you write the code." },
   { value: "off", label: "Off", about: "No suggestions while you type." },
 ];

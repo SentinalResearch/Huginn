@@ -14,8 +14,13 @@
  * in code) go through planEdit.ts and `onPlanChange`, which saves project.plan.json and PLAN.md.
  * Each change is passed as a function of the latest plan, so a change that finishes later (a
  * task the model is still mapping) never undoes one made meanwhile (a task ticked while waiting).
+ *
+ * In Build mode the page also ticks tasks by itself: after each test run, a task whose named
+ * tests all start passing is marked done (autoDone.ts). The screen stays mounted, so this runs
+ * whichever screen is showing.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { TestRun } from "../../modules/checks";
 import { chat } from "../../modules/model_settings";
 import { Plan, currentMilestoneIndex, nextTask } from "../../modules/project_space";
 import { NEW_TASK_SCHEMA } from "../../modules/prompts";
@@ -24,6 +29,7 @@ import { briefFacts, briefPrompt } from "./brief";
 import { NeedsYou } from "./NeedsYou";
 import { NeedAction, needsYou } from "./needs";
 import { askAboutTask } from "./ticket";
+import { tasksFinishedByTests } from "./autoDone";
 import { newTaskPrompt, parseTaskReply, plainTask } from "./newTask";
 import { addTaskToMilestone, setStepsDone, startTask, toggleTaskDone } from "./planEdit";
 import { ProjectRail } from "./ProjectRail";
@@ -42,6 +48,27 @@ const BRIEF_OPTIONS = { reasoningEffort: "none", maxTokens: 240 };
 /** Mapping a sentence to a task: thinking off too, so the new task appears in seconds. */
 const NEW_TASK_OPTIONS = { reasoningEffort: "none", maxTokens: 700, temperature: 0.2, jsonSchema: NEW_TASK_SCHEMA };
 
+/**
+ * Build mode's automatic ticks: after each new test run, marks done the tasks whose named tests
+ * just started passing (rules in autoDone.ts), applied to the latest plan.
+ * Side effect: plan changes through `onPlanChange` (which saves the plan).
+ */
+function useTasksDoneByTests(plan: Plan | null, tests: TestRun | null, onPlanChange: ScreenProps["onPlanChange"]) {
+  const previous = useRef<TestRun | null>(null);
+  const planNow = useRef(plan);
+  planNow.current = plan;
+  useEffect(() => {
+    if (!tests || tests === previous.current) return;
+    const before = previous.current;
+    previous.current = tests;
+    // Most runs finish nothing: then the plan is not touched (and not saved again).
+    if (!planNow.current || tasksFinishedByTests(planNow.current, before, tests).length === 0) return;
+    onPlanChange((latest) => tasksFinishedByTests(latest, before, tests).reduce((next, taskId) => toggleTaskDone(next, taskId, new Date()), latest));
+    // Keyed by the run: a new onPlanChange function each render must not tick again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tests]);
+}
+
 /** The Project screen. Props: see ScreenProps in ../types.ts. */
 export function ProjectScreen({ active, project, plan, onPlanChange, models, checks, navigate, openInCode }: ScreenProps) {
   const facts = useProjectFacts(project?.root ?? null, active);
@@ -52,6 +79,8 @@ export function ProjectScreen({ active, project, plan, onPlanChange, models, che
     if (active) setVisit((n) => n + 1);
     else setTicketId(null);
   }, [active]);
+
+  useTasksDoneByTests(plan, checks.tests, onPlanChange);
 
   // Wait for the disk facts, so the first brief is not asked for with "unknown" and then again.
   const factsText = plan && facts.ready ? briefFacts(plan, checks.tests, facts.changes) : null;
@@ -100,7 +129,7 @@ export function ProjectScreen({ active, project, plan, onPlanChange, models, che
   return (
     <section className={`view${active ? " on" : ""}`} id="v-project" aria-hidden={!active}>
       <div className="pj" key={visit}>
-        <ProjectRail plan={plan} checks={checks} facts={facts} />
+        <ProjectRail plan={plan} checks={checks} facts={facts} onSwitchMode={() => change((latest) => ({ ...latest, mode: latest.mode === "learn" ? "build" : "learn" }))} />
         <main className="pjc">
           <ProjectTop projectName={project.name} plan={plan} checks={checks} brief={brief} onContinue={() => navigate("code")} onWrapUp={() => navigate("close")} />
           <NeedsYou items={needsYou(checks.tests, facts.changes, checks.problems, plan)} onAction={onNeed} />

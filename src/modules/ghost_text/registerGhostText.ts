@@ -18,7 +18,7 @@ export type GhostLevel = "line" | "hint" | "off";
 export interface GhostTextDeps {
   /**
    * The current help level. Read on every request, so changes apply right away. The caller
-   * applies learning mode first (see `effectiveLevel`).
+   * applies the project mode first (see `effectiveLevel`).
    */
   getLevel: () => GhostLevel;
   /** Fill-in-the-middle: the code between prefix and suffix. Rejects if no model is set. */
