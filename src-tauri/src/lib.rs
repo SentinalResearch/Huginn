@@ -5,6 +5,7 @@
 //! - `git`      - git status, changes and commits (README: src/modules/git/README.md)
 //! - `checks`   - runs pytest and Ruff             (README: src/modules/checks/README.md)
 //! - `code_map` - how the Python code connects, for the Map page (README: src/modules/code_map/README.md)
+//! - `language_server` - basedpyright for Python smarts (README: src/modules/language_server/README.md)
 //! - `terminal` - real shell sessions             (README: src/modules/terminal/README.md)
 //! - `project_setup` - new projects and environments (README: src/modules/project_setup/README.md)
 //! - `sessions` - saved chats, tabs and work time  (README: src/modules/sessions/README.md)
@@ -22,6 +23,7 @@ pub mod checks;
 pub mod code_map;
 pub mod files;
 pub mod git;
+pub mod language_server;
 pub mod model_client;
 pub mod model_context;
 pub mod model_server;
@@ -49,6 +51,10 @@ pub fn run() {
         })
         // Shared state: the open terminal sessions, looked up by id in each terminal command.
         .manage(terminal::TerminalSessions::default())
+        // Shared state: the watch on the open project folder (files/watch.rs).
+        .manage(files::watch::FolderWatch::default())
+        // Shared state: the running Python language server (language_server.rs).
+        .manage(language_server::LanguageServers::default())
         // Shared state: a stop flag for each model answer that is streaming now.
         .manage(model_stream::StreamCancels::default())
         // Shared state: the session database (chats, tabs, work time), opened on first use.
@@ -71,6 +77,8 @@ pub fn run() {
             files::manage::rename_path,
             files::manage::trash_path,
             files::manage::reveal_in_finder,
+            files::watch::watch_folder,
+            files::watch::unwatch_folder,
             git::git_status,
             git::git_branch,
             git::ensure::git_ensure_repo,
@@ -81,7 +89,11 @@ pub fn run() {
             checks::checks_environment,
             checks::checks_run_tests,
             checks::checks_problems,
+            checks::format::checks_format,
             code_map::code_map_build,
+            language_server::language_server_start,
+            language_server::language_server_send,
+            language_server::language_server_stop,
             model_client::model_list,
             model_client::model_chat,
             model_client::model_complete_code,

@@ -6,6 +6,11 @@
  * disk and Monaco work around it, carried over from the earlier App.tsx. It also remembers,
  * per file, the text at the last commit when that is known, for the gutter marks (see
  * `baseFor` below). Talks to the disk only through the files module.
+ *
+ * Files changed on disk behind a tab (a `git pull`, a formatter, another editor): `syncWithDisk`
+ * re-reads every open tab; tabs without edits take the new text, and a tab with unsaved edits
+ * asks the person (diskPrompts.ts). `saveFile` also checks the disk first, so a stale tab never
+ * silently overwrites a newer file, even when the watcher has not reported the change yet.
  */
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
@@ -17,11 +22,14 @@ import {
   RevealRequest,
   activeFile,
   applyLineEdit,
+  diskChangeFor,
   disposeModel,
   isDirty,
   modelText,
   openFilesReducer,
+  replaceModelText,
 } from "../../modules/editor";
+import { askOverwrite, askReloadOrKeep } from "./diskPrompts";
 import type { ChangeKind } from "../../modules/git";
 import { locateLines } from "../../modules/mentor_chat";
 import type { IdeaEdit, SavedFile } from "../../modules/mentor_chat";
@@ -37,7 +45,10 @@ export interface OpenFilesHandle {
   openFile: (path: string, createIfMissing?: boolean) => Promise<boolean>;
   /** Records an edit typed in the editor. */
   edit: (path: string, text: string) => void;
-  /** Writes `text` to disk. Resolves to true when saved. */
+  /**
+   * Writes `text` to disk. Resolves to true when saved. If the file changed on disk since the
+   * tab last read it, asks first and resolves false when the person keeps the disk version.
+   */
   saveFile: (path: string, text: string) => Promise<boolean>;
   /** Saves the file in front with the editor's freshest text (⌘S from anywhere). */
   saveCurrent: () => Promise<boolean>;
@@ -59,6 +70,16 @@ export interface OpenFilesHandle {
   baseTextOf: (path: string) => string | null;
   /** After a commit: files git now calls unchanged take their saved text as the new base. */
   rebase: (kindOf: GitKindOf) => void;
+  /**
+   * Re-reads every open tab's file and catches up with changes made outside the app: clean
+   * tabs reload, tabs with unsaved edits ask. Missing or unreadable files are left alone.
+   */
+  syncWithDisk: () => Promise<void>;
+  /**
+   * Find in files' "Replace all": runs `change` on each file in `paths`. A file open in a tab
+   * becomes an unsaved edit there (one ⌘Z step); any other file is written to disk.
+   */
+  replaceInFiles: (paths: string[], change: (text: string) => string) => Promise<void>;
   /** The last error (could not open or save), shown quietly in the footer; null when fine. */
   error: string | null;
 }
@@ -77,10 +98,15 @@ function baseFor(kind: ChangeKind | null | undefined, diskText: string): string 
 /**
  * Keeps the open files of one project. `kindOf` says what git thinks of a file. `headText`
  * (optional) reads a file's text at the last commit from git; it fills in the gutter-mark base
- * for files that were already modified when opened, which `baseFor` can't know. The Code screen
+ * for files that were already modified when opened, which `baseFor` can't know. `prepareSave`
+ * (optional) changes the text just before it is written: format on save (Ruff). The Code screen
  * remounts this hook for each project, so a new project always starts with no tabs.
  */
-export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Promise<string | null>): OpenFilesHandle {
+export function useOpenFiles(
+  kindOf: GitKindOf,
+  headText?: (path: string) => Promise<string | null>,
+  prepareSave?: (path: string, text: string) => Promise<string>,
+): OpenFilesHandle {
   const [tabs, dispatch] = useReducer(openFilesReducer, EMPTY_OPEN_FILES);
   const [bases, setBases] = useState<Record<string, string | null>>({});
   const [lastSaved, setLastSaved] = useState<SavedFile | null>(null);
@@ -93,6 +119,8 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
   kindOfRef.current = kindOf;
   const headTextRef = useRef(headText);
   headTextRef.current = headText;
+  const prepareSaveRef = useRef(prepareSave);
+  prepareSaveRef.current = prepareSave;
 
   /** Asks git for the committed text of a file whose base we couldn't work out, then stores it. */
   const fillBaseFromGit = useCallback((path: string) => {
@@ -125,8 +153,10 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
     }
   }, [fillBaseFromGit]);
 
-  const saveFile = useCallback(async (path: string, text: string) => {
+  const saveFile = useCallback(async (path: string, typed: string) => {
     try {
+      const text = await prepared(path, typed, prepareSaveRef.current);
+      if (!(await safeToWrite(tabsRef.current, path, text))) return false;
       await writeFile(path, text);
       // Also record the text as edited, in case ⌘S arrived before the last edit reached state.
       dispatch({ type: "edited", path, text });
@@ -189,11 +219,85 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
     for (const path of Object.keys(next)) if (next[path] === null) fillBaseFromGit(path);
   }, [fillBaseFromGit]);
 
+  // Paths whose "changed on disk" question is on screen, so a second event doesn't ask again.
+  const asking = useRef(new Set<string>());
+  const syncWithDisk = useCallback(async () => {
+    for (const file of tabsRef.current.files) {
+      const diskText = await readFile(file.path).catch(() => null);
+      if (diskText === null || asking.current.has(file.path)) continue;
+      // Compare against the newest typing, which may not have reached React state yet.
+      const now = tabsRef.current.files.find((f) => f.path === file.path);
+      if (!now) continue;
+      const change = diskChangeFor({ ...now, text: modelText(now.path) ?? now.text }, diskText);
+      if (change === "same") continue;
+      let reload = change === "reload";
+      if (!reload) {
+        asking.current.add(file.path);
+        reload = await askReloadOrKeep(file.path).finally(() => asking.current.delete(file.path));
+      }
+      if (!reload) {
+        dispatch({ type: "diskChanged", path: file.path, text: diskText });
+        continue;
+      }
+      replaceModelText(file.path, diskText);
+      dispatch({ type: "reloaded", path: file.path, text: diskText });
+      // The committed text may have moved too (a pull): ask git again for the gutter marks.
+      setBases((all) => ({ ...all, [file.path]: null }));
+      fillBaseFromGit(file.path);
+    }
+  }, [fillBaseFromGit]);
+
+  const replaceInFiles = useCallback(async (paths: string[], change: (text: string) => string) => {
+    for (const path of paths) {
+      const tab = tabsRef.current.files.find((f) => f.path === path);
+      try {
+        const before = tab ? (modelText(path) ?? tab.text) : await readFile(path);
+        const after = change(before);
+        if (after === before) continue;
+        if (!tab) {
+          await writeFile(path, after);
+          continue;
+        }
+        replaceModelText(path, after);
+        dispatch({ type: "edited", path, text: after });
+      } catch (reason) {
+        setError(String(reason)); // One unwritable file should not stop the others.
+      }
+    }
+  }, []);
+
   const edit = useCallback((path: string, text: string) => dispatch({ type: "edited", path, text }), []);
   const baseTextOf = useCallback((path: string) => bases[path] ?? null, [bases]);
 
   const current = activeFile(tabs);
-  return { tabs, current, openFile, edit, saveFile, saveCurrent, closeTab, applyEdit, revealLine, reveal, lastSaved, baseTextOf, rebase, error };
+  return { tabs, current, openFile, edit, saveFile, saveCurrent, closeTab, applyEdit, revealLine, reveal, lastSaved, baseTextOf, rebase, syncWithDisk, replaceInFiles, error };
+}
+
+/**
+ * The text to write for a save of `typed`: what `prepareSave` makes of it (formatted), shown in
+ * the editor as one ⌘Z step. If the person typed while it worked, their newer text is not
+ * overwritten: the unprepared text is saved instead.
+ */
+async function prepared(path: string, typed: string, prepareSave?: (path: string, text: string) => Promise<string>): Promise<string> {
+  if (!prepareSave) return typed;
+  const text = await prepareSave(path, typed);
+  if (text === typed) return typed;
+  const now = modelText(path);
+  if (now !== null && now !== typed) return typed;
+  replaceModelText(path, text);
+  return text;
+}
+
+/**
+ * True when saving `text` to `path` loses nothing: the file on disk still holds what the tab
+ * last read or saved, or is gone, or already holds `text`. Otherwise asks the person.
+ */
+async function safeToWrite(tabs: OpenFilesState, path: string, text: string): Promise<boolean> {
+  const file = tabs.files.find((f) => f.path === path);
+  if (!file) return true;
+  const diskText = await readFile(path).catch(() => null);
+  if (diskText === null || diskText === file.savedText || diskText === text) return true;
+  return askOverwrite(path);
 }
 
 /**

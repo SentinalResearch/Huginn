@@ -15,6 +15,14 @@ pub struct Problem {
     pub file: String,
     /// 1-based line number.
     pub line: u32,
+    /// 1-based column where the problem starts (0 when Ruff did not say).
+    pub column: u32,
+    /// Where it ends (1-based line, and column just after the last character), for the
+    /// editor's squiggle. Same as the start when Ruff did not say.
+    pub end_line: u32,
+    pub end_column: u32,
+    /// Ruff's rule code, such as "F401"; `None` for a syntax error.
+    pub code: Option<String>,
     pub message: String,
     /// Which tool found it and how serious, e.g. "Ruff · hint".
     pub source: String,
@@ -37,9 +45,18 @@ fn problem_from(item: &Value, root: &Path) -> Problem {
     let filename = item["filename"].as_str().unwrap_or_default();
     let file = Path::new(filename).strip_prefix(root).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| filename.to_string());
     let severity = severity_of(item["code"].as_str());
+    let number = |value: &Value| value.as_u64().unwrap_or(0) as u32;
+    let (line, column) = (number(&item["location"]["row"]), number(&item["location"]["column"]));
+    // A missing end falls back to the start, so the squiggle still lands on the right line.
+    let end_line = item["end_location"]["row"].as_u64().map_or(line, |row| row as u32);
+    let end_column = item["end_location"]["column"].as_u64().map_or(column, |col| col as u32);
     Problem {
         file,
-        line: item["location"]["row"].as_u64().unwrap_or(0) as u32,
+        line,
+        column,
+        end_line,
+        end_column,
+        code: item["code"].as_str().map(str::to_string),
         message: item["message"].as_str().unwrap_or_default().to_string(),
         source: format!("Ruff · {severity}"),
         severity,
@@ -65,13 +82,29 @@ mod tests {
     #[test]
     fn reads_ruff_findings() {
         let json = r#"[
-          {"code":"F821","message":"Undefined name `habit`","filename":"/p/habits.py","location":{"row":16,"column":5}},
+          {"code":"F821","message":"Undefined name `habit`","filename":"/p/habits.py","location":{"row":16,"column":5},"end_location":{"row":16,"column":10}},
           {"code":"E741","message":"Ambiguous variable name: `l`","filename":"/p/sub/x.py","location":{"row":2,"column":1}},
           {"code":null,"message":"SyntaxError: Expected ':'","filename":"/p/main.py","location":{"row":1,"column":9}}
         ]"#;
         let problems = parse_ruff(json, Path::new("/p")).unwrap();
         assert_eq!(problems.len(), 3);
-        assert_eq!(problems[0], Problem { file: "habits.py".into(), line: 16, message: "Undefined name `habit`".into(), source: "Ruff · warning".into(), severity: "warning" });
+        assert_eq!(
+            problems[0],
+            Problem {
+                file: "habits.py".into(),
+                line: 16,
+                column: 5,
+                end_line: 16,
+                end_column: 10,
+                code: Some("F821".into()),
+                message: "Undefined name `habit`".into(),
+                source: "Ruff · warning".into(),
+                severity: "warning"
+            }
+        );
+        // No end location: the end is the start.
+        assert_eq!((problems[1].end_line, problems[1].end_column), (2, 1));
+        assert_eq!(problems[2].code, None);
         assert_eq!(problems[1].file, "sub/x.py");
         assert_eq!(problems[1].severity, "hint");
         assert_eq!(problems[2].severity, "error");

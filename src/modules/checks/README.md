@@ -33,7 +33,12 @@ From `src/modules/checks` (index.ts):
 | --- | --- |
 | `useChecks(root)` | Hook, used once in App.tsx: `ChecksState` for the open project. |
 | `ChecksState` | `{ tests, problems, running, runTests(), refreshProblems(), note?, problemsNote?, environment? }`. |
-| `TestRun`, `TestResult`, `Problem` | The result shapes (see `types.ts`). `TestRun.output` holds the failing tracebacks for the Mentor. |
+| `TestRun`, `TestResult`, `Problem` | The result shapes (see `types.ts`). `TestRun.output` holds the failing tracebacks for the Mentor. A `Problem` also carries `column`, `endLine`, `endColumn` and Ruff's `code` (F401…), for the editor's squiggles. |
+| `useRuffMarkers(root, problems)` | Draws the problems as squiggles in every open file of the project (Monaco markers, owner `ruff`), and in files opened later. Red for errors (syntax), amber for warnings (`F` rules: likely bugs), a quiet blue line for style. The Code screen calls it and re-checks after every save. |
+| `formatWithRuff(root, path, text)` | Formats a file's text with `ruff format` (project settings apply). Resolves to `{ text, note }`: the same text and a note when Ruff is missing or the code has a syntax error. Never writes the file. |
+| `useRuffFormatting(root, onNote)` | Makes Ruff Monaco's Python formatter, so Monaco's Format Document (⇧⌥F, right-click menu) uses it. |
+| `isFormattable(path)` | True for `.py` and `.pyi`. |
+| `problemMarks(problems, relativeFile)` | Pure: one file's problems as squiggle ranges and severities (problemMarks.ts). |
 
 `tests` is `null` before any run and when pytest could not run at all; a run that found no
 tests is an empty `TestRun` with a `note`. A skipped test is `passed: true` with the message
@@ -42,16 +47,19 @@ tests is an empty `TestRun` with a `note`. A skipped test is `passed: true` with
 ## The two halves
 
 - **Rust** (`src-tauri/src/checks.rs`, with `checks/tools.rs` to find programs,
-  `checks/process.rs` to run them with a time limit, `checks/junit.rs` and `checks/ruff.rs` to
+  `checks/process.rs` to run them with a time limit (and, for formatting, feed them text),
+  `checks/format.rs` for `ruff format`, `checks/junit.rs` and `checks/ruff.rs` to
   read their reports).
 - **UI** (this folder): `api.ts` wraps the commands, `results.ts` shapes the reports,
-  `useChecks.ts` holds the state.
+  `useChecks.ts` holds the state, `problemMarks.ts` and `ruffMarkers.ts` (the only Monaco code
+  here) turn problems into squiggles.
 
 | Command | Input | Output |
 | --- | --- | --- |
 | `checks_environment` | `{ root }` | `{ python, label }`, e.g. `{ python: ".../.venv/bin/python", label: ".venv" }` |
 | `checks_run_tests` | `{ root }` | `{ ran, tests: TestResult[], note, output }` |
-| `checks_problems` | `{ root }` | `{ problems: Problem[], note }` |
+| `checks_format` | `{ root, path, text }` | `{ text, note }`: `ruff format --stdin-filename <path> -`, text in and out; `text` null with a `note` when it can't |
+| `checks_problems` | `{ root }` | `{ problems: Problem[], note }`; each problem is `{ file, line, column, endLine, endColumn, code, message, source, severity }` |
 
 All three run on a background thread and never reject for tool problems; they report them in
 `note`.

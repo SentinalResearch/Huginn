@@ -13,10 +13,10 @@
  *   └──────────────────────────────────────────────────────────────────────┘
  *
  * This file only wires the parts together; each part has its own file in this folder:
- * usePanels (room for panels), useOpenFiles (tabs, save, apply), useProjectStatus (git and
- * Python), useMentorNote (pip, note, nudge), useCodeKeys (shortcuts), CodeArea (tabs, editor,
- * nudge), HeaderControls, StatusFooter, FilesPanel, useCodeRequest (links from other screens). The Terminal, Mentor, Commit and quick
- * open panels come from their modules.
+ * usePanels (room for panels), useOpenFiles (tabs, save, apply), useFormatting (Ruff format), useProjectStatus (git and
+ * Python), usePythonSmarts (basedpyright, from the language_server module), useMentorNote (pip, note, nudge), useCodeKeys (shortcuts), CodeArea (tabs, editor,
+ * nudge), HeaderControls, StatusFooter, FilesPanel, useCodeRequest (links from other screens). The Terminal, Mentor, Commit, quick
+ * open and Find in files panels come from their modules.
  *
  * The screen stays mounted when another screen shows (`active` false), so open panels, tabs,
  * the shell and the chat all survive. Panels and sheets are drawn next to the view, inside the
@@ -25,11 +25,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CodeScreenProps, Project } from "../types";
 import { enclosingSymbol, languageFor, modelText } from "../../modules/editor";
-import { DirEntry, QuickCommand, QuickOpen, baseName, listAllFiles, readFile, relativePath } from "../../modules/files";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { DirEntry, FindInFiles, QuickCommand, QuickOpen, baseName, listAllFiles, readFile, relativePath } from "../../modules/files";
 import { CommitSheet, gitHeadText, markerFor } from "../../modules/git";
 import { TerminalCommand, TerminalSheet, shellQuote } from "../../modules/terminal";
 import { FeedStorage, MentorSheet } from "../../modules/mentor_chat";
 import { recentOutput } from "../../modules/run_records";
+import { usePythonSmarts } from "../../modules/language_server";
+import { useRuffMarkers } from "../../modules/checks";
+import { CodeAction, formatCombo } from "../../modules/keyboard";
+import { useFormatting } from "./useFormatting";
 import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import type { CodeContext } from "../../modules/prompts";
 import { TERMINAL_HEIGHT, usePanels } from "./usePanels";
@@ -92,12 +97,28 @@ function ProjectCode(props: ProjectCodeProps) {
     [root],
   );
   const readMentionFile = useCallback((relative: string) => readFile(`${root.replace(/\/+$/, "")}/${relative}`), [root]);
-  const files = useOpenFiles(kindOf, headText);
+  // Ruff formatting: on save, ⇧⌥F, and quick open's "Format document".
+  const formatting = useFormatting(root, props.editorSettings.formatOnSave);
+  const files = useOpenFiles(kindOf, headText, formatting.prepareSave);
+  // Each refresh (files changed on disk, window focus, a save) also catches open tabs up.
+  const { syncWithDisk } = files;
+  useEffect(() => void syncWithDisk(), [status.treeSignal, syncWithDisk]);
+  // Hover, completions, go to definition, rename, type errors: basedpyright (language_server).
+  const smarts = usePythonSmarts(root, {
+    openLocation: (path, line) => void files.revealLine(path, line),
+    editOtherFile: async (path, change) => {
+      await files.replaceInFiles([path], change);
+      void status.refresh();
+    },
+  });
+  // Ruff's problems as squiggles in the editor; checked again after every save (see `afterSave`).
+  useRuffMarkers(root, checks.problems);
   // Reopen the tabs and panels as they were left (session store).
   useSavedTabs(root, files, panelsHandle);
   const note = useMentorNote(panels.mentor);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [quickOpen, setQuickOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
   const [commitOpen, setCommitOpen] = useState(false);
   const [command, setCommand] = useState<TerminalCommand | null>(null);
   const [mentorFocus, setMentorFocus] = useState(0);
@@ -157,7 +178,10 @@ function ProjectCode(props: ProjectCodeProps) {
   const runFile = async () => {
     if (!current || !runText) return;
     const text = modelText(current.path) ?? current.text;
-    if (text !== current.savedText && !(await files.saveFile(current.path, text))) return;
+    if (text !== current.savedText) {
+      if (!(await files.saveFile(current.path, text))) return;
+      afterSave();
+    }
     showShell(); // The output appears in the shell, even if Tests was the tab in front.
     setCommand({ id: Date.now(), text: runText });
   };
@@ -176,12 +200,18 @@ function ProjectCode(props: ProjectCodeProps) {
       setCommand({ id: Date.now(), text: `cd ${shellQuote(folder)}` });
     },
   });
+  /** After any save: git markers and the tree catch up, and Ruff checks the saved code again. */
+  const afterSave = () => {
+    void status.refresh();
+    void checks.refreshProblems();
+  };
   const save = async () => {
-    if (await files.saveCurrent()) status.refresh();
+    if (await files.saveCurrent()) afterSave();
   };
   const closeSheets = () => {
-    const wasOpen = quickOpen || commitOpen;
+    const wasOpen = quickOpen || commitOpen || findOpen;
     setQuickOpen(false);
+    setFindOpen(false);
     setCommitOpen(false);
     return wasOpen;
   };
@@ -191,23 +221,29 @@ function ProjectCode(props: ProjectCodeProps) {
     toggleTerminal: () => toggle("terminal"),
     toggleMentor,
     openQuickOpen: () => setQuickOpen(true),
+    findInFiles: () => setFindOpen(true),
     runFile: () => void runFile(),
     runTests,
     save: () => void save(),
     closeSheets,
-  });
+  }, props.shortcuts);
+  // The keys shown in quick open follow the person's shortcuts.
+  const keysOf = (action: CodeAction) => formatCombo(props.shortcuts[action]);
 
   const commands: QuickCommand[] = [
     { label: "New file…", keys: "", run: startNewFile },
     { label: "Change the plan", keys: "", run: () => props.navigate("plan") },
     // The Close page: offered on the Project page once every milestone is done, and here at any time.
     { label: "Wrap up the project", keys: "", run: () => props.navigate("close") },
-    { label: "Run tests", keys: "⌘U", run: runTests },
+    { label: "Find in files", keys: keysOf("findInFiles"), run: () => setFindOpen(true) },
+    { label: "Format document", keys: "⌥⇧F", run: () => void (current && formatting.formatCurrent(current, files.replaceInFiles)) },
+    { label: "Run tests", keys: keysOf("runTests"), run: runTests },
     { label: "Models and settings", keys: "⌘,", run: () => props.navigate("settings") },
-    { label: "Run file", keys: "⌘R", run: () => void runFile() },
-    { label: "Toggle terminal", keys: "⌘`", run: () => toggle("terminal") },
-    { label: "Toggle files", keys: "⌘B", run: () => toggle("files") },
-    { label: "Ask the mentor", keys: "⌘J", run: askMentor },
+    { label: "Keyboard shortcuts", keys: "", run: () => props.navigate("settings") },
+    { label: "Run file", keys: keysOf("runFile"), run: () => void runFile() },
+    { label: "Toggle terminal", keys: keysOf("toggleTerminal"), run: () => toggle("terminal") },
+    { label: "Toggle files", keys: keysOf("toggleFiles"), run: () => toggle("files") },
+    { label: "Ask the mentor", keys: keysOf("toggleMentor"), run: askMentor },
   ];
 
   // What the shell shows, read when the Mentor is asked (run_records), so tracebacks reach it.
@@ -242,9 +278,10 @@ function ProjectCode(props: ProjectCodeProps) {
         symbol={current?.path.endsWith(".py") ? enclosingSymbol(current.text, cursor.line) : null}
         failuresOf={failuresOf}
         onCursor={(line, column) => setCursor({ line, column })}
-        onSaved={() => void status.refresh()}
+        onSaved={afterSave}
         note={note}
         onOpenMentor={askMentor}
+        editorSettings={props.editorSettings}
       />
       <FilesPanel
         open={active && panels.files}
@@ -313,9 +350,10 @@ function ProjectCode(props: ProjectCodeProps) {
         interpreter={status.python.interpreter}
         cursor={current ? cursor : null}
         mode={plan?.mode ?? null}
-        error={files.error}
+        error={files.error ?? formatting.note}
+        smartsNote={smarts.state === "off" ? smarts.note : null}
       />
-      <div className={`scrim${active && (quickOpen || commitOpen) ? " on" : ""}`} id="scrim" onClick={closeSheets} />
+      <div className={`scrim${active && (quickOpen || commitOpen || findOpen) ? " on" : ""}`} id="scrim" onClick={closeSheets} />
       <QuickOpen
         open={active && quickOpen}
         root={root}
@@ -324,6 +362,18 @@ function ProjectCode(props: ProjectCodeProps) {
         commands={commands}
         labelFor={labelFor}
         preferred={files.tabs.files.map((f) => f.path)}
+      />
+      <FindInFiles
+        open={active && findOpen}
+        root={root}
+        onClose={() => setFindOpen(false)}
+        textOf={(path) => (files.tabs.files.some((f) => f.path === path) ? (modelText(path) ?? null) : null)}
+        onOpenMatch={(path, line) => void files.revealLine(path, line)}
+        onReplaceAll={async (paths, change) => {
+          await files.replaceInFiles(paths, change);
+          void status.refresh();
+        }}
+        confirm={(message) => ask(message, { title: "Replace in files", kind: "warning", okLabel: "Replace", cancelLabel: "Cancel" })}
       />
       <CommitSheet
         root={root}

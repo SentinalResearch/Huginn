@@ -2,13 +2,14 @@
  * Code screen: the project's git state (changed files and branch) and the project's Python.
  *
  * Re-read when the project opens, when the window comes back into focus (the person may have
- * changed things in another app or in the terminal), and when the screen asks (after a save
- * or a commit). Each refresh also bumps `treeSignal`, so the file tree re-reads its folders
+ * changed things in another app), when files in the project change on disk (a `git pull` in
+ * the terminal panel, a copy in Finder: the files module's folder watch), and when the screen
+ * asks (after a save or a commit). Each refresh also bumps `treeSignal`, so the file tree re-reads its folders
  * and shows files that appeared. Talks to Tauri only through the git, files and project_setup modules.
  */
 import { useCallback, useEffect, useState } from "react";
 import { FileStatus, gitAhead, gitBranch, gitStatus } from "../../modules/git";
-import { readFile } from "../../modules/files";
+import { onFilesChanged, readFile, unwatchFolder, watchFolder } from "../../modules/files";
 import { projectConfig } from "../../modules/project_setup";
 import { PythonEnv, describePythonEnv, pyvenvPathFor } from "./pythonEnv";
 
@@ -48,7 +49,8 @@ async function loadPython(root: string): Promise<PythonEnv> {
 
 /**
  * Keeps git status, branch and Python for `root` (null when no project is open).
- * Side effects: Tauri calls (git, file reads) and a window "focus" listener.
+ * Side effects: Tauri calls (git, file reads), a window "focus" listener, and a watch on the
+ * project folder (started here, stopped when the project closes).
  */
 export function useProjectStatus(root: string | null): ProjectStatus {
   const [statuses, setStatuses] = useState<FileStatus[] | null>(null);
@@ -80,5 +82,25 @@ export function useProjectStatus(root: string | null): ProjectStatus {
     return () => window.removeEventListener("focus", onFocus);
   }, [refresh]);
 
+  useFolderWatch(root, refresh);
+
   return { statuses, branch, ahead, python, treeSignal, refresh };
+}
+
+/**
+ * Watches the project folder at `root` and calls `refresh` when files in it change on disk.
+ * Rust already gathers bursts into one event per half second, so no extra delay is added here.
+ * If the watch cannot start, nothing breaks: the focus refresh above still catches up.
+ */
+function useFolderWatch(root: string | null, refresh: () => Promise<unknown>) {
+  useEffect(() => {
+    if (!root) return;
+    watchFolder(root).catch(() => undefined);
+    // The payload names the watched folder: ignore a late event from a project just closed.
+    const stop = onFilesChanged((changedRoot) => changedRoot === root && void refresh());
+    return () => {
+      stop.then((unlisten) => unlisten()).catch(() => undefined);
+      unwatchFolder(root).catch(() => undefined);
+    };
+  }, [root, refresh]);
 }

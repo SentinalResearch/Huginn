@@ -6,6 +6,7 @@
  * editor makes room for the panels. Display only: CodeScreen.tsx passes everything in.
  */
 import { CodeEditor, EditorTabs } from "../../modules/editor";
+import type { EditorSettings } from "../../modules/editor";
 import type { OpenFilesHandle } from "./useOpenFiles";
 import type { MentorNoteState } from "./useMentorNote";
 import { NoFile } from "./EmptyStates";
@@ -24,10 +25,12 @@ export interface CodeAreaProps {
   onSaved: () => void;
   note: MentorNoteState;
   onOpenMentor: () => void;
+  /** Font size, tab size and word wrap for the editor. */
+  editorSettings: EditorSettings;
 }
 
 /** The middle of the Code screen. */
-export function CodeArea({ active, theme, projectName, files, symbol, failuresOf, onCursor, onSaved, note, onOpenMentor }: CodeAreaProps) {
+export function CodeArea({ active, theme, projectName, files, symbol, failuresOf, onCursor, onSaved, note, onOpenMentor, editorSettings }: CodeAreaProps) {
   const current = files.current;
   const name = current ? current.path.slice(current.path.lastIndexOf("/") + 1) : "";
   return (
@@ -55,6 +58,7 @@ export function CodeArea({ active, theme, projectName, files, symbol, failuresOf
                 onCursorChange={onCursor}
                 baseText={files.baseTextOf(current.path)}
                 reveal={files.reveal}
+                settings={editorSettings}
               />
             ) : (
               <NoFile />

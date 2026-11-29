@@ -11,6 +11,8 @@
  * - gutter marks for lines changed since the last commit, when the caller knows `baseText`;
  * - a short highlight on a line the mentor points to (`reveal`).
  *
+ * Font size, tab size and word wrap come from the person's settings (`settings`, editorSettings.ts).
+ *
  * All Monaco-specific code in the module is in this file, monacoModels.ts and monacoSetup.ts.
  * Used by the Code screen (src/screens/code).
  */
@@ -19,6 +21,7 @@ import Editor, { OnMount } from "@monaco-editor/react";
 import { EDITOR_THEMES, monaco } from "./monacoSetup";
 import { languageFor } from "./languages";
 import { lineChanges } from "./lineChanges";
+import { DEFAULT_EDITOR_SETTINGS, EditorSettings } from "./editorSettings";
 import "./editor.css";
 
 /** A request to scroll to a line and highlight it. A new `id` means "do it again". */
@@ -50,6 +53,8 @@ export interface CodeEditorProps {
   baseText?: string | null;
   /** Scroll to and briefly highlight a line of this file. Ignored when `path` differs. */
   reveal?: RevealRequest | null;
+  /** Font size, tab size and word wrap (editorSettings.ts); the defaults when missing. */
+  settings?: EditorSettings;
 }
 
 /** Wait this long after typing stops before recomputing gutter marks (ms). */
@@ -86,8 +91,23 @@ const OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
   scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
 };
 
+/**
+ * The mockup's options with the person's settings on top. Lines stay twice the font size (the
+ * mockup's 14/28), so a bigger font keeps the same airy look. `@monaco-editor/react` passes
+ * changed options to the live editor, so a new setting shows at once.
+ */
+function optionsFor(settings: EditorSettings): monaco.editor.IStandaloneEditorConstructionOptions {
+  return {
+    ...OPTIONS,
+    fontSize: settings.fontSize,
+    lineHeight: settings.fontSize * 2,
+    tabSize: settings.tabSize,
+    wordWrap: settings.wordWrap ? "on" : "off",
+  };
+}
+
 /** Shows one file in Monaco. */
-export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme, baseText, reveal }: CodeEditorProps) {
+export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme, baseText, reveal, settings = DEFAULT_EDITOR_SETTINGS }: CodeEditorProps) {
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   // Monaco mounts a moment after the first render; effects below wait for it through this flag.
   const [mounted, setMounted] = useState(false);
@@ -121,7 +141,7 @@ export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme
       theme={EDITOR_THEMES[theme]}
       onChange={(value) => onChange(value ?? "")}
       onMount={handleMount}
-      options={OPTIONS}
+      options={optionsFor(settings)}
     />
   );
 }

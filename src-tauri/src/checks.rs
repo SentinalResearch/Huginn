@@ -6,9 +6,10 @@
 //! it says what to run instead. Nothing here touches the network.
 //!
 //! Files: `tools.rs` finds the programs, `process.rs` runs them with a time limit, `junit.rs`
-//! reads pytest's report, `ruff.rs` reads Ruff's. Full module docs (both halves):
+//! reads pytest's report, `ruff.rs` reads Ruff's, `format.rs` formats code with `ruff format`. Full module docs (both halves):
 //! src/modules/checks/README.md.
 
+pub mod format;
 mod junit;
 mod process;
 mod ruff;
@@ -24,6 +25,8 @@ use std::time::Duration;
 use tools::find_ruff;
 // Shared with `code_map` too: the map must read the code with the Python the tests use.
 pub use tools::{find_python, Python};
+// Shared with `language_server`, which finds basedpyright the way Ruff is found.
+pub use tools::find_project_tool;
 
 /// Longest a test run may take before it is stopped. Learner projects finish in seconds;
 /// two minutes means something waits or loops forever.

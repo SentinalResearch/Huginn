@@ -35,6 +35,13 @@ export interface Problem {
   /** File relative to the project, e.g. "habits.py". */
   file: string;
   line: number;
+  /** 1-based column where it starts; missing from older reports. */
+  column?: number;
+  /** Where it ends (1-based line, and the column just after it), for the editor's squiggle. */
+  endLine?: number;
+  endColumn?: number;
+  /** The rule's code, such as "F401"; null for a syntax error. */
+  code?: string | null;
   message: string;
   /** Which tool found it and how serious, e.g. "Ruff · hint". */
   source: string;

@@ -14,7 +14,7 @@ design" (the "Build vs reuse" section is the source for the stack and modules be
 
 Built so far: the editor shell (milestone 1) and the LLM layer: `model_settings` (servers,
 per-role thinking and options, streaming, load and unload), `ghost_text` (help levels),
-`mentor_chat` (the Mentor and Planner inspector), `prompts`, `ui_kit`, and the first part of
+`mentor_chat` (the Mentor and Planner inspector), `prompts`, `ui_kit`, `language_server` (basedpyright), and the first part of
 `run_records` (recent terminal output for the Mentor), and `code_map` (the Map page). The other modules in
 "Our modules" are the agreed plan and are not built yet.
 
@@ -80,7 +80,7 @@ short, say so and propose a change here first.
 | App shell, windows, menus, file access | Tauri 2 (Rust) |
 | UI framework | React + TypeScript + Vite, plain CSS |
 | Code editor, ghost text, diff view, inline comments | Monaco Editor |
-| Python language features | basedpyright through monaco-languageclient |
+| Python language features | basedpyright (LSP over stdio), connected to Monaco by our small `language_server` module. monaco-languageclient was planned, but its current version replaces `monaco-editor` with ~35 `@codingame/monaco-vscode-*` packages; see src/modules/language_server/README.md. |
 | Formatting and linting | Ruff |
 | Terminal | xterm.js in the UI, portable-pty in Rust |
 | Git | git2 (libgit2 for Rust) |
@@ -108,6 +108,8 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | `project_setup` (built) | New projects: folder, git, Python environment (venv, Conda, existing), `.learneditor.json`. |
 | `checks` (built) | Runs pytest and Ruff for the Tests and Problems tabs. |
 | `code_map` (built) | The Map page's picture of the code: functions per file, calls, data files and tests, read with Python's `ast` (never run); line notes from the Mentor, cached. |
+| `language_server` (built) | Runs basedpyright for the open project and connects it to Monaco: hover, completions, signature help, go to definition, rename, go to symbol, type errors. |
+| `keyboard` (built) | Every keyboard shortcut in one list on the Settings page; the Code screen's own shortcuts can be changed there. |
 | `sessions` (built) | Remembers chats, open tabs and work time per project (SQLite in the app's data folder, never in the project). |
 
 Whether each of these needs a Rust half, a UI half, or both is decided when it is first built,

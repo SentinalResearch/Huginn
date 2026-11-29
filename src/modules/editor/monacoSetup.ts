@@ -9,8 +9,8 @@
  * 3. Defines the "mentor-light" and "mentor-dark" colour themes from the design tokens, so the
  *    code looks like the mockup's `pre.src` (docs/design/mentor-editor.html).
  *
- * Only the base editor worker is loaded. Python has no worker of its own in Monaco; real Python
- * smarts will come from basedpyright later. Languages that do have workers (JSON, TypeScript)
+ * Only the base editor worker is loaded. Python has no worker of its own in Monaco; Python
+ * smarts (hover, completions, type errors) come from basedpyright through the language_server module. Languages that do have workers (JSON, TypeScript)
  * still get highlighting, just not Monaco's built-in validation.
  */
 import * as monaco from "monaco-editor";

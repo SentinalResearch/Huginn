@@ -14,14 +14,15 @@
  * Code screen (a commit, a failing test, the Mentor), it calls `openInCode`, and App hands the
  * request to the Code screen (CodeRequest in screens/types.ts).
  *
- * Global keys: ⌘M Code ⇄ Project, ⌘N new project, ⌘O open project, ⌘P quick open. ⌘, (settings)
+ * Global keys: ⌘M Code ⇄ Project, ⌘N new project, ⌘O open project, ⌘P quick open, ⌘= ⌘- ⌘0
+ * zoom (shell/useZoom.ts). ⌘, (settings)
  * is the Mac menu's Huginn ▸ Settings… item, which sends the "open-settings" event.
  * Code-screen keys (⌘B, ⌘`, ⌘J, ⌘R, ⌘U) belong to the code screen.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { message } from "@tauri-apps/plugin-dialog";
-import { monaco } from "./modules/editor";
+import { EditorSettingsSection, monaco, useEditorSettings } from "./modules/editor";
 import { chat, completeCode, ModelsView, useModelSettings } from "./modules/model_settings";
 import { effectiveLevel, registerGhostText } from "./modules/ghost_text";
 import {
@@ -43,6 +44,8 @@ import { Header, Screen } from "./shell/Header";
 import { AppearanceSection } from "./shell/AppearanceSection";
 import { useAppearance } from "./shell/useAppearance";
 import { useFullscreen } from "./shell/useFullscreen";
+import { useZoom } from "./shell/useZoom";
+import { ShortcutsSection, isRecordingShortcut, useShortcuts } from "./modules/keyboard";
 import { RecentProject, addRecent, loadRecent, saveRecent } from "./shell/recentProjects";
 import { StartScreen } from "./screens/start";
 import { PlanScreen } from "./screens/plan";
@@ -90,6 +93,13 @@ export default function App() {
   // No room for the window buttons in full screen, where macOS hides them.
   useFullscreen();
   const models = useModelSettings();
+  // Font size, tab size, word wrap, zoom and format on save, shared by Settings and the Code screen.
+  const editorSettings = useEditorSettings();
+  const updateEditorSettings = editorSettings.update;
+  const setZoom = useCallback((zoom: number) => updateEditorSettings({ zoom }), [updateEditorSettings]);
+  useZoom(editorSettings.settings.zoom, setZoom);
+  // The Code screen's shortcut keys, changed on Settings ▸ Keyboard shortcuts.
+  const shortcuts = useShortcuts();
   const [screen, setScreen] = useState<Screen>("start");
   // Where Settings returns to when closed.
   const [beforeSettings, setBeforeSettings] = useState<Screen>("start");
@@ -213,7 +223,8 @@ export default function App() {
   // Global keys. Capture phase, so they work even while Monaco has the keyboard.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey)) return;
+      // Settings is recording a new shortcut: the key is for it, not for us.
+      if (!(event.metaKey || event.ctrlKey) || isRecordingShortcut()) return;
       const key = event.key.toLowerCase();
       const handled = (() => {
         if (key === "m" && project) return navigate(screen === "project" ? "code" : "project"), true;
@@ -277,7 +288,7 @@ export default function App() {
           onProjectCreated={(root) => openProject(root, "plan")}
         />
         <PlanScreen {...shared} active={screen === "plan"} />
-        <CodeScreen {...shared} active={screen === "code"} quickOpenSignal={quickOpenSignal} codeRequest={codeRequest} />
+        <CodeScreen {...shared} active={screen === "code"} quickOpenSignal={quickOpenSignal} codeRequest={codeRequest} editorSettings={editorSettings.settings} shortcuts={shortcuts.bindings} />
         <MapScreen {...shared} active={screen === "map"} />
         <ProjectScreen {...shared} active={screen === "project"} />
         <CloseScreen
@@ -293,6 +304,8 @@ export default function App() {
         {screen === "settings" && (
           <section className="view on" id="v-settings">
             <AppearanceSection mode={mode} onMode={setMode} />
+            <EditorSettingsSection handle={editorSettings} />
+            <ShortcutsSection handle={shortcuts} />
             <ModelsView handle={models} onDone={() => navigate(beforeSettings)} />
           </section>
         )}
