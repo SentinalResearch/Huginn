@@ -22,11 +22,12 @@ pub use ruff::Problem;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tools::find_ruff;
 // Shared with `code_map` too: the map must read the code with the Python the tests use.
 pub use tools::{find_python, Python};
 // Shared with `language_server`, which finds basedpyright the way Ruff is found.
 pub use tools::find_project_tool;
+// Shared with `setup_check`, which reports where Ruff was found (the bundled copy, or the person's own).
+pub use tools::{bundled_program, find_ruff};
 
 /// Longest a test run may take before it is stopped. Learner projects finish in seconds;
 /// two minutes means something waits or loops forever.

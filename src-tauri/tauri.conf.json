@@ -31,6 +31,9 @@
       "app",
       "dmg"
     ],
+    "externalBin": [
+      "binaries/ruff"
+    ],
     "macOS": {
       "signingIdentity": "-"
     },

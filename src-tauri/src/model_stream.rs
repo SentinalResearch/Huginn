@@ -46,9 +46,27 @@ const CONNECT_LIMIT: Duration = Duration::from_secs(10);
 const STOP_CHECK_EVERY: Duration = Duration::from_millis(200);
 
 /// A "stop" flag for each answer that is streaming now, by request id.
+/// Also holds the flags of model downloads (`model_pull.rs`), so `model_cancel` stops those too.
 #[derive(Default)]
 pub struct StreamCancels {
     flags: Mutex<HashMap<String, Arc<AtomicBool>>>,
+}
+
+impl StreamCancels {
+    /// Registers a new stop flag for `request_id` and returns it. Used by `model_pull.rs`.
+    /// Errors: the shared state is broken (a thread panicked while holding it).
+    pub(crate) fn register(&self, request_id: &str) -> Result<Arc<AtomicBool>, String> {
+        let stop = Arc::new(AtomicBool::new(false));
+        lock(self)?.insert(request_id.to_string(), stop.clone());
+        Ok(stop)
+    }
+
+    /// Forgets the stop flag of a finished request. Never fails: a broken state is left alone.
+    pub(crate) fn forget(&self, request_id: &str) {
+        if let Ok(mut flags) = lock(self) {
+            flags.remove(request_id);
+        }
+    }
 }
 
 /// One streamed piece, as the UI receives it.
@@ -91,7 +109,8 @@ pub async fn model_chat_stream(
     result
 }
 
-/// Asks the stream with `request_id` to stop. Stopping one that already finished is fine.
+/// Asks the stream (or model download, see model_pull.rs) with `request_id` to stop. Stopping
+/// one that already finished is fine.
 #[tauri::command]
 pub fn model_cancel(cancels: State<'_, StreamCancels>, request_id: String) -> Result<(), String> {
     if let Some(flag) = lock(&cancels)?.get(&request_id) {
@@ -182,7 +201,7 @@ async fn read_stream(
 /// Waits for `future`, checking `stop` every STOP_CHECK_EVERY. Returns None as soon as `stop`
 /// is set, or the future's output. Why: a plain `.await` would not notice Stop until the server
 /// sent something, which can be minutes while it reads a long prompt.
-async fn until_stopped<F: Future>(stop: &AtomicBool, future: F) -> Option<F::Output> {
+pub(crate) async fn until_stopped<F: Future>(stop: &AtomicBool, future: F) -> Option<F::Output> {
     let mut future = std::pin::pin!(future);
     loop {
         if stop.load(Ordering::SeqCst) {

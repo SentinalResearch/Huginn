@@ -5,6 +5,10 @@
 //! 2. the project's own `<root>/.venv/bin/python`;
 //! 3. `python3` on the search path.
 //!
+//! Where Ruff comes from, in order: the project's `.venv`, next to the project's Python, the
+//! search path, and last the copy bundled inside Huginn.app (a Tauri sidecar, see
+//! docs/RELEASING.md), so Problems and formatting work before anything is installed.
+//!
 //! The app is started from Finder, which gives it a very short PATH (no Homebrew), so the
 //! search also looks in the usual install folders. Used by `checks.rs`, and through it by
 //! `code_map.rs` (the map reads the code with the same Python).
@@ -40,9 +44,20 @@ pub fn find_python(root: &Path) -> Python {
 }
 
 /// Finds Ruff: the project's `.venv` first (the version the project pinned), then the folder of
-/// the chosen Python, then the search path. `None` when Ruff is not installed anywhere.
+/// the chosen Python, then the search path, then the Ruff bundled with Huginn. `None` only when
+/// none of these exists (in practice: a development build without the sidecar fetched).
 pub fn find_ruff(root: &Path, python: &Python) -> Option<PathBuf> {
-    find_project_tool(root, python, "ruff")
+    find_project_tool(root, python, "ruff").or_else(|| bundled_program("ruff"))
+}
+
+/// A program bundled inside the app (`bundle.externalBin` in tauri.conf.json). Tauri places
+/// sidecars next to the app's own executable (`Huginn.app/Contents/MacOS/ruff`, and
+/// `target/debug/ruff` under `npm run tauri dev`), without the target-triple suffix the
+/// source file has. `None` when it is not there.
+pub fn bundled_program(program: &str) -> Option<PathBuf> {
+    let executable = std::env::current_exe().ok()?;
+    let path = executable.parent()?.join(program);
+    path.is_file().then_some(path)
 }
 
 /// Finds a Python tool's program by name (`ruff`, `basedpyright-langserver`), in the same order
@@ -123,6 +138,11 @@ mod tests {
         let python = find_python(dir.path());
         assert_eq!(python.label, "python3");
         assert!(python.path.ends_with("python3"));
+    }
+
+    #[test]
+    fn a_missing_bundled_program_is_none() {
+        assert_eq!(bundled_program("no-such-sidecar-program"), None);
     }
 
     #[test]

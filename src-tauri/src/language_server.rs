@@ -37,7 +37,7 @@ pub const MESSAGE_EVENT: &str = "language-server-message";
 pub const EXIT_EVENT: &str = "language-server-exit";
 
 /// Shown when basedpyright is not installed. The UI shows it quietly in the footer.
-const INSTALL_NOTE: &str = "Python smarts (hover, go to definition, rename, type errors) need basedpyright. Install it with: uv tool install basedpyright";
+const INSTALL_NOTE: &str = "Python smarts (hover, go to definition, rename, type errors) need basedpyright. Settings ▸ Setup check installs it with one click.";
 
 /// Folders added to the server's PATH. An app opened from Finder gets a very short PATH, and an
 /// npm-installed basedpyright is a Node script that must find `node`.

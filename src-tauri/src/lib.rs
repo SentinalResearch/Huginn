@@ -8,9 +8,11 @@
 //! - `language_server` - basedpyright for Python smarts (README: src/modules/language_server/README.md)
 //! - `terminal` - real shell sessions             (README: src/modules/terminal/README.md)
 //! - `project_setup` - new projects and environments (README: src/modules/project_setup/README.md)
+//! - `setup_check` - the Setup check screen: what is installed, and its Fix buttons
+//!                                                (README: src/modules/setup_check/README.md)
 //! - `sessions` - saved chats, tabs and work time  (README: src/modules/sessions/README.md)
-//! - `model_client`, `model_stream`, `model_server`, `model_settings` - local models: calls,
-//!   streamed answers, loading and unloading, and saved settings
+//! - `model_client`, `model_stream`, `model_server`, `model_pull`, `model_settings` - local
+//!   models: calls, streamed answers, loading and unloading, downloads (Ollama), saved settings
 //!                                                (README: src/modules/model_settings/README.md)
 //! - `app_menu` - the Mac menu bar, with Settings… (⌘,)
 //! - `window_buttons` - macOS only: keeps the window buttons centred in the header
@@ -26,11 +28,13 @@ pub mod git;
 pub mod language_server;
 pub mod model_client;
 pub mod model_context;
+pub mod model_pull;
 pub mod model_server;
 pub mod model_settings;
 pub mod model_stream;
 pub mod project_setup;
 pub mod sessions;
+pub mod setup_check;
 pub mod terminal;
 #[cfg(target_os = "macos")]
 pub mod window_buttons;
@@ -102,6 +106,7 @@ pub fn run() {
             model_server::model_server_info,
             model_server::model_load,
             model_server::model_unload,
+            model_pull::model_pull,
             model_context::model_fit_context,
             model_settings::model_settings_load,
             model_settings::model_settings_save,
@@ -109,6 +114,8 @@ pub fn run() {
             project_setup::detect_conda_envs,
             project_setup::create_project,
             project_setup::project_config,
+            setup_check::setup_check_status,
+            setup_check::setup_install,
             sessions::session_state_get,
             sessions::session_state_set,
             sessions::session_touch,

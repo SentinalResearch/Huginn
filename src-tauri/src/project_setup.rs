@@ -16,6 +16,8 @@ mod detect;
 
 pub use create::{EnvChoice, EnvRecord, ProjectConfig, CONFIG_FILE};
 pub use detect::{CondaEnv, CondaInfo, PythonFound};
+// Shared with `setup_check`, whose "Python found" row must agree with the New project panel.
+pub use detect::find_pythons;
 
 /// Lists the Python 3 interpreters found on this Mac, newest version first.
 ///
