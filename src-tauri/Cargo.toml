@@ -52,6 +52,10 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 tokio = { version = "1", features = ["time"] }
 # "Delete" in the file tree moves to the macOS Trash (NSFileManager), so it can be undone.
 trash = "5"
+# Watches the open project folder so files added from outside the app (git pull, Finder) show
+# up in the file tree (src/files/watch.rs). On macOS it uses FSEvents: one cheap feed for the
+# whole folder tree. The "mini" debouncer gathers bursts into one batch and adds nothing else.
+notify-debouncer-mini = "0.8"
 
 [dev-dependencies]
 # Throwaway folders for unit tests.

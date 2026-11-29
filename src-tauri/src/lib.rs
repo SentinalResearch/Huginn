@@ -49,6 +49,8 @@ pub fn run() {
         })
         // Shared state: the open terminal sessions, looked up by id in each terminal command.
         .manage(terminal::TerminalSessions::default())
+        // Shared state: the watch on the open project folder (files/watch.rs).
+        .manage(files::watch::FolderWatch::default())
         // Shared state: a stop flag for each model answer that is streaming now.
         .manage(model_stream::StreamCancels::default())
         // Shared state: the session database (chats, tabs, work time), opened on first use.
@@ -71,6 +73,8 @@ pub fn run() {
             files::manage::rename_path,
             files::manage::trash_path,
             files::manage::reveal_in_finder,
+            files::watch::watch_folder,
+            files::watch::unwatch_folder,
             git::git_status,
             git::git_branch,
             git::ensure::git_ensure_repo,

@@ -6,7 +6,7 @@ export { FileTree } from "./FileTree";
 export type { FileTreeProps } from "./FileTree";
 export { QuickOpen } from "./QuickOpen";
 export type { QuickCommand, QuickOpenProps } from "./QuickOpen";
-export { createDir, listDir, pickFolder, readFile, renamePath, revealInFinder, trashPath, writeFile } from "./api";
+export { createDir, listDir, onFilesChanged, pickFolder, readFile, renamePath, revealInFinder, trashPath, unwatchFolder, watchFolder, writeFile } from "./api";
 export type { DirEntry } from "./api";
 export { listAllFiles } from "./allFiles";
 export { fuzzyScore, rankByQuery } from "./fuzzy";

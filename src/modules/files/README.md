@@ -22,6 +22,7 @@ From `src/modules/files` (index.ts):
 | `pickFolder()` | Shows the Open Folder dialog. Returns a path or `null`. |
 | `listDir(path)` | One level of a folder, folders first. |
 | `readFile(path)` / `writeFile(path, text)` | Read or save a text file. |
+| `watchFolder(path)`, `unwatchFolder(path)`, `onFilesChanged(handler)` | Watch the open project for changes made outside the app (git pull, Finder, scripts). `handler(root)` runs at most about every half second, after changes that can alter the tree or git markers. The Code screen's `useProjectStatus` uses these to refresh the tree. |
 | `createDir(path)`, `renamePath(from, to)`, `trashPath(path)`, `revealInFinder(path)` | Make a folder, rename (never overwrites), move to the Trash (recoverable), show in Finder. |
 | `baseName(path)`, `isInside(path, folder)`, `relativePath(path, root)`, `fileBadge(name)`, `isIgnoredFolder(name)`, `isHiddenName(name)` | Path helpers; `fileBadge` gives the tree's two-letter file badge. |
 
@@ -30,7 +31,13 @@ From `src/modules/files` (index.ts):
 - **Rust** (`src-tauri/src/files.rs`): the commands `list_dir`, `read_file`, `write_file`;
   `src-tauri/src/files/manage.rs` adds `create_dir`, `rename_path`, `trash_path` (the `trash`
   crate, so nothing is deleted for good) and `reveal_in_finder` (`open -R`). These are the only
-  code that changes project files.
+  code that changes project files. `src-tauri/src/files/watch.rs` watches the open project
+  (`watch_folder`, `unwatch_folder`) with the `notify` crate (macOS FSEvents) and its small
+  debouncer, and sends the UI a `files-changed` event per batch. It skips tool folders (the
+  same list as `paths.ts`), `.gitignore`d paths, `.DS_Store`, our own save temp files, and
+  everything in `.git` except `HEAD`, `index` and `refs/heads/` (which move on commit,
+  checkout and pull). Ignored files are still shown; they just appear on the next refresh
+  (window focus, a save) instead of at once.
 - **UI** (this folder): `api.ts` wraps those commands; `FileTree.tsx` draws the tree, with
   `treeState.ts` (shared tree state), `NameField.tsx` (the inline name field, like Zed's: Enter
   or clicking away confirms, Esc cancels, renames select the name without its extension),
@@ -52,6 +59,9 @@ Commands between them:
 | `rename_path` | `{ from, to }` | nothing (fails if `to` exists) |
 | `trash_path` | `{ path }` | nothing |
 | `reveal_in_finder` | `{ path }` | nothing |
+| `watch_folder` | `{ path }` | nothing. Replaces any earlier watch; one project at a time. |
+| `unwatch_folder` | `{ path }` | nothing (only stops it if `path` is the folder watched) |
+| event `files-changed` (Rust → UI) | payload: the watched folder's path | sent at most every 500 ms while changes that matter happen |
 
 All errors come back as a readable message string.
 
@@ -63,7 +73,7 @@ commands and labels come from the caller.
 
 ## Data it owns
 
-None. It reads and writes the person's own files and stores nothing else. The `.git` folder is
+None on disk. While a project is open, Rust keeps one folder watch (`FolderWatch` state). It reads and writes the person's own files and stores nothing else. The `.git` folder is
 never shown.
 
 ## Example
@@ -80,4 +90,4 @@ const root = await pickFolder();
 
 ## Tests
 
-`paths.test.ts`, `fuzzy.test.ts` and `newName.test.ts` (UI); the `tests` blocks in `files.rs` and `files/manage.rs` (Rust).
+`paths.test.ts`, `fuzzy.test.ts` and `newName.test.ts` (UI); the `tests` blocks in `files.rs`, `files/manage.rs` and `files/watch.rs` (Rust; the last shows which changes refresh the tree).
