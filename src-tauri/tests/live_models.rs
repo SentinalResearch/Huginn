@@ -61,8 +61,8 @@ fn coder_fills_in_the_middle() {
 fn thinking_off_is_faster_than_thinking_on() {
     let model = setting("PLANNER_MODEL", "gemma4:12b-mlx");
     let question = ask("What is 17 * 3? Answer with the number only.");
-    let off = ChatOptions { max_tokens: 2000, temperature: Some(0.0), reasoning_effort: Some("none".into()) };
-    let on = ChatOptions { max_tokens: 2000, temperature: Some(0.0), reasoning_effort: Some("medium".into()) };
+    let off = ChatOptions { max_tokens: 2000, temperature: Some(0.0), reasoning_effort: Some("none".into()), json_schema: None };
+    let on = ChatOptions { max_tokens: 2000, temperature: Some(0.0), reasoning_effort: Some("medium".into()), json_schema: None };
 
     let quick = block_on(model_chat(url(), None, model.clone(), question.clone(), off)).unwrap();
     let slow = block_on(model_chat(url(), None, model, question, on)).unwrap();

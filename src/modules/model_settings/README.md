@@ -93,7 +93,11 @@ From `src/modules/model_settings` (index.ts):
 | `model_load` / `model_unload` | `{ baseUrl, apiKey, kind, model }` | nothing |
 | `model_settings_load` / `model_settings_save` | nothing / `{ json }` | settings text / nothing |
 
-`options` is `{ maxTokens, temperature, reasoningEffort }`. `finish` is `stop`, `length` (hit
+`options` is `{ maxTokens, temperature, reasoningEffort, jsonSchema? }`. `jsonSchema`
+(`{ name, schema }`, from the prompts module's schemas.ts) turns on JSON mode: it is sent as
+`response_format: { type: "json_schema", … }`, which Ollama and LM Studio both accept (LM
+Studio does not accept the plainer `json_object`), and the server holds the answer to that
+shape. A server that answers a JSON-mode request with a 4xx is asked once more without it. `finish` is `stop`, `length` (hit
 max length), `cancelled`, or empty. `baseUrl` may be typed with or without `/v1`.
 LM Studio ignores the `suffix` of fill-in-the-middle, so Completions works best on Ollama.
 

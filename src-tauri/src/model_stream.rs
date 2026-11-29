@@ -19,7 +19,9 @@
 //!
 //! Full module docs: src/modules/model_settings/README.md.
 
-use crate::model_client::{chat_request_body, elapsed_millis, endpoint_url, reasoning_of, send_with_key, ChatMessage, ChatOptions, ModelReply, CHAT_TIMEOUT};
+use crate::model_client::{
+    chat_request_body, elapsed_millis, endpoint_url, reasoning_of, rejected_json_mode, send_with_key, without_json, ChatMessage, ChatOptions, ModelReply, CHAT_TIMEOUT,
+};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -79,7 +81,12 @@ pub async fn model_chat_stream(
 ) -> Result<ModelReply, String> {
     let stop = Arc::new(AtomicBool::new(false));
     lock(&cancels)?.insert(request_id.clone(), stop.clone());
-    let result = stream_answer(&app, &request_id, &stop, &base_url, api_key, &model, &messages, &options).await;
+    let mut result = stream_answer(&app, &request_id, &stop, &base_url, api_key.clone(), &model, &messages, &options).await;
+    // A server without JSON mode turns the request down before any word streams, so asking
+    // again without it is safe (see `rejected_json_mode` in model_client.rs).
+    if rejected_json_mode(&options, &result) {
+        result = stream_answer(&app, &request_id, &stop, &base_url, api_key, &model, &messages, &without_json(&options)).await;
+    }
     lock(&cancels)?.remove(&request_id);
     result
 }

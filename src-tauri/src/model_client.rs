@@ -42,6 +42,24 @@ pub struct ChatOptions {
     /// How hard a thinking model thinks: "none" turns thinking off, then "low", "medium",
     /// "high". None leaves it to the model. Ollama and LM Studio both accept this field.
     pub reasoning_effort: Option<String>,
+    /// JSON mode: when set, the server must answer with JSON that fits this schema. Sent as
+    /// `response_format` (see `chat_request_body`). None: a free text answer.
+    #[serde(default)]
+    pub json_schema: Option<JsonSchema>,
+}
+
+/// The shape a JSON answer must have, as the OpenAI-compatible `response_format` names it.
+///
+/// Why a schema and not plain `{"type": "json_object"}`: Ollama accepts both, but LM Studio
+/// only accepts `json_schema`, so the schema form is the one that works on every server we use.
+/// The server turns the schema into a grammar, so a small model cannot write prose, code
+/// fences or a broken bracket (tested on Ollama 0.40 on 2026-11-29).
+#[derive(Debug, Clone, Deserialize)]
+pub struct JsonSchema {
+    /// A short name for the shape, for example "hint_ladder". Letters, digits, `_` and `-`.
+    pub name: String,
+    /// A JSON Schema object, written in src/modules/prompts/schemas.ts.
+    pub schema: Value,
 }
 
 /// What a model call returns to the UI.
@@ -81,10 +99,16 @@ pub async fn model_chat(
     options: ChatOptions,
 ) -> Result<ModelReply, String> {
     let url = endpoint_url(&base_url, "chat/completions");
-    let request = chat_request_body(&model, &messages, &options, false);
     let started = Instant::now();
-    let body = send(reqwest::Client::new().post(&url).json(&request), api_key, CHAT_TIMEOUT).await?;
-    let (text, reasoning, finish) = parse_chat_reply(&body)?;
+    let request = chat_request_body(&model, &messages, &options, false);
+    let mut result = send(reqwest::Client::new().post(&url).json(&request), api_key.clone(), CHAT_TIMEOUT).await;
+    // A server without JSON mode rejects the request; ask again without it (the app's JSON
+    // readers still cope with a free text answer). See `rejected_json_mode`.
+    if rejected_json_mode(&options, &result) {
+        let plain = chat_request_body(&model, &messages, &without_json(&options), false);
+        result = send(reqwest::Client::new().post(&url).json(&plain), api_key, CHAT_TIMEOUT).await;
+    }
+    let (text, reasoning, finish) = parse_chat_reply(&result?)?;
     Ok(ModelReply { text, reasoning, millis: elapsed_millis(started), finish })
 }
 
@@ -125,7 +149,25 @@ pub(crate) fn chat_request_body(model: &str, messages: &[ChatMessage], options: 
     if let Some(effort) = options.reasoning_effort.as_deref().filter(|e| !e.is_empty()) {
         body["reasoning_effort"] = json!(effort);
     }
+    if let Some(shape) = &options.json_schema {
+        body["response_format"] = json!({
+            "type": "json_schema",
+            "json_schema": { "name": shape.name, "strict": true, "schema": shape.schema },
+        });
+    }
     body
+}
+
+/// True when a request asked for JSON mode and the server turned the request down (a 4xx
+/// answer). Older servers, and some OpenAI-compatible ones, do not know `response_format`.
+/// Network errors and 5xx answers are not retried: without JSON mode they would fail too.
+pub(crate) fn rejected_json_mode<T>(options: &ChatOptions, result: &Result<T, String>) -> bool {
+    options.json_schema.is_some() && matches!(result, Err(message) if message.starts_with("The server said 4"))
+}
+
+/// The same options with JSON mode switched off, for the retry after `rejected_json_mode`.
+pub(crate) fn without_json(options: &ChatOptions) -> ChatOptions {
+    ChatOptions { json_schema: None, ..options.clone() }
 }
 
 /// Adds the API key (when set) and a timeout to a request, then sends it. The timeout covers
@@ -266,14 +308,38 @@ mod tests {
     #[test]
     fn request_body_only_sends_options_that_are_set() {
         let messages = vec![ChatMessage { role: "user".into(), content: "hi".into() }];
-        let plain = ChatOptions { max_tokens: 10, temperature: None, reasoning_effort: None };
+        let plain = ChatOptions { max_tokens: 10, temperature: None, reasoning_effort: None, json_schema: None };
         let body = chat_request_body("m", &messages, &plain, false);
-        assert!(body.get("temperature").is_none() && body.get("reasoning_effort").is_none());
+        assert!(body.get("temperature").is_none() && body.get("reasoning_effort").is_none() && body.get("response_format").is_none());
 
-        let no_thinking = ChatOptions { max_tokens: 10, temperature: Some(0.2), reasoning_effort: Some("none".into()) };
+        let no_thinking = ChatOptions { max_tokens: 10, temperature: Some(0.2), reasoning_effort: Some("none".into()), json_schema: None };
         let body = chat_request_body("m", &messages, &no_thinking, true);
         assert_eq!(body["reasoning_effort"], "none");
         assert_eq!(body["stream"], true);
+    }
+
+    #[test]
+    fn json_mode_sends_the_schema_as_response_format() {
+        let messages = vec![ChatMessage { role: "user".into(), content: "hi".into() }];
+        let schema = json!({ "type": "object", "properties": { "hints": { "type": "array" } }, "required": ["hints"] });
+        let options = ChatOptions { max_tokens: 10, temperature: None, reasoning_effort: None, json_schema: Some(JsonSchema { name: "hint_ladder".into(), schema: schema.clone() }) };
+        let body = chat_request_body("m", &messages, &options, false);
+        assert_eq!(body["response_format"]["type"], "json_schema");
+        assert_eq!(body["response_format"]["json_schema"]["name"], "hint_ladder");
+        assert_eq!(body["response_format"]["json_schema"]["schema"], schema);
+    }
+
+    #[test]
+    fn only_a_rejected_json_request_is_asked_again_without_json() {
+        let schema = Some(JsonSchema { name: "x".into(), schema: json!({}) });
+        let json_on = ChatOptions { max_tokens: 10, temperature: None, reasoning_effort: None, json_schema: schema };
+        let json_off = without_json(&json_on);
+        let rejected: Result<(), String> = Err("The server said 400 Bad Request: unknown field".into());
+        let offline: Result<(), String> = Err("Cannot reach the model server.".into());
+        assert!(rejected_json_mode(&json_on, &rejected));
+        assert!(!rejected_json_mode(&json_on, &offline));
+        assert!(!rejected_json_mode(&json_off, &rejected));
+        assert!(json_off.json_schema.is_none());
     }
 
     #[test]

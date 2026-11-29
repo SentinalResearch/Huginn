@@ -110,6 +110,21 @@ export interface ChatOptions {
   temperature: number | null;
   /** "none" turns thinking off; null lets the model decide. */
   reasoningEffort: string | null;
+  /**
+   * JSON mode: the answer must be JSON of this shape (sent as `response_format`; see
+   * model_client.rs). Leave out for a free text answer. The shapes live in the prompts module
+   * (schemas.ts), next to the prompts that ask for them. A server without JSON mode is asked
+   * again without it, so callers still read the answer with their forgiving JSON readers.
+   */
+  jsonSchema?: JsonSchema | null;
+}
+
+/** The shape a JSON answer must have: a short name and a JSON Schema object. */
+export interface JsonSchema {
+  /** For example "hint_ladder". Letters, digits, "_" and "-". */
+  name: string;
+  /** A JSON Schema object (type, properties, required, ...). */
+  schema: Record<string, unknown>;
 }
 
 /**

@@ -4,7 +4,7 @@
  * When the person asks for a hint (the composer's Hint button, or "Get a hint" under a failing
  * test run), the Mentor model writes four graded hints in one call: nudge, concept, example,
  * fix (in learning mode the fix is said in words, not code). Only the first shows; each "Next hint →" reveals one more, so the answer never comes
- * first. Thinking is turned off and the answer is strict JSON (see hints.ts).
+ * first. Thinking is turned off and the answer is JSON, held to HINT_LADDER_SCHEMA by JSON mode (read in hints.ts).
  *
  * Uses model_settings (chat, choiceFor("mentor")) and prompts, through their index.
  */
@@ -14,7 +14,7 @@ import type { ModelSettingsHandle } from "../model_settings";
 import { chat } from "../model_settings";
 import type { Plan } from "../project_space";
 import type { CodeContext } from "../prompts";
-import { hintLadderPrompt } from "../prompts";
+import { HINT_LADDER_SCHEMA, hintLadderPrompt } from "../prompts";
 import { taskLine, terminalSummary } from "./context";
 import { HintItem, newItemId } from "./feed";
 import { parseHints } from "./hints";
@@ -61,7 +61,7 @@ export function useHints({ models, feed, getContext, checks, plan }: HintsInput)
       add(item);
       setBusy(true);
       const messages = hintLadderPrompt({ context: getContext(), terminal: terminalSummary(checks), task: taskLine(plan), question, learningMode: !!plan?.learningMode });
-      const options = { ...call.options, reasoningEffort: "none", maxTokens: HINT_MAX_TOKENS, temperature: HINT_TEMPERATURE };
+      const options = { ...call.options, reasoningEffort: "none", maxTokens: HINT_MAX_TOKENS, temperature: HINT_TEMPERATURE, jsonSchema: HINT_LADDER_SCHEMA };
       const change = await chat(call.endpoint, call.model, messages, options)
         .then((reply) => {
           const hints = parseHints(reply.text);

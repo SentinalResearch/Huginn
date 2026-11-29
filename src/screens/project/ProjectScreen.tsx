@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chat } from "../../modules/model_settings";
 import { Plan, currentMilestoneIndex, nextTask } from "../../modules/project_space";
+import { NEW_TASK_SCHEMA } from "../../modules/prompts";
 import type { ScreenProps } from "../types";
 import { briefFacts, briefPrompt } from "./brief";
 import { NeedsYou } from "./NeedsYou";
@@ -39,7 +40,7 @@ import "./project.css";
 /** The brief is short and quick: thinking off, a small token budget (60 words is about 80 tokens). */
 const BRIEF_OPTIONS = { reasoningEffort: "none", maxTokens: 240 };
 /** Mapping a sentence to a task: thinking off too, so the new task appears in seconds. */
-const NEW_TASK_OPTIONS = { reasoningEffort: "none", maxTokens: 700, temperature: 0.2 };
+const NEW_TASK_OPTIONS = { reasoningEffort: "none", maxTokens: 700, temperature: 0.2, jsonSchema: NEW_TASK_SCHEMA };
 
 /** The Project screen. Props: see ScreenProps in ../types.ts. */
 export function ProjectScreen({ active, project, plan, onPlanChange, models, checks, navigate, openInCode }: ScreenProps) {

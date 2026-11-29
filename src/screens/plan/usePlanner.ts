@@ -17,8 +17,9 @@
  *
  * The JSON call always runs with thinking off. With thinking on ("low" on Gemma 4), a revision
  * spent all 12,000 tokens thinking and never wrote the JSON, twice, after about 2.5 minutes;
- * with thinking off the same revision took 18 s (tested 2026-11-28). If the first answer can't
- * be read, it asks once more with a firmer "JSON only" line before giving up.
+ * with thinking off the same revision took 18 s (tested 2026-11-28). It also uses JSON mode
+ * (PLAN_SCHEMA), so the answer is held to the plan's shape. If the first answer still can't be
+ * read, it asks once more with a firmer "JSON only" line before giving up.
  * The conversation lives in memory only, so it survives switching screens but not a restart.
  *
  * Side effects: model calls through the model_settings module.
@@ -26,7 +27,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatMessage, ModelSettingsHandle, RoleCall, streamChat, useStreamedAnswer } from "../../modules/model_settings";
 import { Plan, PlanDraft, parsePlanReply, planSummary, planToDraftJson } from "../../modules/project_space";
-import { planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage } from "../../modules/prompts";
+import { PLAN_SCHEMA, planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage } from "../../modules/prompts";
 import { visibleAnswer } from "./text";
 
 /** One item in the thread: a mentor message, the person's message, a note chip, or typing dots. */
@@ -118,6 +119,8 @@ export async function requestDraft(call: RoleCall, history: ChatMessage[], plan:
     reasoningEffort: PLAN_JSON_THINKING,
     maxTokens: Math.max(call.options.maxTokens, MIN_PLAN_TOKENS),
     temperature: PLAN_TEMPERATURE,
+    // JSON mode: the server holds the answer to the plan's shape, so prose and fences can't get in.
+    jsonSchema: PLAN_SCHEMA,
   };
   for (let attempt = 1; attempt <= PLAN_JSON_ATTEMPTS; attempt++) {
     const messages: ChatMessage[] = [

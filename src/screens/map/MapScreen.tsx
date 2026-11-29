@@ -38,6 +38,7 @@ import {
   useLineNotes,
 } from "../../modules/code_map";
 import { chat } from "../../modules/model_settings";
+import { LINE_NOTES_SCHEMA } from "../../modules/prompts";
 import type { PromptMessage } from "../../modules/prompts";
 import type { ScreenProps } from "../types";
 import { FunctionBlock } from "./FunctionBlock";
@@ -47,7 +48,7 @@ import { MapHead, MapMessage } from "./MapHead";
 import "./map.css";
 
 /** Line notes are short and asked for often: thinking off, a modest budget, steady wording. */
-const NOTES_OPTIONS = { reasoningEffort: "none", maxTokens: 900, temperature: 0.2 };
+const NOTES_OPTIONS = { reasoningEffort: "none", maxTokens: 900, temperature: 0.2, jsonSchema: LINE_NOTES_SCHEMA };
 
 /** The Map screen. Props: see ScreenProps in ../types.ts. */
 export function MapScreen({ active, project, models, checks, openInCode }: ScreenProps) {

@@ -19,6 +19,7 @@ From `src/modules/prompts` (index.ts):
 | `anotherWayPrompt(request)` | One better way to write lines just changed, as JSON. Never a bug fix; keeps every return. |
 | `planChatSystemPrompt`, `planJsonSystemPrompt`, `planJsonUserMessage` (planning.ts) | The Plan screen's spoken reply and its plan JSON. The JSON names a pytest test per task, keeps ids and finished tasks, and follows what the chat just said. |
 | `lineNotesPrompt(request)`, `CODE_MAP_PROMPTS_VERSION` (codeMap.ts) | The Map page's line notes: a one-sentence summary of a function and a short note per line worth explaining, as JSON with real file line numbers. Never fixes the code. |
+| `HINT_LADDER_SCHEMA`, `ANOTHER_WAY_SCHEMA`, `LINE_NOTES_SCHEMA`, `PLAN_SCHEMA`, `NEW_TASK_SCHEMA`, `WRAP_UP_SCHEMA` (schemas.ts) | The JSON shape each JSON prompt asks for, sent as JSON mode (`ChatOptions.jsonSchema`) so the model server's grammar keeps out prose, fences and broken brackets. Change a prompt's JSON, its schema and its reader together. |
 | `plannerSystemPrompt(context)` | The Planner's instructions plus the open file: small scope, clear finish lines. |
 | `fileReminder(context)` | A line added to the newest question: the Mentor already has the file, so it must not ask for it. |
 | `trimCode(code)`, `MAX_CONTEXT_CHARS` | Cuts long files to about 3k tokens, marking the cut. |
@@ -47,4 +48,4 @@ const system = mentorSystemPrompt({ fileName: "habits.py", language: "Python", c
 
 ## Tests
 
-`prompts.test.ts`, `planning.test.ts`, `codeMap.test.ts`.
+`prompts.test.ts`, `planning.test.ts`, `codeMap.test.ts`, `schemas.test.ts` (each schema accepts its prompt's own example).
