@@ -14,3 +14,7 @@ export { lineChanges } from "./lineChanges";
 export type { LineChanges } from "./lineChanges";
 export { applyLineEdit, disposeModel, modelText } from "./monacoModels";
 export { EDITOR_THEMES, monaco } from "./monacoSetup";
+export { EMPTY_EDITOR_GROUPS, editorGroupsReducer, focusedGroup, groupsShowing, openPaths, restoreGroups } from "./editorGroups";
+export type { EditorGroup, EditorGroupsAction, EditorGroupsState } from "./editorGroups";
+export { EMPTY_HISTORY, JUMP_LINES, canGoBack, canGoForward, forgetFile, recordPlace, stepHistory } from "./navigationHistory";
+export type { CodePlace, NavigationHistory } from "./navigationHistory";

@@ -111,3 +111,98 @@ html.resizing-terminal * {
   --brand-soft: var(--accent-soft);
   --voice: var(--sans);
 }
+
+/* App-only: split panes (ui_kit/SplitView.tsx), for code side by side and several shells.
+   The mockup shows one editor and one shell; when there are more, they sit in plain boxes
+   divided by the design's 1 px --line, like the borders between the mockup's panels. Each
+   pane is placed by percentages inside .splitview (see splitLayout.ts for why). */
+.splitview {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.splitpane {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+/* The divider: a 1 px line in the middle of an 8 px strip to grab. Hover (after a short
+   pause, like macOS split views) or a drag turns the line into the accent, as the Terminal's
+   top edge does. */
+.splitdivider {
+  position: absolute;
+  z-index: 3;
+}
+.splitdivider.row {
+  width: 8px;
+  margin-left: -4px;
+  cursor: col-resize;
+}
+.splitdivider.column {
+  height: 8px;
+  margin-top: -4px;
+  cursor: row-resize;
+}
+.splitdivider::after {
+  content: "";
+  position: absolute;
+  background: var(--line);
+  transition: background 0.15s 0s;
+}
+.splitdivider.row::after {
+  left: 3px;
+  width: 1px;
+  top: 0;
+  bottom: 0;
+}
+.splitdivider.column::after {
+  top: 3px;
+  height: 1px;
+  left: 0;
+  right: 0;
+}
+.splitdivider:hover::after {
+  background: var(--accent);
+  transition-delay: 0.3s;
+}
+html.resizing-panes .splitdivider::after {
+  transition: none;
+}
+html.resizing-panes,
+html.resizing-panes * {
+  user-select: none;
+}
+html.resizing-panes .splitview:has(.splitdivider.row:active),
+html.resizing-panes .splitview:has(.splitdivider.row:active) * {
+  cursor: col-resize !important;
+}
+html.resizing-panes .splitview:has(.splitdivider.column:active),
+html.resizing-panes .splitview:has(.splitdivider.column:active) * {
+  cursor: row-resize !important;
+}
+/* Where a dragged tab or shell would land: the soft accent over the side it would take (half
+   the pane), or over the whole pane when it would go into it. */
+.splitdrop {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  margin: 4px;
+}
+.splitdrop.center { inset: 0; }
+.splitdrop.left { left: 0; top: 0; bottom: 0; width: calc(50% - 8px); }
+.splitdrop.right { right: 0; top: 0; bottom: 0; width: calc(50% - 8px); }
+.splitdrop.top { top: 0; left: 0; right: 0; height: calc(50% - 8px); }
+.splitdrop.bottom { bottom: 0; left: 0; right: 0; height: calc(50% - 8px); }
+/* While a tab or a shell is dragged onto panes (ui_kit/paneDrag.ts). */
+html.dragging-pane,
+html.dragging-pane * {
+  cursor: grabbing !important;
+  user-select: none;
+}

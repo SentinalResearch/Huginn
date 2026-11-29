@@ -172,3 +172,32 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Back, Forward and Split at the end of the tab row (EditorTabs `actions`). They are the
+   design's quiet `.tib` icon buttons; these rules undo the `.ftabs button` tab look that would
+   otherwise apply to them, and the design's filled first icon (meant for the Terminal's ▶). */
+.ftabs .ftabs-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.ftabs .ftabs-actions .tib {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  gap: 0;
+  border-radius: 6px;
+  justify-content: center;
+}
+.ftabs .ftabs-actions .tib:first-child svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.ftabs .ftabs-actions .tib:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: none;
+  color: var(--mute);
+}

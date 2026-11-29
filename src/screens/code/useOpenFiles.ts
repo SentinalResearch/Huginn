@@ -1,9 +1,11 @@
 /**
  * Code screen: the open files (tabs) and everything that reads or writes them: open, save,
- * close with an unsaved-changes prompt, apply a mentor suggestion, and reveal a line.
+ * close with an unsaved-changes prompt, apply a mentor suggestion, and reveal a line. Also the
+ * editor groups: several editors side by side, each with its own tabs.
  *
- * The tab state itself is the editor module's pure reducer (openFiles.ts); this hook adds the
- * disk and Monaco work around it, carried over from the earlier App.tsx. It also remembers,
+ * Two pure reducers from the editor module hold the state: openFiles.ts keeps each open file's
+ * text (once, however many groups show it), and editorGroups.ts keeps which group shows which
+ * files and how the groups are laid out. This hook adds the disk and Monaco work around them. It also remembers,
  * per file, the text at the last commit when that is known, for the gutter marks (see
  * `baseFor` below). Talks to the disk only through the files module.
  */
@@ -11,17 +13,25 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { baseName, readFile, writeFile } from "../../modules/files";
 import {
+  EMPTY_EDITOR_GROUPS,
   EMPTY_OPEN_FILES,
+  EditorGroupsAction,
+  EditorGroupsState,
   OpenFile,
   OpenFilesState,
   RevealRequest,
   activeFile,
   applyLineEdit,
   disposeModel,
+  editorGroupsReducer,
+  focusedGroup,
+  groupsShowing,
   isDirty,
   modelText,
   openFilesReducer,
+  restoreGroups,
 } from "../../modules/editor";
+import type { DropSide } from "../../modules/ui_kit";
 import type { ChangeKind } from "../../modules/git";
 import { locateLines } from "../../modules/mentor_chat";
 import type { IdeaEdit, SavedFile } from "../../modules/mentor_chat";
@@ -31,19 +41,41 @@ export type GitKindOf = (path: string) => ChangeKind | null | undefined;
 
 /** Everything the Code screen does with open files. */
 export interface OpenFilesHandle {
+  /** Every open file (each once, whichever groups show it); `activePath` is the focused group's file. */
   tabs: OpenFilesState;
+  /** The file in front in the focused group. */
   current: OpenFile | undefined;
-  /** Opens a file in a tab (or brings its tab forward). `createIfMissing` opens a planned file that does not exist yet as an empty tab. */
-  openFile: (path: string, createIfMissing?: boolean) => Promise<boolean>;
+  /** The editor groups: their tabs, layout and which one is focused. */
+  groups: EditorGroupsState;
+  /**
+   * Opens a file in a tab of the focused group (or `groupId`), or brings its tab forward.
+   * `createIfMissing` opens a planned file that does not exist yet as an empty tab.
+   */
+  openFile: (path: string, createIfMissing?: boolean, groupId?: string) => Promise<boolean>;
+  /** Brings a tab of a group forward and focuses that group. */
+  selectTab: (path: string, groupId: string) => void;
+  /** Gives the keyboard focus (for ⌘S, new files, the crumbs) to a group. */
+  focusGroup: (groupId: string) => void;
+  /** Opens a new group beside the focused one, on `side`, showing the same file. */
+  splitGroup: (side: DropSide) => void;
+  /** A tab dragged from one group onto another (or onto an edge): see editorGroups.ts `moved`. */
+  moveTab: (path: string, fromGroupId: string, toGroupId: string, side: DropSide) => void;
+  /** A divider between groups was dragged (see ui_kit SplitView `onResize`). */
+  resizeGroups: (splitId: string, index: number, boundary: number, minShare: number) => void;
+  /** Puts back a saved groups layout once the files are reopened (session store); `open` is the files that did reopen. */
+  restoreLayout: (saved: unknown, open: string[]) => void;
   /** Records an edit typed in the editor. */
   edit: (path: string, text: string) => void;
   /** Writes `text` to disk. Resolves to true when saved. */
   saveFile: (path: string, text: string) => Promise<boolean>;
   /** Saves the file in front with the editor's freshest text (⌘S from anywhere). */
   saveCurrent: () => Promise<boolean>;
-  /** Closes a tab, asking first when it has unsaved changes. */
-  closeTab: (path: string) => Promise<void>;
-  /** Replaces lines of a file as one undoable edit, then shows them. */
+  /**
+   * Closes a file's tab in one group, or in every group when `groupId` is left out (a file
+   * renamed or moved to the Trash). Asks first when this closes the file's last tab and it
+   * has unsaved changes.
+   */
+  closeTab: (path: string, groupId?: string) => Promise<void>;
   /**
    * Applies a Mentor "Apply": finds `edit.oldLines` in the file as it is now (they may have
    * moved) and replaces them as one undo step. Resolves false, changing nothing, when those
@@ -52,6 +84,8 @@ export interface OpenFilesHandle {
   applyEdit: (edit: IdeaEdit) => Promise<boolean>;
   /** Opens a file and scrolls to a line, highlighting it. */
   revealLine: (path: string, line: number) => Promise<void>;
+  /** Moves the focused editor's cursor to a line and column of an open file, without the highlight (Back and Forward). */
+  showPlace: (path: string, line: number, column: number) => void;
   reveal: RevealRequest | null;
   /** The last successful save, for the Mentor's "another way" ideas. */
   lastSaved: SavedFile | null;
@@ -81,7 +115,10 @@ function baseFor(kind: ChangeKind | null | undefined, diskText: string): string 
  * remounts this hook for each project, so a new project always starts with no tabs.
  */
 export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Promise<string | null>): OpenFilesHandle {
-  const [tabs, dispatch] = useReducer(openFilesReducer, EMPTY_OPEN_FILES);
+  const [documents, dispatch] = useReducer(openFilesReducer, EMPTY_OPEN_FILES);
+  const [groups, groupsDispatch] = useReducer(editorGroupsReducer, EMPTY_EDITOR_GROUPS);
+  // What callers see as "the tabs": every open file, with the focused group's file in front.
+  const tabs: OpenFilesState = { files: documents.files, activePath: focusedGroup(groups).activePath };
   const [bases, setBases] = useState<Record<string, string | null>>({});
   const [lastSaved, setLastSaved] = useState<SavedFile | null>(null);
   const [reveal, setReveal] = useState<RevealRequest | null>(null);
@@ -89,6 +126,8 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
   // Async actions read the newest tabs and git view through refs, not stale closures.
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
+  const groupsRef = useRef(groups);
+  groupsRef.current = groups;
   const kindOfRef = useRef(kindOf);
   kindOfRef.current = kindOf;
   const headTextRef = useRef(headText);
@@ -101,11 +140,11 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
       .catch(() => undefined); // No marks for this file is the only consequence.
   }, []);
 
-  useDisposeClosedModels(tabs);
+  useDisposeClosedModels(documents);
 
-  const openFile = useCallback(async (path: string, createIfMissing = false) => {
+  const openFile = useCallback(async (path: string, createIfMissing = false, groupId?: string) => {
     if (tabsRef.current.files.some((f) => f.path === path)) {
-      dispatch({ type: "selected", path });
+      groupsDispatch({ type: "opened", path, groupId });
       return true;
     }
     try {
@@ -114,6 +153,7 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
         throw reason;
       });
       dispatch({ type: "opened", path, text: text ?? "" });
+      groupsDispatch({ type: "opened", path, groupId });
       const base = text === null ? "" : baseFor(kindOfRef.current(path), text);
       setBases((now) => ({ ...now, [path]: base }));
       if (base === null) fillBaseFromGit(path);
@@ -141,12 +181,17 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
   }, []);
 
   const saveCurrent = useCallback(async () => {
-    const file = activeFile(tabsRef.current);
+    const file = activeFile({ files: tabsRef.current.files, activePath: focusedGroup(groupsRef.current).activePath });
     if (!file) return false;
     return saveFile(file.path, modelText(file.path) ?? file.text);
   }, [saveFile]);
 
-  const closeTab = useCallback(async (path: string) => {
+  const closeTab = useCallback(async (path: string, groupId?: string) => {
+    // Another group still shows the file: only this tab goes, the file stays open.
+    if (groupId && groupsShowing(groupsRef.current, path) > 1) {
+      groupsDispatch({ type: "closed", path, groupId });
+      return;
+    }
     const file = tabsRef.current.files.find((f) => f.path === path);
     if (file && isDirty(file)) {
       const discard = await ask(`${baseName(path)} has unsaved changes. Close it anyway?`, {
@@ -157,6 +202,7 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
       });
       if (!discard) return;
     }
+    groupsDispatch({ type: "closedEverywhere", path });
     dispatch({ type: "closed", path });
   }, []);
 
@@ -166,6 +212,10 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
     },
     [openFile],
   );
+
+  const showPlace = useCallback((path: string, line: number, column: number) => {
+    setReveal({ path, line, column, flash: false, id: Date.now() });
+  }, []);
 
   const applyEdit = useCallback(
     async ({ path, oldLines, fromLine, newText }: IdeaEdit) => {
@@ -192,8 +242,33 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
   const edit = useCallback((path: string, text: string) => dispatch({ type: "edited", path, text }), []);
   const baseTextOf = useCallback((path: string) => bases[path] ?? null, [bases]);
 
+  const groupActions = useGroupActions(groupsDispatch);
+
   const current = activeFile(tabs);
-  return { tabs, current, openFile, edit, saveFile, saveCurrent, closeTab, applyEdit, revealLine, reveal, lastSaved, baseTextOf, rebase, error };
+  return {
+    tabs, current, groups, openFile, ...groupActions, edit, saveFile, saveCurrent, closeTab,
+    applyEdit, revealLine, showPlace, reveal, lastSaved, baseTextOf, rebase, error,
+  };
+}
+
+/** The group actions that only pass an action to the groups reducer. */
+function useGroupActions(groupsDispatch: (action: EditorGroupsAction) => void) {
+  const selectTab = useCallback((path: string, groupId: string) => groupsDispatch({ type: "selected", path, groupId }), [groupsDispatch]);
+  const focusGroup = useCallback((groupId: string) => groupsDispatch({ type: "focused", groupId }), [groupsDispatch]);
+  const splitGroup = useCallback((side: DropSide) => groupsDispatch({ type: "split", side }), [groupsDispatch]);
+  const moveTab = useCallback(
+    (path: string, fromGroupId: string, toGroupId: string, side: DropSide) => groupsDispatch({ type: "moved", path, fromGroupId, toGroupId, side }),
+    [groupsDispatch],
+  );
+  const resizeGroups = useCallback(
+    (splitId: string, index: number, boundary: number, minShare: number) => groupsDispatch({ type: "resized", splitId, index, boundary, minShare }),
+    [groupsDispatch],
+  );
+  const restoreLayout = useCallback(
+    (saved: unknown, open: string[]) => groupsDispatch({ type: "restored", state: restoreGroups(saved, open) }),
+    [groupsDispatch],
+  );
+  return { selectTab, focusGroup, splitGroup, moveTab, resizeGroups, restoreLayout };
 }
 
 /**

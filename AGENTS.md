@@ -104,7 +104,7 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | `project_space` | Kickoff wizard, plan file (`project.plan.json` and `PLAN.md`), to-do board, milestones, notes, session log. |
 | `learner_profile` | Concepts seen, used and explained; drives help levels. |
 | `prompts` (built) | Versioned prompt files, one per role, tuned for small local models. |
-| `ui_kit` (built) | Small display pieces shared by modules, such as the progress bar. |
+| `ui_kit` (built) | Small display pieces shared by modules, such as the progress bar and split panes (editor groups, several terminals). |
 | `project_setup` (built) | New projects: folder, git, Python environment (venv, Conda, existing), `.learneditor.json`. |
 | `checks` (built) | Runs pytest and Ruff for the Tests and Problems tabs. |
 | `code_map` (built) | The Map page's picture of the code: functions per file, calls, data files and tests, read with Python's `ast` (never run); line notes from the Mentor, cached. |

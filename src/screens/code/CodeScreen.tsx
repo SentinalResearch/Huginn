@@ -13,8 +13,8 @@
  *   └──────────────────────────────────────────────────────────────────────┘
  *
  * This file only wires the parts together; each part has its own file in this folder:
- * usePanels (room for panels), useOpenFiles (tabs, save, apply), useProjectStatus (git and
- * Python), useMentorNote (pip, note, nudge), useCodeKeys (shortcuts), CodeArea (tabs, editor,
+ * usePanels (room for panels), useOpenFiles (tabs, editor groups, save, apply), useNavigation
+ * (Back and Forward), useProjectStatus (git and Python), useMentorNote (pip, note, nudge), useCodeKeys (shortcuts), CodeArea (tabs, editor,
  * nudge), HeaderControls, StatusFooter, FilesPanel, useCodeRequest (links from other screens). The Terminal, Mentor, Commit and quick
  * open panels come from their modules.
  *
@@ -37,6 +37,7 @@ import { useOpenFiles } from "./useOpenFiles";
 import { useProjectStatus } from "./useProjectStatus";
 import { useMentorNote } from "./useMentorNote";
 import { useCodeKeys } from "./useCodeKeys";
+import { useNavigation } from "./useNavigation";
 import { useSavedTabs } from "./useSavedTabs";
 import { useTreeActions } from "./useTreeActions";
 import { useCodeRequest } from "./useCodeRequest";
@@ -95,6 +96,7 @@ function ProjectCode(props: ProjectCodeProps) {
   const files = useOpenFiles(kindOf, headText);
   // Reopen the tabs and panels as they were left (session store).
   useSavedTabs(root, files, panelsHandle);
+  const navigation = useNavigation(files);
   const note = useMentorNote(panels.mentor);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [quickOpen, setQuickOpen] = useState(false);
@@ -186,7 +188,23 @@ function ProjectCode(props: ProjectCodeProps) {
     return wasOpen;
   };
 
+  /** The cursor moved in a group's editor: the footer and Back follow the focused group only. */
+  const onCursor = (groupId: string, path: string, line: number, column: number) => {
+    if (groupId !== files.groups.focusedId) return;
+    setCursor({ line, column });
+    navigation.record({ path, line, column, groupId });
+  };
+  /** The person clicked into a group's editor: it becomes the focused group. */
+  const onFocusEditor = (groupId: string, path: string, line: number, column: number) => {
+    files.focusGroup(groupId);
+    setCursor({ line, column });
+    navigation.record({ path, line, column, groupId });
+  };
+
   useCodeKeys(active, {
+    splitEditor: () => files.splitGroup("right"),
+    goBack: navigation.goBack,
+    goForward: navigation.goForward,
     toggleFiles: () => toggle("files"),
     toggleTerminal: () => toggle("terminal"),
     toggleMentor,
@@ -205,6 +223,10 @@ function ProjectCode(props: ProjectCodeProps) {
     { label: "Run tests", keys: "⌘U", run: runTests },
     { label: "Models and settings", keys: "⌘,", run: () => props.navigate("settings") },
     { label: "Run file", keys: "⌘R", run: () => void runFile() },
+    { label: "Split editor right", keys: "⌘\\", run: () => files.splitGroup("right") },
+    { label: "Split editor down", keys: "", run: () => files.splitGroup("bottom") },
+    { label: "Go back", keys: "⌃-", run: navigation.goBack },
+    { label: "Go forward", keys: "⌃⇧-", run: navigation.goForward },
     { label: "Toggle terminal", keys: "⌘`", run: () => toggle("terminal") },
     { label: "Toggle files", keys: "⌘B", run: () => toggle("files") },
     { label: "Ask the mentor", keys: "⌘J", run: askMentor },
@@ -241,10 +263,12 @@ function ProjectCode(props: ProjectCodeProps) {
         files={files}
         symbol={current?.path.endsWith(".py") ? enclosingSymbol(current.text, cursor.line) : null}
         failuresOf={failuresOf}
-        onCursor={(line, column) => setCursor({ line, column })}
+        onCursor={onCursor}
+        onFocusEditor={onFocusEditor}
         onSaved={() => void status.refresh()}
         note={note}
         onOpenMentor={askMentor}
+        navigation={navigation}
       />
       <FilesPanel
         open={active && panels.files}

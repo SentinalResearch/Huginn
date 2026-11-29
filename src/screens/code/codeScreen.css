@@ -108,3 +108,14 @@ button.mtoast {
   margin-left: 0;
 }
 
+
+/* Editor groups side by side (CodeArea.tsx, ui_kit SplitView). Each group is a column: its
+   tab row, then its editor. A group not in use shows its front tab without the --sunk fill, so
+   the person can tell which editor ⌘S and new files go to. */
+.cs-group .cs-editor {
+  flex: 1;
+  min-height: 0;
+}
+.cs-group.unfocused .ftabs button.on {
+  background: none;
+}
