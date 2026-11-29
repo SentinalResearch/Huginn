@@ -8,8 +8,11 @@
 //! They print what the models answered and how long it took, so you can judge whether a model
 //! is fast and good enough for its role. Each value has a default matching a typical Ollama setup.
 //! `loads_and_unloads` really unloads and reloads PLANNER_MODEL, so run it when that is fine.
+//! `finds_the_context_that_fits` needs LM Studio (MODEL_URL=http://<pc>:1234) and loads
+//! PLANNER_MODEL several times to measure the longest context that fits.
 
 use learn_editor_lib::model_client::{model_chat, model_complete_code, model_list, ChatMessage, ChatOptions};
+use learn_editor_lib::model_context::model_fit_context;
 use learn_editor_lib::model_server::{model_load, model_server_info, model_unload};
 
 /// Reads a setting from the environment, or uses `default`.
@@ -87,7 +90,20 @@ fn loads_and_unloads() {
     block_on(model_unload(url(), None, kind.clone(), model.clone())).unwrap();
     assert!(!is_loaded(), "still loaded after unload");
     let started = std::time::Instant::now();
-    block_on(model_load(url(), None, kind, model.clone())).unwrap();
+    block_on(model_load(url(), None, kind, model.clone(), None)).unwrap();
     println!("loaded {model} in {:.1} s", started.elapsed().as_secs_f32());
     assert!(is_loaded(), "not loaded after load");
+}
+
+#[test]
+#[ignore = "needs LM Studio; loads PLANNER_MODEL several times"]
+fn finds_the_context_that_fits() {
+    let model = setting("PLANNER_MODEL", "qwen/qwen3.8-27b");
+    let started = std::time::Instant::now();
+    let fit = block_on(model_fit_context(url(), None, model.clone())).unwrap();
+    println!("{model}: {} of {} tokens fit, {} loads, {:.0} s", fit.tokens, fit.max_tokens, fit.tries.len(), started.elapsed().as_secs_f32());
+    println!("tries: {:?}", fit.tries);
+    let info = block_on(model_server_info(url(), None)).unwrap();
+    let loaded = info.models.iter().find(|m| m.id == model).and_then(|m| m.loaded_context);
+    assert_eq!(loaded, Some(fit.tokens as u64), "left loaded with the length found");
 }

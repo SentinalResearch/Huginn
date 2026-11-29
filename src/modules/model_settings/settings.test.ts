@@ -1,6 +1,6 @@
 /** Tests for settings.ts. */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, ROLE_DEFAULTS, chatOptionsFor, formatSize, isOtherDevice, newEndpointId, offlineHint, parseSettings, suggestModel } from "./settings";
+import { DEFAULT_SETTINGS, ROLE_DEFAULTS, chatOptionsFor, formatSize, formatTokens, isOtherDevice, newEndpointId, offlineHint, parseSettings, suggestModel } from "./settings";
 
 describe("parseSettings", () => {
   it("uses the defaults when nothing is saved", () => {
@@ -18,6 +18,21 @@ describe("parseSettings", () => {
     expect(saved.roles.mentor).toEqual({ ...ROLE_DEFAULTS.mentor, endpointId: "x", model: "m" });
     expect(saved.roles.completions).toEqual(ROLE_DEFAULTS.completions);
     expect(saved.endpoints).toEqual(DEFAULT_SETTINGS.endpoints);
+    expect(saved.contextLengths).toEqual({});
+  });
+
+  it("keeps the context lengths found per model and drops broken ones", () => {
+    const saved = parseSettings(JSON.stringify({ contextLengths: { "lmstudio|qwen/qwen3.8-27b": 147456, "x|y": -1, "x|z": "big" } }));
+    expect(saved.contextLengths).toEqual({ "lmstudio|qwen/qwen3.8-27b": 147456 });
+  });
+});
+
+describe("formatTokens", () => {
+  it("writes context lengths short, for a model row", () => {
+    expect(formatTokens(147456)).toBe("147k");
+    expect(formatTokens(262144)).toBe("262k");
+    expect(formatTokens(8192)).toBe("8k");
+    expect(formatTokens(512)).toBe("512");
   });
 });
 

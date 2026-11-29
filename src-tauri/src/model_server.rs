@@ -45,6 +45,11 @@ pub struct ServerModel {
     pub kind: String,
     /// The thinking levels the model accepts, when the server says (LM Studio does).
     pub thinking_options: Vec<String>,
+    /// The longest context the model was trained for, in tokens, when the server says
+    /// (LM Studio does). How much of it fits in memory is another matter: see model_context.rs.
+    pub max_context: Option<u64>,
+    /// The context the model is loaded with now, in tokens, when it is loaded and the server says.
+    pub loaded_context: Option<u64>,
 }
 
 /// Finds out what kind of server `base_url` is and lists its models with their loaded state.
@@ -69,22 +74,28 @@ pub async fn model_server_info(base_url: String, api_key: Option<String>) -> Res
     let ids = crate::model_client::model_list(base_url, api_key).await?;
     let models = ids
         .into_iter()
-        .map(|id| ServerModel { id, loaded: true, size_bytes: None, kind: "llm".into(), thinking_options: vec![] })
+        .map(|id| ServerModel { id, loaded: true, size_bytes: None, kind: "llm".into(), thinking_options: vec![], max_context: None, loaded_context: None })
         .collect();
     Ok(ServerInfo { kind: "openai", models })
 }
 
 /// Loads `model` into memory on a server of `kind`, waiting until it is ready.
 ///
+/// `context_length` (tokens) sets how much text the model can read at once; None keeps the
+/// server's default. Only LM Studio takes it at load time. (LM Studio's own default when a
+/// request loads a model by itself is 8,192 tokens, far less than the Mentor's prompt can be.)
+/// Ollama sizes the context per request and its OpenAI-compatible API cannot change it, so for
+/// Ollama the length is set on the server instead (`OLLAMA_CONTEXT_LENGTH`).
+///
 /// Side effect: uses the server's memory (GPU or RAM) until unloaded.
 /// Errors: unknown server kind, not enough memory, or the server refuses.
 #[tauri::command]
-pub async fn model_load(base_url: String, api_key: Option<String>, kind: String, model: String) -> Result<(), String> {
+pub async fn model_load(base_url: String, api_key: Option<String>, kind: String, model: String, context_length: Option<u32>) -> Result<(), String> {
     let root = server_root(&base_url);
     let client = reqwest::Client::new();
     match kind.as_str() {
         "lmstudio" => {
-            send(client.post(format!("{root}/api/v1/models/load")).json(&json!({ "model": model })), api_key, LOAD_TIMEOUT).await?;
+            send(client.post(format!("{root}/api/v1/models/load")).json(&lm_studio_load_body(&model, context_length)), api_key, LOAD_TIMEOUT).await?;
         }
         "ollama" => {
             // Ollama loads a model when asked to generate; an empty request only loads it.
@@ -121,6 +132,14 @@ pub async fn model_unload(base_url: String, api_key: Option<String>, kind: Strin
     Ok(())
 }
 
+/// The body of LM Studio's load request; the context length is only sent when chosen.
+pub(crate) fn lm_studio_load_body(model: &str, context_length: Option<u32>) -> Value {
+    match context_length.filter(|n| *n > 0) {
+        Some(tokens) => json!({ "model": model, "context_length": tokens }),
+        None => json!({ "model": model }),
+    }
+}
+
 /// Reads LM Studio's `/api/v1/models` answer.
 fn parse_lm_studio_models(body: &Value) -> Vec<ServerModel> {
     let empty = vec![];
@@ -136,13 +155,15 @@ fn parse_lm_studio_models(body: &Value) -> Vec<ServerModel> {
                 .as_array()
                 .map(|list| list.iter().filter_map(|o| o.as_str().map(str::to_string)).collect())
                 .unwrap_or_default();
-            Some(ServerModel { id, loaded, size_bytes: m["size_bytes"].as_u64(), kind, thinking_options })
+            let max_context = m["max_context_length"].as_u64();
+            let loaded_context = m["loaded_instances"][0]["config"]["context_length"].as_u64();
+            Some(ServerModel { id, loaded, size_bytes: m["size_bytes"].as_u64(), kind, thinking_options, max_context, loaded_context })
         })
         .collect()
 }
 
 /// The ids of the loaded instances of `model` in LM Studio's model list.
-fn lm_studio_instances(body: &Value, model: &str) -> Vec<String> {
+pub(crate) fn lm_studio_instances(body: &Value, model: &str) -> Vec<String> {
     let empty = vec![];
     body["models"]
         .as_array()
@@ -171,6 +192,9 @@ fn parse_ollama_models(tags: &Value, running: &Value) -> Vec<ServerModel> {
                 size_bytes: m["size"].as_u64(),
                 kind: if is_embedding { "embedding" } else { "llm" }.into(),
                 thinking_options: vec![],
+                // Ollama tells these only per model (`/api/show`), not in the list.
+                max_context: None,
+                loaded_context: None,
                 id,
             })
         })
@@ -184,16 +208,26 @@ mod tests {
     #[test]
     fn lm_studio_models_show_loaded_state_and_thinking_options() {
         let body = json!({ "models": [
-            { "key": "qwen/qwen3.8-27b", "type": "llm", "size_bytes": 17, "loaded_instances": [{ "id": "qwen/qwen3.8-27b" }],
+            { "key": "qwen/qwen3.8-27b", "type": "llm", "size_bytes": 17, "max_context_length": 262144,
+              "loaded_instances": [{ "id": "qwen/qwen3.8-27b", "config": { "context_length": 32768 } }],
               "capabilities": { "reasoning": { "allowed_options": ["off", "on"] } } },
             { "key": "nomic-embed", "type": "embedding", "loaded_instances": [] }
         ]});
         let models = parse_lm_studio_models(&body);
         assert!(models[0].loaded);
         assert_eq!(models[0].thinking_options, vec!["off", "on"]);
+        assert_eq!((models[0].max_context, models[0].loaded_context), (Some(262144), Some(32768)));
+        assert_eq!(models[1].loaded_context, None);
         assert_eq!(models[1].kind, "embedding");
         assert!(!models[1].loaded);
         assert_eq!(lm_studio_instances(&body, "qwen/qwen3.8-27b"), vec!["qwen/qwen3.8-27b"]);
+    }
+
+    #[test]
+    fn lm_studio_load_sends_the_context_only_when_chosen() {
+        assert_eq!(lm_studio_load_body("m", Some(32768)), json!({ "model": "m", "context_length": 32768 }));
+        assert_eq!(lm_studio_load_body("m", None), json!({ "model": "m" }));
+        assert_eq!(lm_studio_load_body("m", Some(0)), json!({ "model": "m" }));
     }
 
     #[test]

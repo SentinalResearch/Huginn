@@ -62,6 +62,12 @@ export interface ModelSettings {
   endpoints: Endpoint[];
   roles: Record<Role, RoleChoice>;
   helpLevel: HelpLevel;
+  /**
+   * The context length (tokens) to load each model with, by "endpointId|model". Found with
+   * "Find what fits" (model_context.rs) or left out for the server's default. Per model, not
+   * per role, because a model is loaded once and every role using it shares that length.
+   */
+  contextLengths: Record<string, number>;
 }
 
 /**
@@ -82,6 +88,7 @@ export const DEFAULT_SETTINGS: ModelSettings = {
   ],
   roles: ROLE_DEFAULTS,
   helpLevel: "hint",
+  contextLengths: {},
 };
 
 /**
@@ -98,10 +105,25 @@ export function parseSettings(json: string | null): ModelSettings {
       endpoints: Array.isArray(saved.endpoints) ? saved.endpoints : DEFAULT_SETTINGS.endpoints,
       roles,
       helpLevel: saved.helpLevel ?? DEFAULT_SETTINGS.helpLevel,
+      contextLengths: cleanContextLengths(saved.contextLengths),
     };
   } catch {
     return DEFAULT_SETTINGS;
   }
+}
+
+/** Keeps only whole, positive token counts from a saved contextLengths map; anything else reads as {}. */
+function cleanContextLengths(value: unknown): Record<string, number> {
+  if (!value || typeof value !== "object") return {};
+  return Object.fromEntries(Object.entries(value).filter(([, tokens]) => Number.isInteger(tokens) && (tokens as number) > 0)) as Record<string, number>;
+}
+
+/**
+ * "147k" for 147,456 tokens, "8k" for 8,192, "512" below a thousand: short enough for a model
+ * row. Thousands, not 1,024s, so the number reads like the full count the server shows.
+ */
+export function formatTokens(tokens: number): string {
+  return tokens >= 1000 ? `${Math.round(tokens / 1000)}k` : String(tokens);
 }
 
 /** The options sent with a chat request, as Rust's `ChatOptions` expects them. */

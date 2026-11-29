@@ -34,6 +34,20 @@ export interface ServerModel {
   kind: string;
   /** Thinking levels the model accepts, when the server says. */
   thinkingOptions: string[];
+  /** The longest context the model was trained for, in tokens, when the server says (LM Studio). */
+  maxContext: number | null;
+  /** The context it is loaded with now, in tokens, when loaded and the server says. */
+  loadedContext: number | null;
+}
+
+/** What "Find what fits" found, as Rust's `model_context::ContextFit` sends it. */
+export interface ContextFit {
+  /** The longest context that loaded, in tokens; the model is left loaded with it. */
+  tokens: number;
+  /** The longest the model was trained for. */
+  maxTokens: number;
+  /** Each length tried, in order. */
+  tries: { tokens: number; fits: boolean }[];
 }
 
 /** A server and its models, as Rust's `model_server::ServerInfo` sends it. */
@@ -53,9 +67,20 @@ export function serverInfo(endpoint: Endpoint): Promise<ServerInfo> {
   return invoke<ServerInfo>("model_server_info", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint) });
 }
 
-/** Loads `model` into memory and resolves when it is ready. Can take a minute for big models. */
-export function loadModel(endpoint: Endpoint, kind: string, model: string): Promise<void> {
-  return invoke<void>("model_load", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint), kind, model });
+/**
+ * Loads `model` into memory and resolves when it is ready. Can take a minute for big models.
+ * `contextLength` (tokens) is used by LM Studio; leave it out for the server's default.
+ */
+export function loadModel(endpoint: Endpoint, kind: string, model: string, contextLength?: number): Promise<void> {
+  return invoke<void>("model_load", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint), kind, model, contextLength: contextLength ?? null });
+}
+
+/**
+ * Measures the longest context `model` loads with on an LM Studio server by loading it a few
+ * times (about a minute for a 27B model), and leaves it loaded with that length.
+ */
+export function fitContext(endpoint: Endpoint, model: string): Promise<ContextFit> {
+  return invoke<ContextFit>("model_fit_context", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint), model });
 }
 
 /** Frees the memory `model` uses. */

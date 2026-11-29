@@ -39,6 +39,23 @@ model isn't in memory. Errors from the server (for example "model requires 18.8 
 | Ollama | `GET /api/tags` + `/api/ps` | `POST /api/generate` with `keep_alive: -1` | same with `keep_alive: 0` |
 | Other OpenAI-compatible | `GET /v1/models` | not possible | not possible |
 
+### Context length ("Find what fits")
+
+The context length is how much text a model reads at once (prompt, file, chat and answer). Too
+short and the server silently drops the start of the prompt; too long and the model does not
+fit in GPU memory. LM Studio rows show it ("context 152k of 262k") and offer **Find what fits**:
+`model_context.rs` loads the model a few times, halving the gap between the longest length that
+loaded and the shortest that failed (4,096-token steps), saves the answer in
+`contextLengths["endpointId|model"]`, and leaves the model loaded with it. **Load** then always
+uses the saved length. It measures next to whatever else is loaded, so run it with the models
+you use together already loaded. On 2 × RTX 5060 Ti 16 GB, qwen3.8-27b Q4_K_M fits 151,552
+tokens (7 loads, 82 s) and gemma-4-12b-qat its full 262,144, with no change in speed.
+
+Watch out: when a request reaches LM Studio for a model that is not loaded, LM Studio loads it
+by itself with only 8,192 tokens. Load models from the Models screen first. Ollama sets the
+length per request on the server (`OLLAMA_CONTEXT_LENGTH`), which its OpenAI-compatible API
+cannot change, so Ollama rows show no context and no Find button.
+
 ## Streaming answers
 
 Long answers stream: Rust reads the server's event stream and emits `model-stream` events
@@ -80,6 +97,7 @@ From `src/modules/model_settings` (index.ts):
 | `src-tauri/src/model_client.rs` | `model_list`, `model_chat`, `model_complete_code`, shared HTTP helpers. Plain http only (no TLS): models live on this Mac or the local network. |
 | `src-tauri/src/model_stream.rs` | `model_chat_stream`, `model_cancel`. |
 | `src-tauri/src/model_server.rs` | `model_server_info`, `model_load`, `model_unload`. |
+| `src-tauri/src/model_context.rs` | `model_fit_context`: the longest context a model loads with (LM Studio). |
 | `src-tauri/src/model_settings.rs` | `model_settings_load`, `model_settings_save`: `model-settings.json` in `~/Library/Application Support/com.sentinalresearch.learneditor/`. |
 
 | Command | Input | Output |
@@ -89,8 +107,9 @@ From `src/modules/model_settings` (index.ts):
 | `model_chat_stream` | `{ requestId, baseUrl, apiKey, model, messages, options }` | same, after streaming `model-stream` events |
 | `model_cancel` | `{ requestId }` | nothing |
 | `model_complete_code` | `{ baseUrl, apiKey, model, prefix, suffix, maxTokens }` | `{ text, reasoning, millis, finish }` |
-| `model_server_info` | `{ baseUrl, apiKey }` | `{ kind, models: [{ id, loaded, sizeBytes, kind, thinkingOptions }] }` |
-| `model_load` / `model_unload` | `{ baseUrl, apiKey, kind, model }` | nothing |
+| `model_server_info` | `{ baseUrl, apiKey }` | `{ kind, models: [{ id, loaded, sizeBytes, kind, thinkingOptions, maxContext, loadedContext }] }` |
+| `model_load` / `model_unload` | `{ baseUrl, apiKey, kind, model }` (+ `contextLength` or null for load) | nothing |
+| `model_fit_context` | `{ baseUrl, apiKey, model }` | `{ tokens, maxTokens, tries: [{ tokens, fits }] }` |
 | `model_settings_load` / `model_settings_save` | nothing / `{ json }` | settings text / nothing |
 
 `options` is `{ maxTokens, temperature, reasoningEffort, jsonSchema? }`. `jsonSchema`
@@ -108,7 +127,7 @@ Tauri commands, React, and `ui_kit` (progress bar) through its index.
 ## Data it owns
 
 `model-settings.json`: endpoints (name, address, optional API key), each role's model and
-options, and the ghost-text help level. The API key is stored in plain text in that file;
+options, the ghost-text help level, and the context length found per model (`contextLengths`). The API key is stored in plain text in that file;
 local servers normally need none.
 
 ## Example

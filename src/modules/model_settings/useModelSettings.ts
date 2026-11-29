@@ -6,10 +6,11 @@
  * first endpoint that answers, preferring loaded models, so ghost text works without visiting
  * the Models screen. Every change is saved right away.
  *
- * It also loads and unloads models, and tracks which ones are busy doing that.
+ * It also loads and unloads models (with the context length found for each, if any), finds the
+ * longest context a model fits with ("Find what fits"), and tracks which ones are busy.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ServerInfo, loadModel, loadSettingsText, saveSettingsText, serverInfo, unloadModel } from "./api";
+import { ServerInfo, fitContext, loadModel, loadSettingsText, saveSettingsText, serverInfo, unloadModel } from "./api";
 import { ChatOptions, DEFAULT_SETTINGS, Endpoint, ModelSettings, ROLES, Role, RoleChoice, chatOptionsFor, parseSettings, suggestModel } from "./settings";
 
 /** What we know about an endpoint right now. */
@@ -20,7 +21,7 @@ export type EndpointStatus =
 
 /** A model being loaded or unloaded, with when it started (for the elapsed time). */
 export interface ModelJob {
-  action: "loading" | "unloading";
+  action: "loading" | "unloading" | "fitting";
   startedAt: number;
   error?: string;
 }
@@ -46,8 +47,10 @@ export interface ModelSettingsHandle {
   updateRole: (role: Role, changes: Partial<RoleChoice>) => void;
   /** Checks one endpoint again (for example after its address changed). */
   recheck: (endpoint: Endpoint) => void;
-  /** Loads or unloads a model, then re-checks the endpoint. */
+  /** Loads (with its saved context length) or unloads a model, then re-checks the endpoint. */
   setLoaded: (endpoint: Endpoint, model: string, load: boolean) => Promise<void>;
+  /** Finds the longest context the model loads with (LM Studio), saves it, and leaves it loaded. */
+  findContext: (endpoint: Endpoint, model: string) => Promise<void>;
   /** Everything needed to call a role's model, or null if not set or the endpoint is gone. */
   choiceFor: (role: Role) => RoleCall | null;
   /** True when the role's model is known to be loaded (or the server can't tell). */
@@ -105,7 +108,8 @@ export function useModelSettings(): ModelSettingsHandle {
       const key = jobKey(endpoint.id, model);
       setJobs((j) => ({ ...j, [key]: { action: load ? "loading" : "unloading", startedAt: Date.now() } }));
       try {
-        await (load ? loadModel : unloadModel)(endpoint, status.info.kind, model);
+        if (load) await loadModel(endpoint, status.info.kind, model, latest.current.contextLengths[key]);
+        else await unloadModel(endpoint, status.info.kind, model);
         setJobs(({ [key]: _finished, ...rest }) => rest);
       } catch (error) {
         setJobs((j) => ({ ...j, [key]: { ...j[key], error: String(error) } }));
@@ -113,6 +117,22 @@ export function useModelSettings(): ModelSettingsHandle {
       recheck(endpoint);
     },
     [statuses, recheck],
+  );
+
+  const findContext = useCallback(
+    async (endpoint: Endpoint, model: string) => {
+      const key = jobKey(endpoint.id, model);
+      setJobs((j) => ({ ...j, [key]: { action: "fitting", startedAt: Date.now() } }));
+      try {
+        const fit = await fitContext(endpoint, model);
+        update({ ...latest.current, contextLengths: { ...latest.current.contextLengths, [key]: fit.tokens } });
+        setJobs(({ [key]: _finished, ...rest }) => rest);
+      } catch (error) {
+        setJobs((j) => ({ ...j, [key]: { ...j[key], error: String(error) } }));
+      }
+      recheck(endpoint);
+    },
+    [update, recheck],
   );
 
   // On start: load the saved settings, then check every endpoint.
@@ -159,7 +179,7 @@ export function useModelSettings(): ModelSettingsHandle {
     [choiceFor, statuses],
   );
 
-  return { settings, statuses, jobs, update, updateRole, recheck, setLoaded, choiceFor, isLoaded };
+  return { settings, statuses, jobs, update, updateRole, recheck, setLoaded, findContext, choiceFor, isLoaded };
 }
 
 /** Returns settings where every role without a model gets a suggestion from this endpoint. */

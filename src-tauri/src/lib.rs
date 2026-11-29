@@ -23,6 +23,7 @@ pub mod code_map;
 pub mod files;
 pub mod git;
 pub mod model_client;
+pub mod model_context;
 pub mod model_server;
 pub mod model_settings;
 pub mod model_stream;
@@ -89,6 +90,7 @@ pub fn run() {
             model_server::model_server_info,
             model_server::model_load,
             model_server::model_unload,
+            model_context::model_fit_context,
             model_settings::model_settings_load,
             model_settings::model_settings_save,
             project_setup::detect_pythons,
