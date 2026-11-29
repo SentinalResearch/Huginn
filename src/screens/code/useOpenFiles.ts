@@ -98,10 +98,15 @@ function baseFor(kind: ChangeKind | null | undefined, diskText: string): string 
 /**
  * Keeps the open files of one project. `kindOf` says what git thinks of a file. `headText`
  * (optional) reads a file's text at the last commit from git; it fills in the gutter-mark base
- * for files that were already modified when opened, which `baseFor` can't know. The Code screen
+ * for files that were already modified when opened, which `baseFor` can't know. `prepareSave`
+ * (optional) changes the text just before it is written: format on save (Ruff). The Code screen
  * remounts this hook for each project, so a new project always starts with no tabs.
  */
-export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Promise<string | null>): OpenFilesHandle {
+export function useOpenFiles(
+  kindOf: GitKindOf,
+  headText?: (path: string) => Promise<string | null>,
+  prepareSave?: (path: string, text: string) => Promise<string>,
+): OpenFilesHandle {
   const [tabs, dispatch] = useReducer(openFilesReducer, EMPTY_OPEN_FILES);
   const [bases, setBases] = useState<Record<string, string | null>>({});
   const [lastSaved, setLastSaved] = useState<SavedFile | null>(null);
@@ -114,6 +119,8 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
   kindOfRef.current = kindOf;
   const headTextRef = useRef(headText);
   headTextRef.current = headText;
+  const prepareSaveRef = useRef(prepareSave);
+  prepareSaveRef.current = prepareSave;
 
   /** Asks git for the committed text of a file whose base we couldn't work out, then stores it. */
   const fillBaseFromGit = useCallback((path: string) => {
@@ -146,8 +153,9 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
     }
   }, [fillBaseFromGit]);
 
-  const saveFile = useCallback(async (path: string, text: string) => {
+  const saveFile = useCallback(async (path: string, typed: string) => {
     try {
+      const text = await prepared(path, typed, prepareSaveRef.current);
       if (!(await safeToWrite(tabsRef.current, path, text))) return false;
       await writeFile(path, text);
       // Also record the text as edited, in case ⌘S arrived before the last edit reached state.
@@ -263,6 +271,21 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
 
   const current = activeFile(tabs);
   return { tabs, current, openFile, edit, saveFile, saveCurrent, closeTab, applyEdit, revealLine, reveal, lastSaved, baseTextOf, rebase, syncWithDisk, replaceInFiles, error };
+}
+
+/**
+ * The text to write for a save of `typed`: what `prepareSave` makes of it (formatted), shown in
+ * the editor as one ⌘Z step. If the person typed while it worked, their newer text is not
+ * overwritten: the unprepared text is saved instead.
+ */
+async function prepared(path: string, typed: string, prepareSave?: (path: string, text: string) => Promise<string>): Promise<string> {
+  if (!prepareSave) return typed;
+  const text = await prepareSave(path, typed);
+  if (text === typed) return typed;
+  const now = modelText(path);
+  if (now !== null && now !== typed) return typed;
+  replaceModelText(path, text);
+  return text;
 }
 
 /**

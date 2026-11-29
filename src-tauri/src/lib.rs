@@ -89,6 +89,7 @@ pub fn run() {
             checks::checks_environment,
             checks::checks_run_tests,
             checks::checks_problems,
+            checks::format::checks_format,
             code_map::code_map_build,
             language_server::language_server_start,
             language_server::language_server_send,

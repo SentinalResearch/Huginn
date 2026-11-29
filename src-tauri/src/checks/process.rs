@@ -30,13 +30,24 @@ pub struct ProcessOutput {
 /// Side effects: starts a process; kills it if it runs past `limit`.
 /// Errors: the program cannot be started (for example it does not exist).
 pub fn run_with_limit(program: &Path, args: &[&str], cwd: &Path, limit: Duration) -> std::io::Result<ProcessOutput> {
+    run(program, args, cwd, limit, None)
+}
+
+/// Like `run_with_limit`, but writes `input` to the program's standard input first (then closes
+/// it). Used by `ruff format -`, which formats the text it is given instead of a file on disk.
+pub fn run_with_input(program: &Path, args: &[&str], cwd: &Path, limit: Duration, input: &str) -> std::io::Result<ProcessOutput> {
+    run(program, args, cwd, limit, Some(input))
+}
+
+/// Starts the program, feeds it `input` if any, and collects its output (see `run_with_limit`).
+fn run(program: &Path, args: &[&str], cwd: &Path, limit: Duration, input: Option<&str>) -> std::io::Result<ProcessOutput> {
     let mut child = Command::new(program)
         .args(args)
         .current_dir(cwd)
         // Plain text only: color codes would end up in the messages we show.
         .env("NO_COLOR", "1")
         .env("PY_COLORS", "0")
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         // Its own process group, so a timeout can stop the program *and* anything it started
@@ -48,8 +59,19 @@ pub fn run_with_limit(program: &Path, args: &[&str], cwd: &Path, limit: Duration
     // pipe buffer and blocks forever, which would look like a timeout.
     let stdout_reader = read_in_background(child.stdout.take());
     let stderr_reader = read_in_background(child.stderr.take());
+    // Write the input on its own thread too, for the same reason: a big input could fill the
+    // pipe while the program waits for us to read its output. Dropping the pipe closes it.
+    let writer = child.stdin.take().zip(input.map(str::to_owned)).map(|(mut stdin, text)| {
+        std::thread::spawn(move || {
+            use std::io::Write;
+            let _ = stdin.write_all(text.as_bytes());
+        })
+    });
 
     let (exit_code, timed_out) = wait_with_limit(&mut child, limit)?;
+    if let Some(writer) = writer {
+        let _ = writer.join();
+    }
     Ok(ProcessOutput {
         exit_code,
         stdout: stdout_reader.join().unwrap_or_default(),
@@ -121,5 +143,13 @@ mod tests {
     fn a_missing_program_is_an_error() {
         let dir = tempfile::tempdir().unwrap();
         assert!(run_with_limit(Path::new("/no/such/program"), &[], dir.path(), Duration::from_secs(1)).is_err());
+    }
+
+    #[test]
+    fn input_reaches_the_program() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = run_with_input(Path::new("/bin/cat"), &[], dir.path(), Duration::from_secs(5), "x = 1\n").unwrap();
+        assert_eq!(output.stdout, "x = 1\n");
+        assert_eq!(output.exit_code, Some(0));
     }
 }

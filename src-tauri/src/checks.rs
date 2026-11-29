@@ -6,9 +6,10 @@
 //! it says what to run instead. Nothing here touches the network.
 //!
 //! Files: `tools.rs` finds the programs, `process.rs` runs them with a time limit, `junit.rs`
-//! reads pytest's report, `ruff.rs` reads Ruff's. Full module docs (both halves):
+//! reads pytest's report, `ruff.rs` reads Ruff's, `format.rs` formats code with `ruff format`. Full module docs (both halves):
 //! src/modules/checks/README.md.
 
+pub mod format;
 mod junit;
 mod process;
 mod ruff;

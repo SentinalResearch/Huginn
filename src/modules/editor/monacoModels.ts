@@ -9,6 +9,7 @@
  */
 import { monaco } from "./monacoSetup";
 import { languageFor } from "./languages";
+import { minimalEdit } from "./minimalEdit";
 
 /** The Monaco model id for a file path, matching `@monaco-editor/react`. */
 function uriFor(path: string): monaco.Uri {
@@ -46,15 +47,21 @@ export function applyLineEdit(path: string, currentText: string, fromLine: numbe
 
 /**
  * Puts `text` into the Monaco model of `path` (when Monaco has one), as one step ⌘Z can undo.
- * Used when a file changed on disk: the tab's model must show the new text, and undo should be
- * able to bring the old text back. Does nothing when the model already holds `text`.
+ * Used when a file changed on disk or was formatted: the tab's model must show the new text,
+ * and undo should be able to bring the old text back. Only the part that differs is replaced
+ * (minimalEdit.ts), so the cursor stays put. Does nothing when the model already holds `text`.
  * Side effect: changes the Monaco model; the visible editor's onChange fires for it.
  */
 export function replaceModelText(path: string, text: string): void {
   const model = monaco.editor.getModel(uriFor(path));
   if (!model || model.getValue() === text) return;
+  // Only the changed middle is replaced, so the cursor and scroll stay where they were.
+  const splice = minimalEdit(model.getValue(), text);
+  const start = model.getPositionAt(splice.start);
+  const end = model.getPositionAt(splice.end);
+  const range = new monaco.Range(start.lineNumber, start.column, end.lineNumber, end.column);
   model.pushStackElement();
-  model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
+  model.pushEditOperations([], [{ range, text: splice.text }], () => null);
   model.pushStackElement();
 }
 

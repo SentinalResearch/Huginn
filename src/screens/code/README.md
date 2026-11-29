@@ -13,6 +13,7 @@ panels docked around it, a footer bar, quick open, and the screen's controls in 
 | `usePanels.ts` | Which panels are open and the Terminal's height (208 px until its top edge is dragged; 120 px up to the window minus 160 px); writes `--lw/--rw/--bw` and `--term-h` on `#win` so the view makes room, as the mockup's `panels()`. The height is saved per project with the tabs (`useSavedTabs.ts`). |
 | `useCodeRequest.ts` | Carries out a `CodeRequest` from another screen (Commit page, a failing test at its `def` line with the Tests tab, a file at a line, the Mentor with a question waiting), and the same for the Tests and Problems rows. |
 | `useOpenFiles.ts` | Tabs (editor module's reducer) plus open, save, close with an unsaved prompt, apply a mentor edit (one undo step), reveal a line, last saved file, the committed text per file for gutter marks, and catching up with files changed on disk (see below). |
+| `useFormatting.ts` | Ruff formatting: format on save (passed to useOpenFiles as `prepareSave`), quick open's "Format document", Monaco's ⇧⌥F, and the footer note when a format can't run. |
 | `diskPrompts.ts` | The two "File changed on disk" questions: reload or keep my edits, and save over a newer file. |
 | `useProjectStatus.ts` | Git status and branch, and the project's Python; refreshed on open, on window focus, when the project folder changes on disk (the files module's watch), after save and commit. |
 | `pythonEnv.ts` | Pure: `.learneditor.json` (via project_setup's `projectConfig`) or `.venv/pyvenv.cfg` → interpreter and the footer label "Python 3.12 (.venv)". |
@@ -56,6 +57,13 @@ with how to install it in its tooltip.
 The checks module's `useRuffMarkers` underlines Ruff's problems in the editor. Ruff reads the
 files on disk, so after every save (⌘S, the editor's own ⌘S, or Run) the screen calls
 `checks.refreshProblems()` and the squiggles catch up. Hover a squiggle to read the rule.
+
+## Formatting
+
+Python files are formatted with Ruff (`ruff format`, the project's own Ruff settings) when saved,
+with ⇧⌥F in the editor, and with "Format document" in quick open. The editor shows the change
+as one ⌘Z step, and only the lines that changed are replaced, so the cursor stays put. Code with
+a syntax error is saved as typed; the footer says why it was not formatted.
 
 ## Find in files
 

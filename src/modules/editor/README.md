@@ -17,7 +17,7 @@ From `src/modules/editor` (index.ts):
 | `CodeEditor` | Monaco for one file, styled as the mockup's `pre.src` (JetBrains Mono 14/28, quiet line numbers, current line in `--hover`). Props: `path`, `text`, `onChange(text)`, `onSave(text)`, `onCursorChange(line, column)`, `theme`, optional `baseText` (text at the last commit, for green/amber gutter marks; `""` = new file, null = unknown) and `reveal` (`{ path, line, id }`: scroll there and flash the line). ⌘S calls `onSave` with the editor's exact text. Shows ghost text when the ghost_text module is registered. |
 | `applyLineEdit(path, text, from, to, newText)` | Replaces lines of a file's Monaco model as one undoable edit; returns the new text. |
 | `modelText(path)`, `disposeModel(path)` | The freshest text Monaco holds for a file; forget a closed file's model. |
-| `replaceModelText(path, text)` | Puts new text (a file changed on disk) into a file's model as one undoable step. |
+| `replaceModelText(path, text)` | Puts new text (a file changed on disk, or formatted) into a file's model as one undoable step, replacing only the part that differs (`minimalEdit.ts`) so the cursor stays put. |
 | `enclosingSymbol(text, line)` | The Python `def`/`class` around a line, for the crumbs. |
 | `lineChanges(base, current)` | Added and modified line numbers, for the gutter marks. |
 | `EDITOR_THEMES` | The Monaco theme names (`mentor-light`, `mentor-dark`). |
@@ -66,7 +66,7 @@ const file = activeFile(tabs);
 
 ## Tests
 
-`openFiles.test.ts`, `languages.test.ts`, `enclosingSymbol.test.ts` and `lineChanges.test.ts`.
+`openFiles.test.ts`, `minimalEdit.test.ts`, `languages.test.ts`, `enclosingSymbol.test.ts` and `lineChanges.test.ts`.
 
 ## Many open tabs
 

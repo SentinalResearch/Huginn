@@ -13,7 +13,7 @@
  *   └──────────────────────────────────────────────────────────────────────┘
  *
  * This file only wires the parts together; each part has its own file in this folder:
- * usePanels (room for panels), useOpenFiles (tabs, save, apply), useProjectStatus (git and
+ * usePanels (room for panels), useOpenFiles (tabs, save, apply), useFormatting (Ruff format), useProjectStatus (git and
  * Python), usePythonSmarts (basedpyright, from the language_server module), useMentorNote (pip, note, nudge), useCodeKeys (shortcuts), CodeArea (tabs, editor,
  * nudge), HeaderControls, StatusFooter, FilesPanel, useCodeRequest (links from other screens). The Terminal, Mentor, Commit, quick
  * open and Find in files panels come from their modules.
@@ -33,6 +33,7 @@ import { FeedStorage, MentorSheet } from "../../modules/mentor_chat";
 import { recentOutput } from "../../modules/run_records";
 import { usePythonSmarts } from "../../modules/language_server";
 import { useRuffMarkers } from "../../modules/checks";
+import { useFormatting } from "./useFormatting";
 import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import type { CodeContext } from "../../modules/prompts";
 import { TERMINAL_HEIGHT, usePanels } from "./usePanels";
@@ -95,7 +96,9 @@ function ProjectCode(props: ProjectCodeProps) {
     [root],
   );
   const readMentionFile = useCallback((relative: string) => readFile(`${root.replace(/\/+$/, "")}/${relative}`), [root]);
-  const files = useOpenFiles(kindOf, headText);
+  // Ruff formatting: on save, ⇧⌥F, and quick open's "Format document".
+  const formatting = useFormatting(root, true);
+  const files = useOpenFiles(kindOf, headText, formatting.prepareSave);
   // Each refresh (files changed on disk, window focus, a save) also catches open tabs up.
   const { syncWithDisk } = files;
   useEffect(() => void syncWithDisk(), [status.treeSignal, syncWithDisk]);
@@ -230,6 +233,7 @@ function ProjectCode(props: ProjectCodeProps) {
     // The Close page: offered on the Project page once every milestone is done, and here at any time.
     { label: "Wrap up the project", keys: "", run: () => props.navigate("close") },
     { label: "Find in files", keys: "⌘⇧F", run: () => setFindOpen(true) },
+    { label: "Format document", keys: "⇧⌥F", run: () => void (current && formatting.formatCurrent(current, files.replaceInFiles)) },
     { label: "Run tests", keys: "⌘U", run: runTests },
     { label: "Models and settings", keys: "⌘,", run: () => props.navigate("settings") },
     { label: "Run file", keys: "⌘R", run: () => void runFile() },
@@ -341,7 +345,7 @@ function ProjectCode(props: ProjectCodeProps) {
         interpreter={status.python.interpreter}
         cursor={current ? cursor : null}
         mode={plan?.mode ?? null}
-        error={files.error}
+        error={files.error ?? formatting.note}
         smartsNote={smarts.state === "off" ? smarts.note : null}
       />
       <div className={`scrim${active && (quickOpen || commitOpen || findOpen) ? " on" : ""}`} id="scrim" onClick={closeSheets} />
