@@ -3,13 +3,15 @@
  *
  * Behind everything, living concept art of a program being written (conceptArt.ts). Bottom
  * left, `.hello`: the logo, a greeting for the time of day, and which models are set up for
- * Completions and the Mentor (real settings, green dot when loaded). Bottom right, `.corner`:
+ * Completions and the Mentor (real settings, green dot when loaded), and quietly under them the
+ * app's version ("Huginn 0.1.0", read from the app at runtime, so it never goes stale). Bottom right, `.corner`:
  * two quiet choices, "New project" and "Existing project", each opening its panel above them
  * (NewProjectPanel.tsx, RecentPanel.tsx).
  *
  * Drawn by App.tsx with the props in src/screens/types.ts. Owner: Agent A.
  */
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import type { ModelSettingsHandle, Role } from "../../modules/model_settings";
 import type { StartScreenProps } from "../types";
 import { ConceptArt, createConceptArt } from "./conceptArt";
@@ -30,6 +32,7 @@ const rise = (order: number) => ({ "--i": order }) as CSSProperties;
 export function StartScreen({ active, theme, models, recent, onOpenProject, onProjectCreated, initialChoice }: StartScreenProps) {
   const [choice, setChoice] = useState<Choice>(null);
   const canvas = useConceptArt(active, theme);
+  const version = useAppVersion();
   // Read the clock when the screen shows, so the greeting is right after a long session.
   const greeting = useMemo(() => greetingFor(new Date().getHours()), [active]);
 
@@ -59,6 +62,7 @@ export function StartScreen({ active, theme, models, recent, onOpenProject, onPr
             <ModelLine label="Completions" role="completions" models={models} />
             <ModelLine label="Mentor" role="mentor" models={models} />
           </p>
+          {version && <p className="start-ver rise" style={rise(3)}>Huginn {version}</p>}
         </div>
         <div className="corner" onKeyDown={(event) => event.key === "Escape" && setChoice(null)}>
           <div className={`more${choice === "new" ? " on" : ""}`} inert={choice !== "new"}>
@@ -107,6 +111,18 @@ function ModelLine({ label, role, models }: ModelLineProps) {
       {label} · {call.model} on {call.endpoint.name}
     </span>
   );
+}
+
+/**
+ * The app's version from Tauri (`version` in tauri.conf.json, which also names the .dmg), or ""
+ * while it is read or outside the app (tests, a plain browser), when the line is left out.
+ */
+function useAppVersion(): string {
+  const [version, setVersion] = useState("");
+  useEffect(() => {
+    getVersion().then(setVersion, () => setVersion(""));
+  }, []);
+  return version;
 }
 
 /** "Good morning" before noon, "Good afternoon" until 6 pm, then "Good evening" (as the mockup). */

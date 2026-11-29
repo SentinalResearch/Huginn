@@ -44,6 +44,7 @@ import { gitEnsureRepo } from "./modules/git";
 import { flushStateSaves, useSaveBeforeQuit, useWorkSession } from "./modules/sessions";
 import { Header, Screen } from "./shell/Header";
 import { AppearanceSection } from "./shell/AppearanceSection";
+import { SettingsPage } from "./shell/SettingsPage";
 import { useAppearance } from "./shell/useAppearance";
 import { useFullscreen } from "./shell/useFullscreen";
 import { useZoom } from "./shell/useZoom";
@@ -322,11 +323,16 @@ export default function App() {
         )}
         {screen === "settings" && (
           <section className="view on" id="v-settings">
-            <AppearanceSection mode={mode} onMode={setMode} />
-            <SetupCheckSection onOpen={() => navigate("setup")} />
-            <EditorSettingsSection handle={editorSettings} />
-            <ShortcutsSection handle={shortcuts} />
-            <ModelsView handle={models} onDone={() => navigate(beforeSettings)} />
+            <SettingsPage
+              onDone={() => navigate(beforeSettings)}
+              parts={[
+                { id: "appearance", label: "Appearance", about: "Light, dark or automatic", content: <AppearanceSection mode={mode} onMode={setMode} /> },
+                { id: "editor", label: "Editor", about: "Font, tabs, wrap, zoom", content: <EditorSettingsSection handle={editorSettings} /> },
+                { id: "keys", label: "Keyboard shortcuts", about: "See and change the keys", content: <ShortcutsSection handle={shortcuts} /> },
+                { id: "models", label: "Models", about: "Servers, roles, ghost text", content: <ModelsView handle={models} /> },
+                { id: "setup", label: "Setup check", about: "Python, tools and models", content: <SetupCheckSection onOpen={() => navigate("setup")} /> },
+              ]}
+            />
           </section>
         )}
       </main>

@@ -22,3 +22,6 @@
 .corner .cont:disabled{opacity:.5;cursor:default}
 .corner .cont:disabled:hover{opacity:.5}
 .corner .envd select:disabled{color:var(--mute)}
+
+/* The app's version under the model line: quiet, like the mockup's other small print. */
+.hello .start-ver{margin:8px 0 0;font-size:12px;line-height:16px;color:var(--mute)}

@@ -7,6 +7,7 @@
  *    answer and temperature, and a speed test (RolesSection).
  * 4. Try a model: any prompt to a role, streamed (TrySection).
  *
+ * Shown as the Settings page's "Models" section (src/shell/SettingsPage.tsx).
  * Drawn in the mockup's language (rules instead of boxes, `.over` labels, `.btn`, `.envs`
  * segments, `.prog` bars). App.tsx renders it inside the Settings page, under AppearanceSection,
  * whose stylesheet (src/shell/settings.css) gives the shared page layout (`.setp`, `.sets`,
@@ -31,8 +32,11 @@ const HELP_LEVELS: { value: HelpLevel; label: string; about: string }[] = [
 export interface ModelsViewProps {
   /** The model settings, from useModelSettings (App.tsx holds it). */
   handle: ModelSettingsHandle;
-  /** Leaves Settings (back to the screen it was opened from). */
-  onDone: () => void;
+  /**
+   * Leaves Settings, for a Done button under the view. Leave it out when the page around the
+   * view has its own Done (the Settings page's section list does).
+   */
+  onDone?: () => void;
 }
 
 /** The Models settings. */
@@ -43,10 +47,12 @@ export function ModelsView({ handle, onDone }: ModelsViewProps) {
       <EndpointsSection handle={handle} />
       <RolesSection handle={handle} />
       <TrySection handle={handle} />
-      <div className="set-done">
-        <span className="kb">⌘, closes Settings</span>
-        <button className="btn pri" onClick={onDone}>Done</button>
-      </div>
+      {onDone && (
+        <div className="set-done">
+          <span className="kb">⌘, closes Settings</span>
+          <button className="btn pri" onClick={onDone}>Done</button>
+        </div>
+      )}
     </div>
   );
 }
