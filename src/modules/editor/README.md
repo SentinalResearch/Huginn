@@ -14,7 +14,7 @@ From `src/modules/editor` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `CodeEditor` | Monaco for one file, styled as the mockup's `pre.src` (JetBrains Mono 14/28, quiet line numbers, current line in `--hover`). Props: `path`, `text`, `onChange(text)`, `onSave(text)`, `onCursorChange(line, column)`, `theme`, optional `baseText` (text at the last commit, for green/amber gutter marks; `""` = new file, null = unknown) and `reveal` (`{ path, line, id }`: scroll there and flash the line). ⌘S calls `onSave` with the editor's exact text. Shows ghost text when the ghost_text module is registered. |
+| `CodeEditor` | Monaco for one file, styled as the mockup's `pre.src` (JetBrains Mono 14/28, quiet line numbers, current line in `--hover`). Props: `path`, `text`, optional `settings` (font size, tab size, word wrap), `onChange(text)`, `onSave(text)`, `onCursorChange(line, column)`, `theme`, optional `baseText` (text at the last commit, for green/amber gutter marks; `""` = new file, null = unknown) and `reveal` (`{ path, line, id }`: scroll there and flash the line). ⌘S calls `onSave` with the editor's exact text. Shows ghost text when the ghost_text module is registered. |
 | `applyLineEdit(path, text, from, to, newText)` | Replaces lines of a file's Monaco model as one undoable edit; returns the new text. |
 | `modelText(path)`, `disposeModel(path)` | The freshest text Monaco holds for a file; forget a closed file's model. |
 | `replaceModelText(path, text)` | Puts new text (a file changed on disk, or formatted) into a file's model as one undoable step, replacing only the part that differs (`minimalEdit.ts`) so the cursor stays put. |
@@ -22,6 +22,9 @@ From `src/modules/editor` (index.ts):
 | `lineChanges(base, current)` | Added and modified line numbers, for the gutter marks. |
 | `EDITOR_THEMES` | The Monaco theme names (`mentor-light`, `mentor-dark`). |
 | `monaco` | The Monaco instance (from `monacoSetup.ts`), for modules that register providers. |
+| `EditorSettingsSection` | The Editor part of the Settings page: font size (12 to 20; lines stay twice as tall), tab size (2, 4, 8), word wrap, zoom (80 % to 150 %), format on save. Props: `handle`. |
+| `useEditorSettings()` | The settings and `update(changes)`, remembered in localStorage (`learn-editor.editor-settings.v1`). App.tsx holds one copy for Settings and the Code screen. |
+| `loadEditorSettings`, `saveEditorSettings`, `DEFAULT_EDITOR_SETTINGS`, `nextZoom` | The settings' rules (editorSettings.ts, pure): unknown saved values fall back to defaults; `nextZoom` steps for ⌘= ⌘- ⌘0. |
 | `EditorTabs` | The `.ftabs` row: badge, unsaved dot, failing-test count, ×, and crumbs on the right. Props: `files`, `activePath`, `onSelect(path)`, `onClose(path)`, optional `failuresOf(path)` and `crumbs` (`{ project, file, symbol }`). |
 | `openFilesReducer`, `EMPTY_OPEN_FILES` | The tab state and every change it allows: `opened`, `selected`, `edited`, `saved`, `reloaded` (disk text taken), `diskChanged` (disk text recorded, edits kept), `closed`, `closedAll`. |
 | `diskChangeFor(file, diskText)` | `"same"`, `"reload"` or `"conflict"`: what a tab should do when its file changed on disk. |
@@ -36,6 +39,8 @@ From `src/modules/editor` (index.ts):
   defines the `mentor-light` and `mentor-dark` themes from the design tokens
   (src/styles/design/01-tokens.css; keep the two in sync).
 - `monacoModels.ts`: reads and edits files' Monaco models outside the visible editor.
+- `editorSettings.ts`, `useEditorSettings.ts`, `EditorSettingsSection.tsx`: the person's editor
+  settings, how they are kept, and their part of the Settings page.
 - `editor.css`: gutter marks, the revealed-line flash, and the tab hover rule.
 - `EditorTabs.tsx`: draws the tabs and crumbs.
 - `enclosingSymbol.ts`, `lineChanges.ts`: pure helpers for the crumbs and gutter marks.
@@ -48,7 +53,8 @@ for tab badges. No Tauri calls: reading and saving are done by the caller throug
 
 ## Data it owns
 
-Only in memory: which files are open and their unsaved text. Nothing is stored on disk.
+In memory: which files are open and their unsaved text. In the window's localStorage: the
+editor settings. Nothing is written into the project.
 
 ## Example
 
@@ -66,7 +72,7 @@ const file = activeFile(tabs);
 
 ## Tests
 
-`openFiles.test.ts`, `minimalEdit.test.ts`, `languages.test.ts`, `enclosingSymbol.test.ts` and `lineChanges.test.ts`.
+`openFiles.test.ts`, `minimalEdit.test.ts`, `editorSettings.test.ts`, `languages.test.ts`, `enclosingSymbol.test.ts` and `lineChanges.test.ts`.
 
 ## Many open tabs
 

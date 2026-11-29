@@ -97,7 +97,7 @@ function ProjectCode(props: ProjectCodeProps) {
   );
   const readMentionFile = useCallback((relative: string) => readFile(`${root.replace(/\/+$/, "")}/${relative}`), [root]);
   // Ruff formatting: on save, ⇧⌥F, and quick open's "Format document".
-  const formatting = useFormatting(root, true);
+  const formatting = useFormatting(root, props.editorSettings.formatOnSave);
   const files = useOpenFiles(kindOf, headText, formatting.prepareSave);
   // Each refresh (files changed on disk, window focus, a save) also catches open tabs up.
   const { syncWithDisk } = files;
@@ -277,6 +277,7 @@ function ProjectCode(props: ProjectCodeProps) {
         onSaved={afterSave}
         note={note}
         onOpenMentor={askMentor}
+        editorSettings={props.editorSettings}
       />
       <FilesPanel
         open={active && panels.files}
