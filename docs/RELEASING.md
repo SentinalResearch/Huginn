@@ -16,6 +16,13 @@ Commit the version change on its own: `Version 0.0.2: <what is new in a few word
 
 ## 2. Check, then build
 
+The app bundles Ruff, and Tauri refuses to build without it, so a fresh checkout fetches it
+once (see "The bundled Ruff" below):
+
+```bash
+npm run fetch-ruff
+```
+
 ```bash
 npm test && npm run typecheck && (cd src-tauri && cargo test)
 npm run tauri build
@@ -51,6 +58,30 @@ gh release create v0.0.2 src-tauri/target/release/bundle/dmg/Huginn_0.0.2_aarch6
 
 The release notes list what changed since the last tag (`git log v0.0.1..v0.0.2 --oneline`),
 in plain words.
+
+## The bundled Ruff
+
+Huginn ships Ruff inside the app, so the Problems tab and formatting work before the person
+installs anything. It is a Tauri sidecar: `bundle.externalBin: ["binaries/ruff"]` in
+tauri.conf.json, which makes Tauri copy `src-tauri/binaries/ruff-aarch64-apple-darwin` into
+`Huginn.app/Contents/MacOS/ruff` and sign it with the app's identity (ad hoc, like the app).
+`checks/tools.rs` uses it only last, after the project's `.venv`, the project's Python and the
+search path, so a project that pins its own Ruff keeps it.
+
+**Where it comes from:** Ruff's official GitHub release, `ruff-aarch64-apple-darwin.tar.gz`,
+at the version pinned in `scripts/fetch-ruff.sh` (now 0.17.6). The script checks the download
+against the SHA-256 written in it and refuses anything else. `src-tauri/binaries/` is in
+.gitignore: the program is tens of MB, too big for git.
+
+**To update it:**
+1. Find the new release on github.com/astral-sh/ruff/releases. Its
+   `ruff-aarch64-apple-darwin.tar.gz.sha256` holds the checksum.
+2. Set `RUFF_VERSION` and `RUFF_SHA256` in `scripts/fetch-ruff.sh`.
+3. Run `npm run fetch-ruff`, then the tests (Ruff's JSON output is read by `checks/ruff.rs`).
+4. Name the new Ruff version in the release notes.
+
+To use a Ruff that is already on the Mac instead, with no download:
+`RUFF_FROM=/path/to/ruff npm run fetch-ruff`.
 
 ## Signing, and the "can't be opened" warning
 

@@ -15,7 +15,8 @@ design" (the "Build vs reuse" section is the source for the stack and modules be
 Built so far: the editor shell (milestone 1) and the LLM layer: `model_settings` (servers,
 per-role thinking and options, streaming, load and unload), `ghost_text` (help levels),
 `mentor_chat` (the Mentor and Planner inspector), `prompts`, `ui_kit`, `language_server` (basedpyright), and the first part of
-`run_records` (recent terminal output for the Mentor), and `code_map` (the Map page). The other modules in
+`run_records` (recent terminal output for the Mentor), `code_map` (the Map page), and
+`setup_check` (the Setup check screen and Get models, version 0.1.0). The other modules in
 "Our modules" are the agreed plan and are not built yet.
 
 **Visual design:** the app must match `docs/design/mentor-editor.html` ("Mentor editor, new
@@ -50,6 +51,7 @@ both halves and lists the commands between them.
 | What | Command |
 | --- | --- |
 | Install packages | `npm install` |
+| Fetch the bundled Ruff (once per checkout; Tauri needs it to build) | `npm run fetch-ruff` |
 | Run the app in development (hot reload) | `npm run tauri dev` |
 | Build the macOS app and its .dmg | `npm run tauri build` (output: `src-tauri/target/release/bundle/macos/` and `dmg/`; releasing: `docs/RELEASING.md`) |
 | UI tests | `npm test` |
@@ -80,8 +82,8 @@ short, say so and propose a change here first.
 | App shell, windows, menus, file access | Tauri 2 (Rust) |
 | UI framework | React + TypeScript + Vite, plain CSS |
 | Code editor, ghost text, diff view, inline comments | Monaco Editor |
-| Python language features | basedpyright (LSP over stdio), connected to Monaco by our small `language_server` module. monaco-languageclient was planned, but its current version replaces `monaco-editor` with ~35 `@codingame/monaco-vscode-*` packages; see src/modules/language_server/README.md. |
-| Formatting and linting | Ruff |
+| Python language features | basedpyright (LSP over stdio), connected to Monaco by our small `language_server` module. Not bundled (it is a Node program): the Setup check installs it on a click with `pip install basedpyright` in the project's `.venv` (the PyPI package carries its own Node), or `uv tool install basedpyright`. monaco-languageclient was planned, but its current version replaces `monaco-editor` with ~35 `@codingame/monaco-vscode-*` packages; see src/modules/language_server/README.md. |
+| Formatting and linting | Ruff, bundled inside the app as a Tauri sidecar (`bundle.externalBin`; the pinned release, fetched by `npm run fetch-ruff`). The project's own Ruff still wins. |
 | Terminal | xterm.js in the UI, portable-pty in Rust |
 | Git | git2 (libgit2 for Rust) |
 | Local storage | SQLite via rusqlite |
@@ -89,6 +91,11 @@ short, say so and propose a change here first.
 | Python environments and tests | the person's own Python, venv or uv, and pytest |
 
 Model calls use only the OpenAI-compatible API. Do not add a vendor-specific SDK.
+One exception, for managing models rather than calling them: the OpenAI-compatible API cannot
+list loaded models, load, unload or download them, so `model_server.rs` and `model_pull.rs` use
+the servers' own management endpoints (Ollama's `/api/tags`, `/api/ps`, `/api/generate`,
+`/api/pull`; LM Studio's `/api/v1/models`). Still plain HTTP to the person's own server, and a
+download (`/api/pull`) starts only from a click. See the model_settings README.
 
 ### Our modules
 
@@ -110,6 +117,7 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | `code_map` (built) | The Map page's picture of the code: functions per file, calls, data files and tests, read with Python's `ast` (never run); line notes from the Mentor, cached. |
 | `language_server` (built) | Runs basedpyright for the open project and connects it to Monaco: hover, completions, signature help, go to definition, rename, go to symbol, type errors. |
 | `keyboard` (built) | Every keyboard shortcut in one list on the Settings page; the Code screen's own shortcuts can be changed there. |
+| `setup_check` (built) | The Setup check screen: Python, environment, pytest, Ruff, basedpyright, model server and models, each with one Fix; Get models downloads models through Ollama. |
 | `sessions` (built) | Remembers chats, open tabs and work time per project (SQLite in the app's data folder, never in the project). |
 
 Whether each of these needs a Rust half, a UI half, or both is decided when it is first built,

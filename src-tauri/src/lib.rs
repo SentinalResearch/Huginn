@@ -116,6 +116,7 @@ pub fn run() {
             project_setup::project_config,
             setup_check::setup_check_status,
             setup_check::setup_install,
+            setup_check::setup_open_page,
             sessions::session_state_get,
             sessions::session_state_set,
             sessions::session_touch,

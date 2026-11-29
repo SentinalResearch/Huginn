@@ -19,10 +19,13 @@ than a wall of pytest output, and it gives the Mentor something precise to talk 
   it is a stable format. Tests run **only when asked** (Run tests, ⌘U): running them runs the
   person's code.
 - **Problems**: `ruff check --output-format json --exit-zero --no-cache .`, with Ruff from
-  `<root>/.venv/bin/ruff`, then next to the chosen Python, then the search path. Run when a
+  `<root>/.venv/bin/ruff`, then next to the chosen Python, then the search path, and last the
+  Ruff bundled inside Huginn.app (a Tauri sidecar: `bundle.externalBin` in tauri.conf.json,
+  fetched by `npm run fetch-ruff`; see docs/RELEASING.md). So Problems and formatting work on
+  a fresh Mac. A project that pins its own Ruff in `.venv` still gets its own version. Run when a
   project opens and after each test run.
 
-Nothing is ever installed. When pytest or Ruff is missing, `note` / `problemsNote` say what to
+This module never installs anything (the Setup check's Fix buttons do, on a click). When pytest or Ruff is missing, `note` / `problemsNote` say what to
 run, for example "pytest isn't installed in .venv. Run: .venv/bin/pip install pytest".
 
 ## Public interface

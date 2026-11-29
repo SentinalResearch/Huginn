@@ -38,6 +38,21 @@ pub fn setup_install(root: String, action: FixAction) -> Result<InstallResult, S
     Ok(install::run_plan(&plan))
 }
 
+/// The download pages a Setup check row may open. Fixed here, so the UI can only open these.
+const DOWNLOAD_PAGES: [(&str, &str); 2] = [("ollama", "https://ollama.com/download"), ("python", "https://www.python.org/downloads/macos/")];
+
+/// Opens a download page (`page`: "ollama" or "python") in the person's web browser, for a
+/// row whose fix is an app the person installs themselves.
+///
+/// Side effects: runs macOS's `open` with that fixed address. Errors: an unknown page name, or
+/// `open` failing.
+#[tauri::command]
+pub fn setup_open_page(page: String) -> Result<(), String> {
+    let (_, url) = DOWNLOAD_PAGES.iter().find(|(name, _)| *name == page).ok_or(format!("No download page named {page}."))?;
+    let status = std::process::Command::new("/usr/bin/open").arg(url).status().map_err(|e| format!("Could not open {url}: {e}"))?;
+    if status.success() { Ok(()) } else { Err(format!("Could not open {url}.")) }
+}
+
 /// What this Mac has: its Pythons (newest first) and uv.
 fn machine() -> status::Machine {
     let pythons = find_pythons().into_iter().map(|python| PathBuf::from(python.path)).collect();

@@ -77,8 +77,22 @@ Keys (Monaco's own): point at a name for hover, ⌃Space for completions (they a
 ## Depends on
 
 The `editor` module's `monaco`; the `checks` module's tool finder (Rust). basedpyright itself is
-the person's install: `uv tool install basedpyright`, or `pip install basedpyright` in the
-project's `.venv`. Nothing is downloaded by the app, and nothing touches the network.
+the person's install, found in the project's `.venv`, next to its Python, or on the search path
+(with `~/.local/bin`, where `uv tool install` puts it). This module downloads nothing and never
+touches the network.
+
+### How basedpyright gets installed (and why it is not bundled)
+
+Ruff is one static program, so Huginn ships it inside the app (see the checks module).
+basedpyright is a Node program: bundling it would mean bundling Node and its packages too,
+about 100 MB that would need its own updates. The simplest reliable route is the one Python
+already offers: the PyPI package `basedpyright` carries its own Node, so a plain pip install
+works on a Mac with no Node at all.
+
+So the Setup check (src/modules/setup_check) has a **Fix** button for it, which shows and then
+runs, on the click only, `.venv/bin/python -m pip install basedpyright` in the project's own
+environment. A project without an environment gets `uv tool install basedpyright` instead when
+uv is installed (one copy for every project). The footer's note points to the Setup check.
 
 ## Data it owns
 
