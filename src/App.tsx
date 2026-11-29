@@ -14,6 +14,8 @@
  * Code screen (a commit, a failing test, the Mentor), it calls `openInCode`, and App hands the
  * request to the Code screen (CodeRequest in screens/types.ts).
  *
+ * The Setup check (modules/setup_check) shows on the first launch and from Settings.
+ *
  * Global keys: ⌘M Code ⇄ Project, ⌘N new project, ⌘O open project, ⌘P quick open, ⌘= ⌘- ⌘0
  * zoom (shell/useZoom.ts). ⌘, (settings)
  * is the Mac menu's Huginn ▸ Settings… item, which sends the "open-settings" event.
@@ -54,6 +56,7 @@ import { ProjectScreen } from "./screens/project";
 import { CloseScreen } from "./screens/close";
 import { MapScreen } from "./screens/map";
 import { rememberSuggestion } from "./modules/code_map";
+import { SetupCheckSection, SetupCheckView, isFirstLaunch, markSetupSeen } from "./modules/setup_check";
 import type { CodeRequest, Project, ScreenProps } from "./screens/types";
 
 /** Token limit for a line of code from ghost text. */
@@ -100,7 +103,8 @@ export default function App() {
   useZoom(editorSettings.settings.zoom, setZoom);
   // The Code screen's shortcut keys, changed on Settings ▸ Keyboard shortcuts.
   const shortcuts = useShortcuts();
-  const [screen, setScreen] = useState<Screen>("start");
+  // The very first launch opens the Setup check; after that the app starts on Start.
+  const [screen, setScreen] = useState<Screen>(() => (isFirstLaunch(localStorage) ? "setup" : "start"));
   // Where Settings returns to when closed.
   const [beforeSettings, setBeforeSettings] = useState<Screen>("start");
   const [project, setProject] = useState<Project | null>(null);
@@ -152,7 +156,9 @@ export default function App() {
   /** Shows a screen. Settings remembers where to come back to. */
   const navigate = useCallback(
     (next: Screen) => {
-      if (next === "settings" && screen !== "settings") setBeforeSettings(screen);
+      // Settings and the Setup check both return where they were opened from.
+      const isPage = (name: Screen) => name === "settings" || name === "setup";
+      if (isPage(next) && !isPage(screen)) setBeforeSettings(screen);
       setScreen(next);
     },
     [screen],
@@ -301,9 +307,23 @@ export default function App() {
             navigate("start");
           }}
         />
+        {screen === "setup" && (
+          <section className="view on" id="v-setup">
+            <SetupCheckView
+              projectRoot={project?.root ?? null}
+              models={models}
+              active
+              onDone={() => {
+                markSetupSeen(localStorage);
+                navigate(beforeSettings);
+              }}
+            />
+          </section>
+        )}
         {screen === "settings" && (
           <section className="view on" id="v-settings">
             <AppearanceSection mode={mode} onMode={setMode} />
+            <SetupCheckSection onOpen={() => navigate("setup")} />
             <EditorSettingsSection handle={editorSettings} />
             <ShortcutsSection handle={shortcuts} />
             <ModelsView handle={models} onDone={() => navigate(beforeSettings)} />

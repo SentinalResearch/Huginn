@@ -158,3 +158,50 @@ export function loadSettingsText(): Promise<string | null> {
 export function saveSettingsText(json: string): Promise<void> {
   return invoke<void>("model_settings_save", { json });
 }
+
+/** Must match `PULL_EVENT` in model_pull.rs. */
+const PULL_EVENT = "model-pull";
+
+/** One progress line of a model download, as Rust's `model_pull::PullEvent` sends it. */
+export interface PullEvent {
+  requestId: string;
+  /** Ollama's words, e.g. "pulling manifest", "pulling 6a0746a1ec1a", "success". */
+  status: string;
+  /** The layer being downloaded ("" when none), so several layers can be added up. */
+  digest: string;
+  /** Bytes of this layer so far, and its size, when Ollama says. */
+  completed: number | null;
+  total: number | null;
+}
+
+/** A model download in progress. */
+export interface ModelPull {
+  /** Resolves with "success", or "cancelled" after `stop`. Rejects with Ollama's reason. */
+  done: Promise<"success" | "cancelled">;
+  /** Stops the download. Ollama keeps what it has, so pulling again resumes. */
+  stop: () => void;
+}
+
+/**
+ * Downloads `model` into the Ollama server at `baseUrl` (Ollama's own `/api/pull`, not the
+ * OpenAI-compatible API, which cannot download; see model_pull.rs). `onEvent` gets each
+ * progress line. Side effects: Ollama downloads the model (one to several GB) onto this Mac.
+ * Call it only from a click.
+ */
+export function pullModel(baseUrl: string, model: string, onEvent: (event: PullEvent) => void): ModelPull {
+  const requestId = crypto.randomUUID();
+  const done = (async () => {
+    // Listen before asking, so no early line is missed.
+    const stopListening = await listen<PullEvent>(PULL_EVENT, (event) => {
+      if (event.payload.requestId === requestId) onEvent(event.payload);
+    });
+    try {
+      const result = await invoke<{ finish: "success" | "cancelled" }>("model_pull", { requestId, baseUrl, model });
+      return result.finish;
+    } finally {
+      stopListening();
+    }
+  })();
+  // The download shares model_stream's stop flags, so the same cancel command stops it.
+  return { done, stop: () => void invoke("model_cancel", { requestId }) };
+}

@@ -22,7 +22,7 @@
  */
 import { useEffect, useRef } from "react";
 
-export type Screen = "start" | "plan" | "code" | "map" | "project" | "close" | "settings";
+export type Screen = "start" | "plan" | "code" | "map" | "project" | "close" | "settings" | "setup";
 
 /** Id of the element the code screen renders its header controls into. */
 export const HEADER_CODE_SLOT = "hdr-code-slot";
@@ -86,7 +86,7 @@ export function Header(props: HeaderProps) {
               </svg>
             </button>
           ) : (
-            screen === "settings" && <b>Settings</b>
+            (screen === "settings" || screen === "setup") && <b>{screen === "settings" ? "Settings" : "Setup check"}</b>
           )}
           {screen === "plan" && !props.hasPlan && (
             <>

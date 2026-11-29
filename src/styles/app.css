@@ -206,3 +206,17 @@ html.dragging-pane * {
   cursor: grabbing !important;
   user-select: none;
 }
+
+/*
+ * Setup check (src/modules/setup_check/SetupCheckView.tsx). The mockup has no setup screen, so
+ * it reuses the Settings page's rows; only these few pieces are new. A 8 px status dot in the
+ * design's own ok / warn / err colours, the exact command a Fix runs in the code font (so the
+ * person can read what will run before clicking), and a failed install's last words.
+ */
+.setup-row{align-items:flex-start}
+.setup-dot{flex:none;width:8px;height:8px;border-radius:999px;margin-top:6px;background:var(--faint)}
+.setup-dot.ok{background:var(--ok)}
+.setup-dot.warn{background:var(--warn)}
+.setup-dot.fail{background:var(--err)}
+.setup-cmd{display:block;margin-top:4px;font:12px/16px var(--mono);color:var(--sub);word-break:break-all}
+.setup-out{margin:8px 0 0;padding:8px 12px;max-height:160px;overflow:auto;border-radius:6px;background:var(--sunk);font:12px/16px var(--mono);color:var(--sub);white-space:pre-wrap}
