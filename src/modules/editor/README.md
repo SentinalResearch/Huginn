@@ -17,12 +17,14 @@ From `src/modules/editor` (index.ts):
 | `CodeEditor` | Monaco for one file, styled as the mockup's `pre.src` (JetBrains Mono 14/28, quiet line numbers, current line in `--hover`). Props: `path`, `text`, `onChange(text)`, `onSave(text)`, `onCursorChange(line, column)`, `theme`, optional `baseText` (text at the last commit, for green/amber gutter marks; `""` = new file, null = unknown) and `reveal` (`{ path, line, id }`: scroll there and flash the line). ⌘S calls `onSave` with the editor's exact text. Shows ghost text when the ghost_text module is registered. |
 | `applyLineEdit(path, text, from, to, newText)` | Replaces lines of a file's Monaco model as one undoable edit; returns the new text. |
 | `modelText(path)`, `disposeModel(path)` | The freshest text Monaco holds for a file; forget a closed file's model. |
+| `replaceModelText(path, text)` | Puts new text (a file changed on disk) into a file's model as one undoable step. |
 | `enclosingSymbol(text, line)` | The Python `def`/`class` around a line, for the crumbs. |
 | `lineChanges(base, current)` | Added and modified line numbers, for the gutter marks. |
 | `EDITOR_THEMES` | The Monaco theme names (`mentor-light`, `mentor-dark`). |
 | `monaco` | The Monaco instance (from `monacoSetup.ts`), for modules that register providers. |
 | `EditorTabs` | The `.ftabs` row: badge, unsaved dot, failing-test count, ×, and crumbs on the right. Props: `files`, `activePath`, `onSelect(path)`, `onClose(path)`, optional `failuresOf(path)` and `crumbs` (`{ project, file, symbol }`). |
-| `openFilesReducer`, `EMPTY_OPEN_FILES` | The tab state and every change it allows: `opened`, `selected`, `edited`, `saved`, `closed`, `closedAll`. |
+| `openFilesReducer`, `EMPTY_OPEN_FILES` | The tab state and every change it allows: `opened`, `selected`, `edited`, `saved`, `reloaded` (disk text taken), `diskChanged` (disk text recorded, edits kept), `closed`, `closedAll`. |
+| `diskChangeFor(file, diskText)` | `"same"`, `"reload"` or `"conflict"`: what a tab should do when its file changed on disk. |
 | `activeFile(state)`, `isDirty(file)` | Read helpers for that state. |
 | `languageFor(fileName)` | Monaco language id from a file name. |
 

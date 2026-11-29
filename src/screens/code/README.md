@@ -12,8 +12,9 @@ panels docked around it, a footer bar, quick open, and the screen's controls in 
 | --- | --- |
 | `usePanels.ts` | Which panels are open and the Terminal's height (208 px until its top edge is dragged; 120 px up to the window minus 160 px); writes `--lw/--rw/--bw` and `--term-h` on `#win` so the view makes room, as the mockup's `panels()`. The height is saved per project with the tabs (`useSavedTabs.ts`). |
 | `useCodeRequest.ts` | Carries out a `CodeRequest` from another screen (Commit page, a failing test at its `def` line with the Tests tab, a file at a line, the Mentor with a question waiting), and the same for the Tests and Problems rows. |
-| `useOpenFiles.ts` | Tabs (editor module's reducer) plus open, save, close with an unsaved prompt, apply a mentor edit (one undo step), reveal a line, last saved file, and the committed text per file for gutter marks. |
-| `useProjectStatus.ts` | Git status and branch, and the project's Python; refreshed on open, on window focus, after save and commit. |
+| `useOpenFiles.ts` | Tabs (editor module's reducer) plus open, save, close with an unsaved prompt, apply a mentor edit (one undo step), reveal a line, last saved file, the committed text per file for gutter marks, and catching up with files changed on disk (see below). |
+| `diskPrompts.ts` | The two "File changed on disk" questions: reload or keep my edits, and save over a newer file. |
+| `useProjectStatus.ts` | Git status and branch, and the project's Python; refreshed on open, on window focus, when the project folder changes on disk (the files module's watch), after save and commit. |
 | `pythonEnv.ts` | Pure: `.learneditor.json` (via project_setup's `projectConfig`) or `.venv/pyvenv.cfg` → interpreter and the footer label "Python 3.12 (.venv)". |
 | `runCommand.ts` | Pure: the Run command for a file with that interpreter. |
 | `milestoneGroups.ts` | Pure: the plan's files as "Now · …", "Done · …", "Later" (M3, M4), for the Files panel and labels. |
@@ -41,6 +42,19 @@ Lines changed since the last commit are marked when the committed text is known 
 call: a file git calls unchanged *is* its committed text; a file git does not track yet has
 none (all lines new). Files already modified when opened get no marks until the git module can
 return a file's text at HEAD.
+
+## Files changed on disk
+
+When a file behind an open tab changes outside the app (a `git pull` in the terminal, a
+formatter, another editor), the tab catches up on the next refresh: about half a second later
+through the folder watch, or on window focus for `.gitignore`d files the watch skips.
+
+- A tab without unsaved edits simply takes the new text, as one step ⌘Z can undo.
+- A tab with unsaved edits asks: "Reload from disk" or "Keep my edits". Keeping them records
+  the newer disk text, so the tab stays dirty and the next save replaces it on purpose.
+- Every save first reads the file. If it changed since the tab last read it (and the person was
+  not asked yet), the save asks before replacing it, so a stale tab never silently wins.
+- A file deleted on disk keeps its tab; saving writes it again.
 
 ## Tests
 

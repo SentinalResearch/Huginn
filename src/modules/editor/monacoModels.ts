@@ -45,6 +45,20 @@ export function applyLineEdit(path: string, currentText: string, fromLine: numbe
 }
 
 /**
+ * Puts `text` into the Monaco model of `path` (when Monaco has one), as one step ⌘Z can undo.
+ * Used when a file changed on disk: the tab's model must show the new text, and undo should be
+ * able to bring the old text back. Does nothing when the model already holds `text`.
+ * Side effect: changes the Monaco model; the visible editor's onChange fires for it.
+ */
+export function replaceModelText(path: string, text: string): void {
+  const model = monaco.editor.getModel(uriFor(path));
+  if (!model || model.getValue() === text) return;
+  model.pushStackElement();
+  model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
+  model.pushStackElement();
+}
+
+/**
  * Forgets Monaco's copy of a closed file, so reopening it later starts from the disk text
  * with a fresh undo history. Side effect: disposes the model, if there is one.
  */

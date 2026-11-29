@@ -93,6 +93,9 @@ function ProjectCode(props: ProjectCodeProps) {
   );
   const readMentionFile = useCallback((relative: string) => readFile(`${root.replace(/\/+$/, "")}/${relative}`), [root]);
   const files = useOpenFiles(kindOf, headText);
+  // Each refresh (files changed on disk, window focus, a save) also catches open tabs up.
+  const { syncWithDisk } = files;
+  useEffect(() => void syncWithDisk(), [status.treeSignal, syncWithDisk]);
   // Reopen the tabs and panels as they were left (session store).
   useSavedTabs(root, files, panelsHandle);
   const note = useMentorNote(panels.mentor);
