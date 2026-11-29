@@ -2,7 +2,8 @@
  * Code screen: its keyboard shortcuts, active only while the screen is showing.
  *
  *   ⌘B Files   ⌘` Terminal   ⌘J Mentor   ⌘P quick open   ⌘R run file   ⌘U run tests   ⌘S save
- *   Esc closes quick open or the Commit page
+ *   ⌘⇧F find in files
+ *   Esc closes quick open, Find in files or the Commit page
  *
  * Listens in the capture phase, as App.tsx does, so the keys work even while Monaco has the
  * keyboard (Monaco would otherwise take ⌘B, ⌘J and ⌘U for its own commands). App.tsx also
@@ -16,6 +17,7 @@ export interface CodeKeyActions {
   toggleTerminal: () => void;
   toggleMentor: () => void;
   openQuickOpen: () => void;
+  findInFiles: () => void;
   runFile: () => void;
   runTests: () => void;
   save: () => void;
@@ -34,6 +36,11 @@ const COMMAND_KEYS: Record<string, keyof CodeKeyActions> = {
   s: "save",
 };
 
+/** ⌘ + Shift + key (lower case) → the action it runs. Monaco keeps plain ⌘F for find in the file. */
+const SHIFT_COMMAND_KEYS: Record<string, keyof CodeKeyActions> = {
+  f: "findInFiles",
+};
+
 /** Registers the shortcuts while `active`. Side effect: a window keydown listener. */
 export function useCodeKeys(active: boolean, actions: CodeKeyActions) {
   // The listener is added once per activation and reads the newest actions through this ref.
@@ -48,8 +55,8 @@ export function useCodeKeys(active: boolean, actions: CodeKeyActions) {
         if (actionsRef.current.closeSheets()) event.preventDefault();
         return;
       }
-      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
-      const action = COMMAND_KEYS[event.key.toLowerCase()];
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      const action = (event.shiftKey ? SHIFT_COMMAND_KEYS : COMMAND_KEYS)[event.key.toLowerCase()];
       if (!action) return;
       event.preventDefault();
       event.stopPropagation();

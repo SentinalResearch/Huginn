@@ -75,6 +75,11 @@ export interface OpenFilesHandle {
    * tabs reload, tabs with unsaved edits ask. Missing or unreadable files are left alone.
    */
   syncWithDisk: () => Promise<void>;
+  /**
+   * Find in files' "Replace all": runs `change` on each file in `paths`. A file open in a tab
+   * becomes an unsaved edit there (one ⌘Z step); any other file is written to disk.
+   */
+  replaceInFiles: (paths: string[], change: (text: string) => string) => Promise<void>;
   /** The last error (could not open or save), shown quietly in the footer; null when fine. */
   error: string | null;
 }
@@ -234,11 +239,30 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
     }
   }, [fillBaseFromGit]);
 
+  const replaceInFiles = useCallback(async (paths: string[], change: (text: string) => string) => {
+    for (const path of paths) {
+      const tab = tabsRef.current.files.find((f) => f.path === path);
+      try {
+        const before = tab ? (modelText(path) ?? tab.text) : await readFile(path);
+        const after = change(before);
+        if (after === before) continue;
+        if (!tab) {
+          await writeFile(path, after);
+          continue;
+        }
+        replaceModelText(path, after);
+        dispatch({ type: "edited", path, text: after });
+      } catch (reason) {
+        setError(String(reason)); // One unwritable file should not stop the others.
+      }
+    }
+  }, []);
+
   const edit = useCallback((path: string, text: string) => dispatch({ type: "edited", path, text }), []);
   const baseTextOf = useCallback((path: string) => bases[path] ?? null, [bases]);
 
   const current = activeFile(tabs);
-  return { tabs, current, openFile, edit, saveFile, saveCurrent, closeTab, applyEdit, revealLine, reveal, lastSaved, baseTextOf, rebase, syncWithDisk, error };
+  return { tabs, current, openFile, edit, saveFile, saveCurrent, closeTab, applyEdit, revealLine, reveal, lastSaved, baseTextOf, rebase, syncWithDisk, replaceInFiles, error };
 }
 
 /**

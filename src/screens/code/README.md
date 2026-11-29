@@ -19,7 +19,7 @@ panels docked around it, a footer bar, quick open, and the screen's controls in 
 | `runCommand.ts` | Pure: the Run command for a file with that interpreter. |
 | `milestoneGroups.ts` | Pure: the plan's files as "Now · …", "Done · …", "Later" (M3, M4), for the Files panel and labels. |
 | `useMentorNote.ts` | The mentor's note while closed: header pip (10 s), fading note (4 s), then the quiet `#nudge`. |
-| `useCodeKeys.ts` | ⌘B ⌘` ⌘J ⌘P ⌘R ⌘U ⌘S and Esc, in the capture phase so Monaco doesn't eat them. |
+| `useCodeKeys.ts` | ⌘B ⌘` ⌘J ⌘P ⌘R ⌘U ⌘S ⌘⇧F and Esc, in the capture phase so Monaco doesn't eat them. |
 | `CodeArea.tsx` | The view: file tabs with crumbs, the editor, the nudge. |
 | `HeaderControls.tsx` | Run, tests "passed/total", Mentor icon, portalled into the header's `HEADER_CODE_SLOT`. |
 | `StatusFooter.tsx` | `#sbar`: Files and Terminal toggles, branch, Python, Ln/Col, UTF-8, and the project mode ("Build mode" or "Learn mode"). |
@@ -28,7 +28,7 @@ panels docked around it, a footer bar, quick open, and the screen's controls in 
 | `codeScreen.css` | Only what the design stylesheet does not cover. |
 
 Placed from other modules: `TerminalSheet` (terminal), `MentorSheet` (mentor_chat),
-`CommitSheet` and `ChangesLine` (git), `QuickOpen` and `FileTree` (files), `CodeEditor` and
+`CommitSheet` and `ChangesLine` (git), `QuickOpen`, `FindInFiles` and `FileTree` (files), `CodeEditor` and
 `EditorTabs` (editor).
 
 ## Data it owns
@@ -42,6 +42,14 @@ Lines changed since the last commit are marked when the committed text is known 
 call: a file git calls unchanged *is* its committed text; a file git does not track yet has
 none (all lines new). Files already modified when opened get no marks until the git module can
 return a file's text at HEAD.
+
+## Find in files
+
+⌘⇧F (or "Find in files" in quick open) opens the files module's `FindInFiles` sheet. Open tabs
+are searched with their unsaved text. "Replace all" asks first, then `useOpenFiles`'
+`replaceInFiles` changes each file: an open tab gets an unsaved edit (one ⌘Z step, saved with
+⌘S as usual); a file with no tab is written straight to disk (git shows it as changed). Plain
+⌘F stays Monaco's find and replace inside the file in front.
 
 ## Files changed on disk
 

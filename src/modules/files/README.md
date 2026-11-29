@@ -17,6 +17,9 @@ From `src/modules/files` (index.ts):
 | `TreeActions` | What the tree asks its owner to do: `create(kind, parent, name)` and `rename(entry, name)` (each resolves to an error message or `null`), `trash(entry)`, `reveal(path)`, optional `openInTerminal(folder)`. |
 | `checkNewFilePath(typed)` | Checks a typed name such as `utils/helpers.py`: `{ ok: true, path }` or `{ ok: false, reason }`. |
 | `QuickOpen` | The ⌘P sheet (`.sheet.files`): searches every project file plus the caller's `commands`, ↑ ↓ Enter Esc. Props: `open`, `root`, `onClose`, `onOpenFile(path)`, `commands: QuickCommand[]` (`{ label, keys?, run }`), optional `labelFor(path)` and `preferred` paths. The caller draws the `.scrim`. |
+| `FindInFiles` | The ⌘⇧F sheet (quick open's `.sheet.files`, class `fif`): a Find box with Aa (match case), W (whole word) and .* (regex) toggles, a Replace box with "Replace all", and the matches grouped by file (line number, the line with the match marked). ↑ ↓ Enter Esc. Props: `open`, `root`, `onClose`, `textOf(path)` (an open tab's unsaved text, or null), `onOpenMatch(path, line)`, `onReplaceAll(paths, change)` (the caller applies `change` to each file), `confirm(message)`. |
+| `buildPattern(query, options)`, `findMatches(text, pattern, limit?)`, `replaceMatches(text, pattern, replacement, options)` | Find in files' matching, one file's text at a time (findText.ts, pure). Matches never span lines; in regex mode the replacement may use `$1` and `$&`. |
+| `searchProject(root, pattern, textOf)` | Every match in the project, file by file (the files quick open lists; non-text and very large files skipped), at most `MAX_MATCHES` (2000). Reads only. |
 | `listAllFiles(root)` | Every file in the project (skips `.git` and tool folders), for quick open. |
 | `fuzzyScore(query, text)`, `rankByQuery(items, query, textOf, limit)` | Quick open's matching: typed letters in order; runs, word starts and file-name hits score higher. |
 | `pickFolder()` | Shows the Open Folder dialog. Returns a path or `null`. |
@@ -45,6 +48,8 @@ From `src/modules/files` (index.ts):
   Copy Relative Path, Reveal in Finder, Open in Terminal; drawn into `document.body` so no
   panel covers it, and moved by `menuPosition.ts` so it flips up or left to stay on screen) and
   `newName.ts` (name checks);
+  `FindInFiles.tsx` is the ⌘⇧F sheet, using `searchProject.ts` (reads every file, 16 at a
+  time; no index, since learner projects are small) and `findText.ts` (matching and replacing);
   `QuickOpen.tsx` is the ⌘P sheet, using `allFiles.ts` (recursive listing) and `fuzzy.ts`
   (matching). `files.css` styles the few states the design does not show.
 

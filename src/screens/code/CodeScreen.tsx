@@ -15,8 +15,8 @@
  * This file only wires the parts together; each part has its own file in this folder:
  * usePanels (room for panels), useOpenFiles (tabs, save, apply), useProjectStatus (git and
  * Python), useMentorNote (pip, note, nudge), useCodeKeys (shortcuts), CodeArea (tabs, editor,
- * nudge), HeaderControls, StatusFooter, FilesPanel, useCodeRequest (links from other screens). The Terminal, Mentor, Commit and quick
- * open panels come from their modules.
+ * nudge), HeaderControls, StatusFooter, FilesPanel, useCodeRequest (links from other screens). The Terminal, Mentor, Commit, quick
+ * open and Find in files panels come from their modules.
  *
  * The screen stays mounted when another screen shows (`active` false), so open panels, tabs,
  * the shell and the chat all survive. Panels and sheets are drawn next to the view, inside the
@@ -25,7 +25,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CodeScreenProps, Project } from "../types";
 import { enclosingSymbol, languageFor, modelText } from "../../modules/editor";
-import { DirEntry, QuickCommand, QuickOpen, baseName, listAllFiles, readFile, relativePath } from "../../modules/files";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { DirEntry, FindInFiles, QuickCommand, QuickOpen, baseName, listAllFiles, readFile, relativePath } from "../../modules/files";
 import { CommitSheet, gitHeadText, markerFor } from "../../modules/git";
 import { TerminalCommand, TerminalSheet, shellQuote } from "../../modules/terminal";
 import { FeedStorage, MentorSheet } from "../../modules/mentor_chat";
@@ -101,6 +102,7 @@ function ProjectCode(props: ProjectCodeProps) {
   const note = useMentorNote(panels.mentor);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [quickOpen, setQuickOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
   const [commitOpen, setCommitOpen] = useState(false);
   const [command, setCommand] = useState<TerminalCommand | null>(null);
   const [mentorFocus, setMentorFocus] = useState(0);
@@ -183,8 +185,9 @@ function ProjectCode(props: ProjectCodeProps) {
     if (await files.saveCurrent()) status.refresh();
   };
   const closeSheets = () => {
-    const wasOpen = quickOpen || commitOpen;
+    const wasOpen = quickOpen || commitOpen || findOpen;
     setQuickOpen(false);
+    setFindOpen(false);
     setCommitOpen(false);
     return wasOpen;
   };
@@ -194,6 +197,7 @@ function ProjectCode(props: ProjectCodeProps) {
     toggleTerminal: () => toggle("terminal"),
     toggleMentor,
     openQuickOpen: () => setQuickOpen(true),
+    findInFiles: () => setFindOpen(true),
     runFile: () => void runFile(),
     runTests,
     save: () => void save(),
@@ -205,6 +209,7 @@ function ProjectCode(props: ProjectCodeProps) {
     { label: "Change the plan", keys: "", run: () => props.navigate("plan") },
     // The Close page: offered on the Project page once every milestone is done, and here at any time.
     { label: "Wrap up the project", keys: "", run: () => props.navigate("close") },
+    { label: "Find in files", keys: "⌘⇧F", run: () => setFindOpen(true) },
     { label: "Run tests", keys: "⌘U", run: runTests },
     { label: "Models and settings", keys: "⌘,", run: () => props.navigate("settings") },
     { label: "Run file", keys: "⌘R", run: () => void runFile() },
@@ -318,7 +323,7 @@ function ProjectCode(props: ProjectCodeProps) {
         mode={plan?.mode ?? null}
         error={files.error}
       />
-      <div className={`scrim${active && (quickOpen || commitOpen) ? " on" : ""}`} id="scrim" onClick={closeSheets} />
+      <div className={`scrim${active && (quickOpen || commitOpen || findOpen) ? " on" : ""}`} id="scrim" onClick={closeSheets} />
       <QuickOpen
         open={active && quickOpen}
         root={root}
@@ -327,6 +332,18 @@ function ProjectCode(props: ProjectCodeProps) {
         commands={commands}
         labelFor={labelFor}
         preferred={files.tabs.files.map((f) => f.path)}
+      />
+      <FindInFiles
+        open={active && findOpen}
+        root={root}
+        onClose={() => setFindOpen(false)}
+        textOf={(path) => (files.tabs.files.some((f) => f.path === path) ? (modelText(path) ?? null) : null)}
+        onOpenMatch={(path, line) => void files.revealLine(path, line)}
+        onReplaceAll={async (paths, change) => {
+          await files.replaceInFiles(paths, change);
+          void status.refresh();
+        }}
+        confirm={(message) => ask(message, { title: "Replace in files", kind: "warning", okLabel: "Replace", cancelLabel: "Cancel" })}
       />
       <CommitSheet
         root={root}
