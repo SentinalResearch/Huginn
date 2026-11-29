@@ -32,6 +32,7 @@ import { TerminalCommand, TerminalSheet, shellQuote } from "../../modules/termin
 import { FeedStorage, MentorSheet } from "../../modules/mentor_chat";
 import { recentOutput } from "../../modules/run_records";
 import { usePythonSmarts } from "../../modules/language_server";
+import { useRuffMarkers } from "../../modules/checks";
 import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import type { CodeContext } from "../../modules/prompts";
 import { TERMINAL_HEIGHT, usePanels } from "./usePanels";
@@ -106,6 +107,8 @@ function ProjectCode(props: ProjectCodeProps) {
       void status.refresh();
     },
   });
+  // Ruff's problems as squiggles in the editor; checked again after every save (see `afterSave`).
+  useRuffMarkers(root, checks.problems);
   // Reopen the tabs and panels as they were left (session store).
   useSavedTabs(root, files, panelsHandle);
   const note = useMentorNote(panels.mentor);
@@ -171,7 +174,10 @@ function ProjectCode(props: ProjectCodeProps) {
   const runFile = async () => {
     if (!current || !runText) return;
     const text = modelText(current.path) ?? current.text;
-    if (text !== current.savedText && !(await files.saveFile(current.path, text))) return;
+    if (text !== current.savedText) {
+      if (!(await files.saveFile(current.path, text))) return;
+      afterSave();
+    }
     showShell(); // The output appears in the shell, even if Tests was the tab in front.
     setCommand({ id: Date.now(), text: runText });
   };
@@ -190,8 +196,13 @@ function ProjectCode(props: ProjectCodeProps) {
       setCommand({ id: Date.now(), text: `cd ${shellQuote(folder)}` });
     },
   });
+  /** After any save: git markers and the tree catch up, and Ruff checks the saved code again. */
+  const afterSave = () => {
+    void status.refresh();
+    void checks.refreshProblems();
+  };
   const save = async () => {
-    if (await files.saveCurrent()) status.refresh();
+    if (await files.saveCurrent()) afterSave();
   };
   const closeSheets = () => {
     const wasOpen = quickOpen || commitOpen || findOpen;
@@ -259,7 +270,7 @@ function ProjectCode(props: ProjectCodeProps) {
         symbol={current?.path.endsWith(".py") ? enclosingSymbol(current.text, cursor.line) : null}
         failuresOf={failuresOf}
         onCursor={(line, column) => setCursor({ line, column })}
-        onSaved={() => void status.refresh()}
+        onSaved={afterSave}
         note={note}
         onOpenMentor={askMentor}
       />

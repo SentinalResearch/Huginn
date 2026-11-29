@@ -3,4 +3,7 @@
  * See README.md in this folder.
  */
 export { useChecks } from "./useChecks";
+export { useRuffMarkers } from "./ruffMarkers";
+export { problemMarks } from "./problemMarks";
+export type { ProblemMark } from "./problemMarks";
 export type { ChecksState, Problem, TestResult, TestRun } from "./types";

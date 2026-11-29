@@ -51,6 +51,12 @@ other files change through `replaceInFiles`, like Replace all), go to symbol (�
 errors as squiggles. When basedpyright is not installed the footer shows "No Python smarts",
 with how to install it in its tooltip.
 
+## Ruff squiggles
+
+The checks module's `useRuffMarkers` underlines Ruff's problems in the editor. Ruff reads the
+files on disk, so after every save (⌘S, the editor's own ⌘S, or Run) the screen calls
+`checks.refreshProblems()` and the squiggles catch up. Hover a squiggle to read the rule.
+
 ## Find in files
 
 ⌘⇧F (or "Find in files" in quick open) opens the files module's `FindInFiles` sheet. Open tabs
