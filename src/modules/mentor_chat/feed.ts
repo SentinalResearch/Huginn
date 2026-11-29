@@ -69,6 +69,8 @@ export interface HintItem extends ItemBase {
 export interface IdeaItem extends ItemBase {
   kind: "idea";
   idea: Idea;
+  /** Set when Apply found the lines changed since the save: the card then says so and offers no Apply. */
+  stale?: boolean;
 }
 
 export type FeedItem = TestsItem | MilestoneItem | YouItem | MentorItem | HintItem | IdeaItem;

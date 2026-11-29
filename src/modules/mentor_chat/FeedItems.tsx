@@ -158,7 +158,7 @@ export interface IdeaActions {
 }
 
 /** The "Another way" card: where, the change as a diff, why, and what to do about it. */
-export function IdeaCard({ idea, actions }: { idea: Idea; actions: IdeaActions }) {
+export function IdeaCard({ idea, actions, stale = false }: { idea: Idea; actions: IdeaActions; stale?: boolean }) {
   // Dedent old and new together so the diff lines keep their relative indentation.
   const shown = dedent([...idea.oldLines, ...idea.newLines]);
   const oldShown = shown.slice(0, idea.oldLines.length);
@@ -175,6 +175,7 @@ export function IdeaCard({ idea, actions }: { idea: Idea; actions: IdeaActions }
         {newShown.map((line, i) => <span key={`a${i}`} className="a">+ {line}</span>)}
       </pre>
       <p><InlineText text={idea.why} /></p>
+      {stale && <p className="was">These lines changed after the save, so Apply would hit the wrong code. Rewrite it by hand, or save again for a fresh idea.</p>}
       <div className="links">
         <button className="pri" onClick={actions.onRewrite}>I'll rewrite it</button>
         {actions.onApply && <button onClick={actions.onApply}>Apply</button>}

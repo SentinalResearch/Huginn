@@ -3,7 +3,7 @@
  *
  * On each new save (`lastSaved.at` changes) of a Python file, at most once a minute and never
  * while a test fails (then a "better way" would be the fix, given away), the Mentor
- * model is asked (thinking off, strict JSON) whether ONE clearly better way exists to write the
+ * model is asked (thinking off, JSON mode with ANOTHER_WAY_SCHEMA) whether ONE clearly better way exists to write the
  * lines just changed. If so, an idea card joins the feed; while the panel is closed, `onNote`
  * tells the header "New idea for line N". The rules live in ideas.ts; this hook wires them.
  *
@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef } from "react";
 import type { ChecksState } from "../checks";
 import type { ModelSettingsHandle } from "../model_settings";
 import { chat } from "../model_settings";
-import { anotherWayPrompt } from "../prompts";
+import { ANOTHER_WAY_SCHEMA, anotherWayPrompt } from "../prompts";
 import { baseName } from "./context";
 import { newItemId } from "./feed";
 import { SavedFile, changedRange, parseIdea, shouldAskForIdea } from "./ideas";
@@ -40,6 +40,8 @@ export interface IdeasInput {
 export interface Ideas {
   /** Removes an idea card ("Not now", "I'll rewrite it", "Apply") and clears the header note. */
   dismiss: (id: string) => void;
+  /** Marks an idea card stale: its lines changed after the save, so Apply is taken away. */
+  markStale: (id: string) => void;
 }
 
 /**
@@ -48,7 +50,7 @@ export interface Ideas {
  * never become an error message.
  */
 export function useIdeas({ models, feed, lastSaved, open, onNote, checks }: IdeasInput): Ideas {
-  const { add, remove, itemsRef } = feed;
+  const { add, remove, update, itemsRef } = feed;
   // The text each file had at its previous save, to find what was just written.
   const previousText = useRef(new Map<string, string>());
   const lastAskedAt = useRef(0);
@@ -78,7 +80,7 @@ export function useIdeas({ models, feed, lastSaved, open, onNote, checks }: Idea
       lastAskedAt.current = Date.now();
 
       const messages = anotherWayPrompt({ fileName: baseName(saved.path), code: saved.text, changed });
-      const options = { ...call.options, reasoningEffort: "none", maxTokens: IDEA_MAX_TOKENS, temperature: IDEA_TEMPERATURE };
+      const options = { ...call.options, reasoningEffort: "none", maxTokens: IDEA_MAX_TOKENS, temperature: IDEA_TEMPERATURE, jsonSchema: ANOTHER_WAY_SCHEMA };
       const reply = await chat(call.endpoint, call.model, messages, options).catch(() => null);
       const idea = reply ? parseIdea(reply.text, saved.path, saved.text, changed) : null;
       if (!idea) return;
@@ -105,5 +107,10 @@ export function useIdeas({ models, feed, lastSaved, open, onNote, checks }: Idea
     [remove],
   );
 
-  return { dismiss };
+  const markStale = useCallback(
+    (id: string) => update(id, (old) => (old.kind === "idea" ? { ...old, stale: true } : old)),
+    [update],
+  );
+
+  return { dismiss, markStale };
 }

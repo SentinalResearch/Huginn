@@ -38,6 +38,18 @@ export interface Idea {
   functionName: string;
 }
 
+/** What "Apply" asks the host to do: replace `oldLines` (wherever they are now) with `newText`. */
+export interface IdeaEdit {
+  /** Absolute path of the file. */
+  path: string;
+  /** The lines as saved, to be found again in the file as it is now. */
+  oldLines: string[];
+  /** Where they were at the save (1-based), to pick the nearest match. */
+  fromLine: number;
+  /** The replacement lines joined with "\n". */
+  newText: string;
+}
+
 /** At most one model check per this long, so saving often never floods the model or the feed. */
 export const IDEA_INTERVAL_MS = 60_000;
 
@@ -191,4 +203,30 @@ export function dedent(lines: string[]): string[] {
   const indents = lines.filter((line) => line.trim() !== "").map((line) => indentOf(line).length);
   const shared = indents.length ? Math.min(...indents) : 0;
   return lines.map((line) => line.slice(Math.min(shared, indentOf(line).length)));
+}
+
+/**
+ * Where `oldLines` stand in `text` now, so "Apply" replaces exactly the lines the card shows.
+ *
+ * Why: an idea is found on a save, but the person keeps typing. Adding a line above the
+ * change moves it down; editing the lines themselves makes the idea stale. Replacing by the
+ * saved line numbers alone would overwrite whatever now sits there. So the lines are looked
+ * for: first where the idea says (`fromLine`), then anywhere in the file, taking the place
+ * nearest to `fromLine` when they appear more than once.
+ *
+ * @param text The file as it is now (unsaved edits included).
+ * @param oldLines The lines the idea replaces, exactly as saved.
+ * @param fromLine Where they were at the save (1-based).
+ * @returns The 1-based, inclusive range they cover now, or null when they are no longer there.
+ */
+export function locateLines(text: string, oldLines: string[], fromLine: number): { fromLine: number; toLine: number } | null {
+  if (oldLines.length === 0) return null;
+  const lines = text.split("\n");
+  const startsAt = (index: number) => oldLines.every((line, offset) => lines[index + offset] === line);
+  let best: number | null = null;
+  for (let index = 0; index + oldLines.length <= lines.length; index++) {
+    if (!startsAt(index)) continue;
+    if (best === null || Math.abs(index + 1 - fromLine) < Math.abs(best + 1 - fromLine)) best = index;
+  }
+  return best === null ? null : { fromLine: best + 1, toLine: best + oldLines.length };
 }

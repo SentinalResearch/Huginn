@@ -296,7 +296,7 @@ function ProjectCode(props: ProjectCodeProps) {
         plan={plan}
         lastSaved={files.lastSaved}
         onReveal={(path, line) => void files.revealLine(path, line)}
-        onApply={(path, fromLine, toLine, text) => void files.applyEdit(path, fromLine, toLine, text)}
+        onApply={files.applyEdit}
         listFiles={listMentionFiles}
         feedStorage={feedStorage}
         readProjectFile={readMentionFile}

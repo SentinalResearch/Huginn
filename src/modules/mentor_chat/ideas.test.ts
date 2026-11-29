@@ -1,6 +1,6 @@
 /** Tests for ideas.ts: when to ask for "Another way", and trusting the model's answer. */
 import { describe, expect, it } from "vitest";
-import { IDEA_INTERVAL_MS, changedRange, dedent, dropsNeededCode, enclosingFunction, matchIndent, parseIdea, shouldAskForIdea } from "./ideas";
+import { IDEA_INTERVAL_MS, changedRange, dedent, dropsNeededCode, enclosingFunction, locateLines, matchIndent, parseIdea, shouldAskForIdea } from "./ideas";
 
 const FILE = [
   "import json",
@@ -98,5 +98,29 @@ describe("dropsNeededCode", () => {
 describe("dedent", () => {
   it("removes only the shared indentation", () => {
     expect(dedent(["    a", "        b", "", "    c"])).toEqual(["a", "    b", "", "c"]);
+  });
+});
+
+describe("locateLines (what Apply replaces)", () => {
+  const saved = ["def load():", "    f = open(p)", "    data = json.load(f)", "    f.close()", "    return data"];
+  const old = saved.slice(1, 4);
+
+  it("finds the lines where the idea says they are", () => {
+    expect(locateLines(saved.join("\n"), old, 2)).toEqual({ fromLine: 2, toLine: 4 });
+  });
+
+  it("follows the lines when the person added code above them after the save", () => {
+    const moved = ["import json", "", ...saved].join("\n");
+    expect(locateLines(moved, old, 2)).toEqual({ fromLine: 4, toLine: 6 });
+  });
+
+  it("gives null when the lines were edited after the save, so nothing is overwritten", () => {
+    const edited = saved.map((line) => line.replace("open(p)", "open(path)")).join("\n");
+    expect(locateLines(edited, old, 2)).toBeNull();
+  });
+
+  it("picks the copy nearest the saved place when the lines appear twice", () => {
+    const twice = [...saved, "", ...saved].join("\n");
+    expect(locateLines(twice, old, 8)).toEqual({ fromLine: 8, toLine: 10 });
   });
 });

@@ -23,7 +23,8 @@ import {
   openFilesReducer,
 } from "../../modules/editor";
 import type { ChangeKind } from "../../modules/git";
-import type { SavedFile } from "../../modules/mentor_chat";
+import { locateLines } from "../../modules/mentor_chat";
+import type { IdeaEdit, SavedFile } from "../../modules/mentor_chat";
 
 /** Git's view of one file: a change kind, null for unchanged, undefined while not known yet. */
 export type GitKindOf = (path: string) => ChangeKind | null | undefined;
@@ -43,7 +44,12 @@ export interface OpenFilesHandle {
   /** Closes a tab, asking first when it has unsaved changes. */
   closeTab: (path: string) => Promise<void>;
   /** Replaces lines of a file as one undoable edit, then shows them. */
-  applyEdit: (path: string, fromLine: number, toLine: number, newText: string) => Promise<void>;
+  /**
+   * Applies a Mentor "Apply": finds `edit.oldLines` in the file as it is now (they may have
+   * moved) and replaces them as one undo step. Resolves false, changing nothing, when those
+   * lines are no longer in the file (edited since the save) or the file can't be opened.
+   */
+  applyEdit: (edit: IdeaEdit) => Promise<boolean>;
   /** Opens a file and scrolls to a line, highlighting it. */
   revealLine: (path: string, line: number) => Promise<void>;
   reveal: RevealRequest | null;
@@ -162,12 +168,16 @@ export function useOpenFiles(kindOf: GitKindOf, headText?: (path: string) => Pro
   );
 
   const applyEdit = useCallback(
-    async (path: string, fromLine: number, toLine: number, newText: string) => {
-      if (!(await openFile(path))) return;
+    async ({ path, oldLines, fromLine, newText }: IdeaEdit) => {
+      if (!(await openFile(path))) return false;
       const file = tabsRef.current.files.find((f) => f.path === path);
       const before = modelText(path) ?? file?.text ?? (await readFile(path));
-      dispatch({ type: "edited", path, text: applyLineEdit(path, before, fromLine, toLine, newText) });
-      setReveal({ path, line: fromLine, id: Date.now() });
+      // Never trust the saved line numbers alone: the person may have typed since the save.
+      const place = locateLines(before, oldLines, fromLine);
+      if (!place) return false;
+      dispatch({ type: "edited", path, text: applyLineEdit(path, before, place.fromLine, place.toLine, newText) });
+      setReveal({ path, line: place.fromLine, id: Date.now() });
+      return true;
     },
     [openFile],
   );

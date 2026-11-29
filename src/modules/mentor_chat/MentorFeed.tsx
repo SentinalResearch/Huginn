@@ -195,16 +195,19 @@ function FeedEntry(entry: { item: FeedItem; now: number; visible: boolean; lates
       return (
         <IdeaCard
           idea={idea}
+          stale={!!item.stale}
           actions={{
             onReveal: onReveal && (() => onReveal(idea.path, idea.fromLine)),
             onRewrite: () => {
               done();
               onReveal?.(idea.path, idea.fromLine);
             },
-            onApply: onApply && (() => {
-              onApply(idea.path, idea.fromLine, idea.toLine, idea.newLines.join("\n"));
-              done();
-            }),
+            // The card closes only when the edit landed; lines changed since the save mark it stale.
+            onApply: onApply && !item.stale ? () => {
+              void onApply({ path: idea.path, oldLines: idea.oldLines, fromLine: idea.fromLine, newText: idea.newLines.join("\n") }).then((applied) =>
+                applied ? done() : actions.ideas.markStale(item.id),
+              );
+            } : undefined,
             onDismiss: done,
           }}
         />

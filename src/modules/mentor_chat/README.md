@@ -42,12 +42,14 @@ answers are about your actual code. It is told to guide rather than write the so
 - **Another way**: after a save (`lastSaved.at` changes) of a Python file with at least 5 code
   lines, at most once a minute, never while another idea is showing and never while a test
   fails (a "better way" would then be the fix, handed over), the Mentor model is
-  asked (thinking off, strict JSON) whether ONE clearly simpler, safer or more idiomatic way
+  asked (thinking off, JSON mode) whether ONE clearly simpler, safer or more idiomatic way
   exists to write the lines just changed. If so, the card shows the function and line (a link
   that calls `onReveal`), the old and new lines as a diff, one sentence on why, and
   **I'll rewrite it** (dismiss and go to the line), **Apply** (calls `onApply`), **Not now**.
-  The old lines always come from the saved file, never from the model, so Apply replaces
-  exactly what the diff shows. An idea with fewer `return`, `yield`, `raise`, `def` or `class`
+  The old lines always come from the saved file, never from the model, and Apply looks for
+  them again in the file as it is now (`locateLines`): code typed above them since the save is
+  followed, and if the lines themselves were edited, nothing is changed and the card says the
+  idea is stale instead of overwriting the wrong code. An idea with fewer `return`, `yield`, `raise`, `def` or `class`
   lines than the lines it replaces is dropped (`dropsNeededCode`): in testing, a model's
   "simpler" version of a function lost its `return count`. While the panel is closed, `onNote("New idea for line N")` tells
   the header; opening the panel or dismissing the card calls `onNote(null)`.
@@ -61,7 +63,7 @@ From `src/modules/mentor_chat` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `MentorSheet` | The panel. Props (`MentorSheetProps`): `open`, `onClose` (Esc in the composer), `models` (from `useModelSettings`), `getContext()` (open file and cursor line, or null), `focusSignal`; optional `onActivity(text \| null)`, `onNote(text \| null)`, `checks`, `getTerminalOutput()`, `plan`, `lastSaved` (`SavedFile`: `path`, `text`, `at`), `onReveal(path, line)`, `onApply(path, fromLine, toLine, newText)`. |
+| `MentorSheet` | The panel. Props (`MentorSheetProps`): `open`, `onClose` (Esc in the composer), `models` (from `useModelSettings`), `getContext()` (open file and cursor line, or null), `focusSignal`; optional `onActivity(text \| null)`, `onNote(text \| null)`, `checks`, `getTerminalOutput()`, `plan`, `lastSaved` (`SavedFile`: `path`, `text`, `at`), `onReveal(path, line)`, `onApply(edit: IdeaEdit) → Promise<boolean>` (`IdeaEdit`: `path`, `oldLines`, `fromLine`, `newText`; resolve false when the lines are gone, using `locateLines(text, oldLines, fromLine)`). |
 | `SavedFile` | The type of `lastSaved`. |
 | `MentorPanel` | Older name, kept so imports compile: the same feed always open, with `models`, `getContext`, `focusSignal`, `onActivity`. Nothing in the app uses it. |
 
@@ -109,7 +111,7 @@ import { MentorSheet } from "../../modules/mentor_chat";
   plan={plan}
   lastSaved={lastSaved}
   onReveal={(path, line) => editor.reveal(path, line)}
-  onApply={(path, from, to, text) => editor.replaceLines(path, from, to, text)}
+  onApply={(edit) => editor.replaceLinesIfUnchanged(edit)}
   onNote={setMentorNote}
   onActivity={setActivity}
 />;
