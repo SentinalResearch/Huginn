@@ -4,8 +4,11 @@
 //! feed the Python / Conda env / Interpreter menu on the Start screen.
 //!
 //! Why we search fixed folders as well as PATH: an app opened from the Dock gets a short PATH
-//! (`/usr/bin:/bin:/usr/sbin:/sbin`), not the person's shell PATH, so Homebrew and pyenv
-//! Pythons would be missed if we only looked at PATH.
+//! (`/usr/bin:/bin:/usr/sbin:/sbin`), not the person's shell PATH, so Homebrew, pyenv, uv and
+//! Conda Pythons would be missed if we only looked at PATH.
+//!
+//! Also used by the `setup_check` module (its "Python found" row and the `tools = detect(...)`
+//! line), through `find_pythons` and `find_conda` re-exported in project_setup.rs.
 
 use serde::Serialize;
 use std::collections::HashSet;
@@ -49,7 +52,12 @@ const APPLE_STUB_PYTHON: &str = "/usr/bin/python3";
 /// Folders that hold Homebrew's (and python.org installer's) `python3*` programs.
 const FIXED_PYTHON_FOLDERS: [&str; 2] = ["/opt/homebrew/bin", "/usr/local/bin"];
 
-/// Where Conda is usually installed, relative to the home folder (`~`) or absolute.
+/// Where `uv python install` keeps its Pythons, relative to the home folder: one folder per
+/// version (`cpython-3.12.7-macos-aarch64-none`), each with `bin/python3`.
+const UV_PYTHONS_FOLDER: &str = ".local/share/uv/python";
+
+/// Where Conda is usually installed, relative to the home folder (`~`) or absolute. Each place
+/// is the `conda` program, which sits in `<base>/bin` next to the base environment's `python3`.
 const CONDA_PLACES: [&str; 7] = [
     "~/miniconda3/bin/conda",
     "~/anaconda3/bin/conda",
@@ -96,6 +104,8 @@ fn python_candidates(home: &Path) -> Vec<PathBuf> {
         candidates.extend(python_programs_in(&folder));
     }
     candidates.extend(pyenv_pythons(home));
+    candidates.extend(uv_pythons(home));
+    candidates.extend(conda_base_pythons(home));
     candidates.push(PathBuf::from(APPLE_STUB_PYTHON));
     // Running Apple's stub without the developer tools opens an "Install" dialog, so skip it then.
     if !apple_developer_tools_installed() {
@@ -126,6 +136,29 @@ fn pyenv_pythons(home: &Path) -> Vec<PathBuf> {
         .collect();
     programs.sort();
     programs
+}
+
+/// `~/.local/share/uv/python/<version>/bin/python3` for each Python uv installed, sorted by
+/// folder name. uv keeps these out of PATH unless asked, so without this they would be missed.
+fn uv_pythons(home: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(home.join(UV_PYTHONS_FOLDER)) else { return Vec::new() };
+    let mut programs: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path().join("bin/python3"))
+        .filter(|program| program.exists())
+        .collect();
+    programs.sort();
+    programs
+}
+
+/// The `python3` of Conda's base environment, for each usual Conda place that has one. It is
+/// next to the `conda` program (`~/miniconda3/bin/python3`).
+fn conda_base_pythons(home: &Path) -> Vec<PathBuf> {
+    CONDA_PLACES
+        .iter()
+        .filter_map(|place| expand_tilde(place, home).parent().map(|bin| bin.join("python3")))
+        .filter(|program| program.exists())
+        .collect()
 }
 
 /// True for `python3` and `python3.12`, false for `python3-config` or `python3.12-intel64`,
@@ -298,6 +331,24 @@ mod tests {
         assert_eq!(tilde_path("/Users/meg/python", home), "/Users/meg/python");
         assert_eq!(expand_tilde("~/Projects", home), PathBuf::from("/Users/me/Projects"));
         assert_eq!(expand_tilde("/opt/x", home), PathBuf::from("/opt/x"));
+    }
+
+    #[test]
+    fn uv_and_conda_base_pythons_are_candidates() {
+        let home = tempfile::tempdir().unwrap();
+        let uv_python = home.path().join(".local/share/uv/python/cpython-3.12.7-macos-aarch64-none/bin/python3");
+        let conda_python = home.path().join("miniconda3/bin/python3");
+        for program in [&uv_python, &conda_python] {
+            std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+            std::fs::write(program, "").unwrap();
+        }
+        // A uv folder without a Python in it (an unfinished download) is skipped.
+        std::fs::create_dir_all(home.path().join(".local/share/uv/python/cpython-3.13.0-partial")).unwrap();
+        assert_eq!(uv_pythons(home.path()), vec![uv_python.clone()]);
+        // This computer's own Conda in /opt may show up too, so look for ours among them.
+        assert!(conda_base_pythons(home.path()).contains(&conda_python));
+        let candidates = python_candidates(home.path());
+        assert!(candidates.contains(&uv_python) && candidates.contains(&conda_python));
     }
 
     #[test]

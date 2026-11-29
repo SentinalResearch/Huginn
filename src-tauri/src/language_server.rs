@@ -8,7 +8,9 @@
 //! and shows the answers in Monaco.
 //!
 //! How: `language_server_start` finds `basedpyright-langserver` the way the checks module finds
-//! Ruff (the project's `.venv`, the project's Python, then the search path), runs it with
+//! Ruff (the project's `.venv`, the project's Python, then the search path, which ends with
+//! Huginn's own tools environment, ~/Library/Application Support/Huginn/tools/bin, where the
+//! Setup check installs it when there is no uv and no project environment), runs it with
 //! `--stdio` in the project folder, and starts a thread that reads its messages (framing.rs) and
 //! emits each one to the UI as a `language-server-message` event. `language_server_send` writes
 //! one message to it. Only one server runs at a time, for the open project. Nothing here
@@ -27,8 +29,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use tauri::Emitter;
 
-/// The program basedpyright installs for editors (`pip install basedpyright` or
-/// `uv tool install basedpyright` both put it on disk).
+/// The program basedpyright installs for editors (`pip install basedpyright`, into the project
+/// or into Huginn's tools environment, or `uv tool install basedpyright` all put it on disk).
 const SERVER_PROGRAM: &str = "basedpyright-langserver";
 
 /// The event that carries one message from the server to the UI.

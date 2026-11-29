@@ -26,8 +26,9 @@ use std::time::Duration;
 pub use tools::{find_python, Python};
 // Shared with `language_server`, which finds basedpyright the way Ruff is found.
 pub use tools::find_project_tool;
-// Shared with `setup_check`, which reports where Ruff was found (the bundled copy, or the person's own).
-pub use tools::{bundled_program, find_ruff};
+// Shared with `setup_check`, which reports where Ruff was found (the bundled copy, or the person's own),
+// looks for basedpyright without a project, and installs it into Huginn's tools environment.
+pub use tools::{bundled_program, find_on_search_path, find_ruff, huginn_tools_dir};
 
 /// Longest a test run may take before it is stopped. Learner projects finish in seconds;
 /// two minutes means something waits or loops forever.

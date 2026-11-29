@@ -16,13 +16,14 @@ mod detect;
 
 pub use create::{EnvChoice, EnvRecord, ProjectConfig, CONFIG_FILE};
 pub use detect::{CondaEnv, CondaInfo, PythonFound};
-// Shared with `setup_check`, whose "Python found" row must agree with the New project panel.
-pub use detect::find_pythons;
+// Shared with `setup_check`, whose "Python found" row must agree with the New project panel,
+// and whose `tools = detect("uv", "conda", "brew")` line reports Conda.
+pub use detect::{find_conda, find_pythons, home_folder};
 
 /// Lists the Python 3 interpreters found on this Mac, newest version first.
 ///
 /// Looks in Homebrew (`/opt/homebrew/bin`, `/usr/local/bin`), pyenv (`~/.pyenv/versions`),
-/// every folder on PATH, and `/usr/bin/python3` (only when Apple's developer tools are
+/// uv (`~/.local/share/uv/python/*/bin/python3`), Conda's base environment, every folder on PATH, and `/usr/bin/python3` (only when Apple's developer tools are
 /// installed, because otherwise running it pops up an install dialog).
 /// Never fails because one interpreter is broken: that one is simply left out.
 /// Side effects: runs `<python> --version` for each candidate.

@@ -10,7 +10,9 @@
 //! docs/RELEASING.md), so Problems and formatting work before anything is installed.
 //!
 //! The app is started from Finder, which gives it a very short PATH (no Homebrew), so the
-//! search also looks in the usual install folders. Used by `checks.rs`, and through it by
+//! search also looks in the usual install folders, and in Huginn's own tools environment
+//! (`huginn_tools_dir`), where the Setup check installs basedpyright when there is neither uv
+//! nor a project environment. Used by `checks.rs`, and through it by
 //! `code_map.rs` (the map reads the code with the same Python).
 
 use std::path::{Path, PathBuf};
@@ -20,6 +22,16 @@ pub const PROJECT_CONFIG_FILE: &str = ".learneditor.json";
 
 /// Folders searched after PATH, because apps opened from Finder do not get the shell's PATH.
 const EXTRA_SEARCH_DIRS: [&str; 4] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
+
+/// Huginn's own tools environment, under the home folder: a plain `python -m venv` made by the
+/// Setup check, holding basedpyright when nothing better is there (see setup_check/install.rs).
+const HUGINN_TOOLS_FOLDER: &str = "Library/Application Support/Huginn/tools";
+
+/// Where Huginn's own tools environment lives (`~/Library/Application Support/Huginn/tools`),
+/// whether or not it exists yet. `None` only when $HOME is not set.
+pub fn huginn_tools_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|home| Path::new(&home).join(HUGINN_TOOLS_FOLDER))
+}
 
 /// The Python the checks run with, and a short name for it.
 #[derive(Debug, Clone, PartialEq)]
@@ -62,7 +74,8 @@ pub fn bundled_program(program: &str) -> Option<PathBuf> {
 
 /// Finds a Python tool's program by name (`ruff`, `basedpyright-langserver`), in the same order
 /// as `find_ruff`: the project's `.venv/bin`, the chosen Python's folder, then the search path
-/// (with ~/.local/bin, where `uv tool install` puts programs). `None` when it is not installed.
+/// (with ~/.local/bin, where `uv tool install` puts programs, and Huginn's tools environment).
+/// `None` when it is not installed.
 /// Also used by the `language_server` module to find basedpyright.
 pub fn find_project_tool(root: &Path, python: &Python, program: &str) -> Option<PathBuf> {
     let next_to_python = python.path.parent().map(|bin| bin.join(program));
@@ -94,14 +107,15 @@ fn label_for(python: &Path) -> String {
     python.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| "python".to_string())
 }
 
-/// Looks for `program` in each PATH folder, then in `EXTRA_SEARCH_DIRS` and ~/.local/bin
-/// (where `uv tool` and `pipx` put programs like Ruff).
-fn find_on_search_path(program: &str) -> Option<PathBuf> {
+/// Looks for `program` in each PATH folder, then in `EXTRA_SEARCH_DIRS`, ~/.local/bin (where
+/// `uv tool` and `pipx` put programs like Ruff) and last Huginn's own tools environment.
+pub fn find_on_search_path(program: &str) -> Option<PathBuf> {
     let mut folders: Vec<PathBuf> = std::env::var_os("PATH").map(|path| std::env::split_paths(&path).collect()).unwrap_or_default();
     folders.extend(EXTRA_SEARCH_DIRS.iter().map(PathBuf::from));
     if let Some(home) = std::env::var_os("HOME") {
         folders.push(Path::new(&home).join(".local/bin"));
     }
+    folders.extend(huginn_tools_dir().map(|tools| tools.join("bin")));
     folders.into_iter().map(|folder| folder.join(program)).find(|path| path.is_file())
 }
 
@@ -122,6 +136,12 @@ mod tests {
         let python = find_python(dir.path());
         assert_eq!(python.path, env.join("bin/python"));
         assert_eq!(python.label, "learn");
+    }
+
+    #[test]
+    fn huginns_tools_environment_is_in_application_support() {
+        let tools = huginn_tools_dir().unwrap();
+        assert!(tools.ends_with("Library/Application Support/Huginn/tools"), "{tools:?}");
     }
 
     #[test]
