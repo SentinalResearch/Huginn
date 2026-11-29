@@ -51,7 +51,7 @@ both halves and lists the commands between them.
 | --- | --- |
 | Install packages | `npm install` |
 | Run the app in development (hot reload) | `npm run tauri dev` |
-| Build the macOS app | `npm run tauri build` (output: `src-tauri/target/release/bundle/macos/`) |
+| Build the macOS app and its .dmg | `npm run tauri build` (output: `src-tauri/target/release/bundle/macos/` and `dmg/`; releasing: `docs/RELEASING.md`) |
 | UI tests | `npm test` |
 | UI type-check | `npm run typecheck` |
 | Rust tests | `cd src-tauri && cargo test` |
