@@ -33,6 +33,7 @@ import { FeedStorage, MentorSheet } from "../../modules/mentor_chat";
 import { recentOutput } from "../../modules/run_records";
 import { usePythonSmarts } from "../../modules/language_server";
 import { useRuffMarkers } from "../../modules/checks";
+import { CodeAction, formatCombo } from "../../modules/keyboard";
 import { useFormatting } from "./useFormatting";
 import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import type { CodeContext } from "../../modules/prompts";
@@ -225,21 +226,24 @@ function ProjectCode(props: ProjectCodeProps) {
     runTests,
     save: () => void save(),
     closeSheets,
-  });
+  }, props.shortcuts);
+  // The keys shown in quick open follow the person's shortcuts.
+  const keysOf = (action: CodeAction) => formatCombo(props.shortcuts[action]);
 
   const commands: QuickCommand[] = [
     { label: "New file…", keys: "", run: startNewFile },
     { label: "Change the plan", keys: "", run: () => props.navigate("plan") },
     // The Close page: offered on the Project page once every milestone is done, and here at any time.
     { label: "Wrap up the project", keys: "", run: () => props.navigate("close") },
-    { label: "Find in files", keys: "⌘⇧F", run: () => setFindOpen(true) },
-    { label: "Format document", keys: "⇧⌥F", run: () => void (current && formatting.formatCurrent(current, files.replaceInFiles)) },
-    { label: "Run tests", keys: "⌘U", run: runTests },
+    { label: "Find in files", keys: keysOf("findInFiles"), run: () => setFindOpen(true) },
+    { label: "Format document", keys: "⌥⇧F", run: () => void (current && formatting.formatCurrent(current, files.replaceInFiles)) },
+    { label: "Run tests", keys: keysOf("runTests"), run: runTests },
     { label: "Models and settings", keys: "⌘,", run: () => props.navigate("settings") },
-    { label: "Run file", keys: "⌘R", run: () => void runFile() },
-    { label: "Toggle terminal", keys: "⌘`", run: () => toggle("terminal") },
-    { label: "Toggle files", keys: "⌘B", run: () => toggle("files") },
-    { label: "Ask the mentor", keys: "⌘J", run: askMentor },
+    { label: "Keyboard shortcuts", keys: "", run: () => props.navigate("settings") },
+    { label: "Run file", keys: keysOf("runFile"), run: () => void runFile() },
+    { label: "Toggle terminal", keys: keysOf("toggleTerminal"), run: () => toggle("terminal") },
+    { label: "Toggle files", keys: keysOf("toggleFiles"), run: () => toggle("files") },
+    { label: "Ask the mentor", keys: keysOf("toggleMentor"), run: askMentor },
   ];
 
   // What the shell shows, read when the Mentor is asked (run_records), so tracebacks reach it.

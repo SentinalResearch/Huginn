@@ -20,7 +20,7 @@ panels docked around it, a footer bar, quick open, and the screen's controls in 
 | `runCommand.ts` | Pure: the Run command for a file with that interpreter. |
 | `milestoneGroups.ts` | Pure: the plan's files as "Now · …", "Done · …", "Later" (M3, M4), for the Files panel and labels. |
 | `useMentorNote.ts` | The mentor's note while closed: header pip (10 s), fading note (4 s), then the quiet `#nudge`. |
-| `useCodeKeys.ts` | ⌘B ⌘` ⌘J ⌘P ⌘R ⌘U ⌘S ⌘⇧F and Esc, in the capture phase so Monaco doesn't eat them. |
+| `useCodeKeys.ts` | The screen's shortcuts from the person's bindings (keyboard module; out of the box ⌘B ⌘` ⌘J ⌘R ⌘U ⌘S ⇧⌘F), plus ⌘P and Esc, in the capture phase so Monaco doesn't eat them. |
 | `CodeArea.tsx` | The view: file tabs with crumbs, the editor, the nudge. |
 | `HeaderControls.tsx` | Run, tests "passed/total", Mentor icon, portalled into the header's `HEADER_CODE_SLOT`. |
 | `StatusFooter.tsx` | `#sbar`: Files and Terminal toggles, branch, Python, Ln/Col, UTF-8, and the project mode ("Build mode" or "Learn mode"). |

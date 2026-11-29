@@ -10,6 +10,7 @@
 import { useEffect } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { nextZoom } from "../modules/editor";
+import { isRecordingShortcut } from "../modules/keyboard";
 
 /** ⌘ + key → which way it zooms (1 in, -1 out, 0 back to 100 %). "+" is ⌘⇧= on a US keyboard. */
 const ZOOM_KEYS: Record<string, 1 | -1 | 0> = { "=": 1, "+": 1, "-": -1, "0": 0 };
@@ -26,7 +27,7 @@ export function useZoom(zoom: number, onZoom: (zoom: number) => void): void {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || isRecordingShortcut()) return;
       const direction = ZOOM_KEYS[event.key];
       if (direction === undefined) return;
       event.preventDefault();

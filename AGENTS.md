@@ -109,6 +109,7 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | `checks` (built) | Runs pytest and Ruff for the Tests and Problems tabs. |
 | `code_map` (built) | The Map page's picture of the code: functions per file, calls, data files and tests, read with Python's `ast` (never run); line notes from the Mentor, cached. |
 | `language_server` (built) | Runs basedpyright for the open project and connects it to Monaco: hover, completions, signature help, go to definition, rename, go to symbol, type errors. |
+| `keyboard` (built) | Every keyboard shortcut in one list on the Settings page; the Code screen's own shortcuts can be changed there. |
 | `sessions` (built) | Remembers chats, open tabs and work time per project (SQLite in the app's data folder, never in the project). |
 
 Whether each of these needs a Rust half, a UI half, or both is decided when it is first built,
