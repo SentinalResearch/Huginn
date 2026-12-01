@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ModelSettingsHandle } from "../model_settings";
-import { openDownloadPage } from "./api";
+import { FixAction, openDownloadPage } from "./api";
 import { journeyLines, stopProgress } from "./journeyLines";
 import { missingRoles } from "./journeyModelLines";
 import type { CodeLine, JourneyFacts, JourneyState, Stop, TabAction } from "./journeyTypes";
@@ -28,9 +28,13 @@ const POLL_MS = 4000;
 /** The pause between accepting the last suggestion and the finish card, in ms. */
 const FINISH_DELAY_MS = 1600;
 
-/** One command in the terminal sheet. `output` is null while it runs. */
+/** The newest lines of a running command kept in the sheet. */
+const MAX_LINES = 400;
+
+/** One command in the terminal sheet. `lines` fill while it runs; `output` is null until it ends. */
 export interface TerminalRun {
   command: string | null;
+  lines: string[];
   output: string | null;
   ok: boolean;
 }
@@ -79,22 +83,29 @@ export function useJourney(projectRoot: string | null, models: ModelSettingsHand
   const settledLines = typing.shown.filter((each) => each.settled).map((each) => each.line);
   const openList = typing.shown.find((each) => each.typed && each.line.list && each.line.stop === state.stop)?.line.list ?? null;
   const memory = check.tools?.memoryBytes ?? null;
-  const options = openList === "python" ? pythonOptions(check.tools?.python.fix?.command) : openList === "mentor" ? mentorOptions(memory) : [];
+  const options = openList === "python" ? pythonOptions(check.tools?.pythonFixes ?? []) : openList === "mentor" ? mentorOptions(memory) : [];
   const preselected = openList === "mentor" ? MENTOR_CHOICES.indexOf(recommendedMentor(memory)) : 0;
   const selected = listAt ?? preselected;
 
   /** Adds a run to the terminal sheet and returns a function that fills in how it ended. */
   const logRun = (command: string | null, output: string | null = null) => {
     setSheet("setup");
-    setRuns((list) => [...list, { command, output, ok: true }]);
+    setRuns((list) => [...list, { command, lines: [], output, ok: true }]);
     return (text: string, ok: boolean) => setRuns((list) => list.map((run, i) => (i === list.length - 1 ? { ...run, output: text, ok } : run)));
   };
 
   /** Runs one Fix, with its command and real output in the sheet. Resolves true when it worked. */
   const runFix = async (action: Parameters<typeof check.runFix>[0], command: string) => {
     const end = logRun(command);
-    const result = await check.runFix(action, command);
-    end(result ? result.output || "Done." : "Another fix is still running, or it could not start.", result?.ok ?? false);
+    const addLine = (line: string) =>
+      setRuns((list) => list.map((run, i) => (i === list.length - 1 ? { ...run, lines: [...run.lines, line].slice(-MAX_LINES) } : run)));
+    let printed = false;
+    const result = await check.runFix(action, command, (line) => {
+      printed = true;
+      addLine(line);
+    });
+    // What was printed is already there; only say how it ended. Failing to start prints nothing.
+    end(result ? (printed ? (result.ok ? "Done." : "It did not work. The lines above say why.") : result.output || "Done.") : "Another fix is still running, or it could not start.", result?.ok ?? false);
     return result?.ok ?? false;
   };
 
@@ -140,10 +151,12 @@ export function useJourney(projectRoot: string | null, models: ModelSettingsHand
       change({ mentorSize: MENTOR_CHOICES[index] });
       return startModels(MENTOR_CHOICES[index]);
     }
-    const fix = check.tools?.python.fix;
-    if (option.id === "apple" && fix) {
+    const fix = check.tools?.pythonFixes.find((each) => each.action === option.id);
+    if (fix) {
       change({ pythonListOpen: false });
-      return change({ waitingPython: await runFix(fix.action, fix.command) });
+      const ok = await runFix(fix.action, fix.command);
+      // Only Apple's installer goes on after its command ends; the others are done by then.
+      return change({ waitingPython: ok && fix.action === "installCommandLineTools" });
     }
     change({ pythonListOpen: false, waitingPython: true });
     await openPage("python", "Opened https://www.python.org/downloads/macos/ in your browser.\nRun the installer, then come back. Huginn keeps looking…");
@@ -203,10 +216,20 @@ function usePolling(on: boolean, look: () => void) {
   }, [on, look]);
 }
 
-/** The ways to get Python: Apple's installer (its exact command) and python.org's page. */
-function pythonOptions(command: string | undefined): ListOption[] {
-  const apple = command ? [{ id: "apple", label: "Apple Command Line Tools", small: command, end: "from Apple", good: true, disabled: false }] : [];
-  return [...apple, { id: "python.org", label: "python.org installer", small: "opens the download page", end: "newest", good: false, disabled: false }];
+/** What the list calls each way to install Python, and its right-hand words. */
+const PYTHON_WAYS: Partial<Record<FixAction, [string, string]>> = {
+  installCommandLineTools: ["Apple Command Line Tools", "from Apple"],
+  brewInstallPython: ["Homebrew", "you have Homebrew"],
+  uvInstallPython: ["uv", "you have uv"],
+};
+
+/** The ways to get Python: each Fix with its exact command, and python.org's page. */
+function pythonOptions(fixes: { action: FixAction; command: string }[]): ListOption[] {
+  const options = fixes.map(({ action, command }, i) => {
+    const [label, end] = PYTHON_WAYS[action] ?? [action, ""];
+    return { id: action as string, label, small: command, end, good: i === 0, disabled: false };
+  });
+  return [...options, { id: "python.org", label: "python.org installer", small: "opens the download page", end: "newest", good: false, disabled: false }];
 }
 
 /** The Mentor's sizes: too big ones are off, the biggest that fits is marked. */

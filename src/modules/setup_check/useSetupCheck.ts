@@ -28,7 +28,7 @@ export interface SetupCheckHandle {
    * Runs one Fix (only on a click or Tab), then checks again. Resolves with what it did, or
    * null when it was ignored (another Fix runs) or could not start. Never rejects.
    */
-  runFix: (action: FixAction, command: string) => Promise<InstallResult | null>;
+  runFix: (action: FixAction, command: string, onLine?: (line: string) => void) => Promise<InstallResult | null>;
 }
 
 /**
@@ -59,12 +59,12 @@ export function useSetupCheck(root: string | null, active: boolean): SetupCheckH
   const running = useRef(false);
 
   const runFix = useCallback(
-    async (action: FixAction, command: string): Promise<InstallResult | null> => {
+    async (action: FixAction, command: string, onLine?: (line: string) => void): Promise<InstallResult | null> => {
       if (running.current) return null;
       running.current = true;
       setFix({ state: "running", action, command });
       try {
-        const result = await setupInstall(root, action);
+        const result = await setupInstall(root, action, onLine);
         setFix({ state: "done", action, result });
         return result;
       } catch (error) {

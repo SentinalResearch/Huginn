@@ -226,6 +226,17 @@ html.dragging-pane * {
 /* A long model and server name ends with "…" instead of wrapping in the guide's header. */
 .setupj .ghd .mstat{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .setupj .ghd .mstat i{display:inline-block;margin-right:6px}
+/* Each line's entrance makes it a layer of its own, so later lines would paint over an open list
+   (the Python list is not on the last line). The line that holds the list goes on top. */
+.setupj #jsrc>div:has(.sug){z-index:3}
+/* Reduced motion: the design cuts animations to almost nothing, but each piece still starts see-
+   through until its first frame. Here they are off, and what they would have shown is shown. */
+@media(prefers-reduced-motion:reduce){
+.setupj *,.setupj *::before,.setupj *::after{animation:none!important;transition:none!important}
+.setupj #jsrc .sn{opacity:1;transform:none}
+.setupj #jsrc .sw{display:none}
+.ibtn.mic .mico,.ibtn.mic .mico *,.ibtn.mic #hpip{animation:none!important;transition:none!important}
+}
 /* The finish card's key cap takes the button's own colour. */
 .setupj .fin .row .btn kbd{background:none;border-color:currentColor;color:inherit;opacity:.7}
 

@@ -14,7 +14,7 @@ import { printSuggestion } from "./useMentorHello";
 
 const ok: Item = { state: "ok", detail: "Found.", fix: null };
 const tools: SetupTools = {
-  python: ok, pythonFound: { path: "/opt/homebrew/bin/python3.13", version: "3.13.1" },
+  python: ok, pythonFound: { path: "/opt/homebrew/bin/python3.13", version: "3.13.1" }, pythonFixes: [],
   managers: { uv: null, conda: null, brew: null, detail: "None of them." },
   environment: ok, pytest: ok, ruff: ok, basedpyright: ok, memoryBytes: null,
 };

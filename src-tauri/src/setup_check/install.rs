@@ -22,13 +22,14 @@
 //!   (~/Library/Application Support/Huginn/tools) with `<newest python3> -m venv` and installs
 //!   basedpyright there. The checks module and the language server look there too.
 //! - The environment itself: `<python3> -m venv .venv` in the project folder.
-//! - No Python at all: `xcode-select --install`, which opens Apple's own installer for the
+//! - No Python at all, as the person chooses: `brew install python` or `uv python install` when
+//!   that tool is here, or `xcode-select --install`, which opens Apple's own installer for the
 //!   Command Line Tools (they include Python 3). It needs no Apple account.
 //!
 //! Used by setup_check.rs (commands) and status.rs (to attach a Fix to each missing item).
 
 use super::machine::Machine;
-use crate::checks::{find_python, run_with_limit, Python};
+use crate::checks::{find_python, run_with_limit, run_with_lines, LineListener, Python};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -60,6 +61,10 @@ pub enum FixAction {
     InstallBasedpyrightTools,
     /// `xcode-select --install`: Apple's Command Line Tools, which bring Python 3.
     InstallCommandLineTools,
+    /// `brew install python`, when Homebrew is here.
+    BrewInstallPython,
+    /// `uv python install`, when uv is here: a Python uv keeps for itself.
+    UvInstallPython,
 }
 
 /// One command of a plan: the program, its arguments and the folder it runs in.
@@ -114,6 +119,8 @@ pub struct InstallResult {
 pub fn plan_for(action: FixAction, root: Option<&Path>, machine: &Machine) -> Result<Plan, String> {
     match action {
         FixAction::InstallCommandLineTools => Ok(Plan { steps: vec![outside_step(Path::new(XCODE_SELECT), &["--install"], Path::new("/"))] }),
+        FixAction::BrewInstallPython => outside_plan(machine.brew.as_deref(), &["install", "python"], "Homebrew is not installed."),
+        FixAction::UvInstallPython => outside_plan(machine.uv.as_deref(), &["python", "install"], "uv is not installed."),
         FixAction::InstallBasedpyrightTools => tools_environment_plan(machine),
         FixAction::MakeVenv => {
             let root = root.ok_or("Open or create a project first: the environment goes in its folder.")?;
@@ -122,6 +129,12 @@ pub fn plan_for(action: FixAction, root: Option<&Path>, machine: &Machine) -> Re
         }
         _ => package_plan(action, root, machine),
     }
+}
+
+/// A plan of one command outside any project, or the sentence `missing` without the program.
+fn outside_plan(program: Option<&Path>, args: &[&str], missing: &str) -> Result<Plan, String> {
+    let program = program.ok_or(missing)?;
+    Ok(Plan { steps: vec![outside_step(program, args, Path::new("/"))] })
 }
 
 /// pytest, Ruff or basedpyright: into the project's environment, or basedpyright through uv.
@@ -171,14 +184,15 @@ fn tools_environment_plan(machine: &Machine) -> Result<Plan, String> {
 }
 
 /// Runs a plan's commands in order and reports what happened. Stops at the first that fails.
+/// `on_line` hears each line the tools print, while they run.
 /// Side effects: whatever the plan installs (pip and uv download packages from PyPI through the
 /// person's own tools; `xcode-select --install` opens Apple's installer). Never fails:
 /// problems are `ok: false` with the tools' last words.
-pub fn run_plan(plan: &Plan) -> InstallResult {
+pub fn run_plan(plan: &Plan, on_line: LineListener) -> InstallResult {
     let command = plan.shown();
     let mut printed = String::new();
     for step in &plan.steps {
-        let (ok, output) = run_step(step);
+        let (ok, output) = run_step(step, on_line.clone());
         printed.push_str(&output);
         printed.push('\n');
         if !ok {
@@ -189,9 +203,9 @@ pub fn run_plan(plan: &Plan) -> InstallResult {
 }
 
 /// Runs one command: (it succeeded, what it printed or why it could not run).
-fn run_step(step: &Step) -> (bool, String) {
+fn run_step(step: &Step, on_line: LineListener) -> (bool, String) {
     let args: Vec<&str> = step.args.iter().map(String::as_str).collect();
-    match run_with_limit(&step.program, &args, &step.folder, INSTALL_TIME_LIMIT) {
+    match run_with_lines(&step.program, &args, &step.folder, INSTALL_TIME_LIMIT, on_line) {
         Ok(output) if output.timed_out => (false, format!("{} ran longer than 10 minutes and was stopped.", step.shown())),
         Ok(output) => (output.exit_code == Some(0), format!("{}\n{}", output.stdout, output.stderr)),
         Err(error) => (false, format!("{} could not start: {error}", step.shown())),
@@ -350,6 +364,27 @@ mod tests {
     }
 
     #[test]
+    fn homebrew_and_uv_can_install_python_only_when_they_are_here() {
+        let both = Machine { brew: Some(PathBuf::from("/opt/homebrew/bin/brew")), ..machine(&[], Some("/Users/me/.local/bin/uv")) };
+        assert_eq!(plan_for(FixAction::BrewInstallPython, None, &both).unwrap().shown(), "/opt/homebrew/bin/brew install python");
+        assert_eq!(plan_for(FixAction::UvInstallPython, None, &both).unwrap().shown(), "/Users/me/.local/bin/uv python install");
+        for action in [FixAction::BrewInstallPython, FixAction::UvInstallPython] {
+            assert!(plan_for(action, None, &Machine::default()).is_err());
+        }
+    }
+
+    #[test]
+    fn a_plan_reports_its_lines_and_still_returns_the_output() {
+        let dir = tempfile::tempdir().unwrap();
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let writer = seen.clone();
+        let plan = Plan { steps: vec![step(Path::new("/bin/echo"), &["first"], dir.path()), step(Path::new("/bin/echo"), &["second"], dir.path())] };
+        let result = run_plan(&plan, std::sync::Arc::new(move |line: &str| writer.lock().unwrap().push(line.to_string())));
+        assert!(result.ok && result.output.contains("second"));
+        assert_eq!(*seen.lock().unwrap(), ["first", "second"]);
+    }
+
+    #[test]
     fn a_venv_is_made_with_the_newest_python() {
         let dir = tempfile::tempdir().unwrap();
         let both = machine(&["/opt/homebrew/bin/python3.13", "/usr/bin/python3"], None);
@@ -364,7 +399,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let missing = step(Path::new("/no/such/program"), &[], dir.path());
         let after = step(Path::new("/bin/echo"), &["never"], dir.path());
-        let result = run_plan(&Plan { steps: vec![missing, after] });
+        let result = run_plan(&Plan { steps: vec![missing, after] }, std::sync::Arc::new(|_: &str| {}));
         assert!(!result.ok);
         assert!(result.output.contains("could not start"));
         assert!(!result.output.contains("never"));

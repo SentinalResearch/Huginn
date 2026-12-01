@@ -10,7 +10,7 @@ const ok: Item = { state: "ok", detail: "Found.", fix: null };
 
 /** Tools where everything is installed, with `changes` on top. */
 function tools(changes: Partial<SetupTools> = {}): SetupTools {
-  return { pythonFound: null, managers: { uv: null, conda: null, brew: null, detail: "" }, python: ok, environment: ok, pytest: ok, ruff: ok, basedpyright: ok, memoryBytes: null, ...changes };
+  return { pythonFound: null, pythonFixes: [], managers: { uv: null, conda: null, brew: null, detail: "" }, python: ok, environment: ok, pytest: ok, ruff: ok, basedpyright: ok, memoryBytes: null, ...changes };
 }
 
 /** Ollama answering with `models`. */

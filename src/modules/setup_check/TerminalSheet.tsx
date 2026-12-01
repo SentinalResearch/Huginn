@@ -31,6 +31,7 @@ export function TerminalSheet({ journey }: { journey: Journey }) {
           {runs.map((run, i) => (
             <span key={i}>
               {run.command && <span className="ln"><span className="pr">$</span> {run.command}</span>}
+              {run.lines.map((text, at) => <span key={at} className="ln">{text}</span>)}
               {run.output === null ? <span className="ln dim">Running…</span> : <span className="ln" style={run.ok ? undefined : { color: "var(--err)" }}>{run.output}</span>}
             </span>
           ))}

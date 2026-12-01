@@ -19,7 +19,7 @@ docs/design/setup-journey.html. On the first launch a short arrival view comes f
 
 | Stop | Line | Fix, offered with its exact command |
 | --- | --- | --- |
-| 1 Python | `python = find("python3")` | a list: Apple's Command Line Tools (`xcode-select --install`), or python.org's page |
+| 1 Python | `python = find("python3")` | a list: Apple's Command Line Tools (`xcode-select --install`), `brew install python` and `uv python install` when those tools are here, or python.org's page |
 | | `tools = detect("uv", "conda", "brew")` | none needed: Python's own venv and pip are enough |
 | | `env = project.environment()` | `<python3> -m venv .venv` |
 | | `pytest = env.find("pytest")` | install into the environment (below) |
@@ -100,9 +100,16 @@ From `src/modules/setup_check` (index.ts):
 
 | Command | Input | Output |
 | --- | --- | --- |
-| `setup_check_status` | `{ root }` (or null) | `{ python, pythonFound, managers, environment, pytest, ruff, basedpyright, memoryBytes }`; the tools each `{ state, detail, fix: { action, command } \| null }` |
-| `setup_install` | `{ root, action }` (root may be null) | `{ command, ok, output }`; rejects only when there is nothing to install into |
+| `setup_check_status` | `{ root }` (or null) | `{ python, pythonFound, pythonFixes, managers, environment, pytest, ruff, basedpyright, memoryBytes }`; the tools each `{ state, detail, fix: { action, command } \| null }` |
+| `setup_install` | `{ root, action, requestId }` (root and requestId may be null) | `{ command, ok, output }`; rejects only when there is nothing to install into |
 | `setup_open_page` | `{ page: "ollama" \| "python" }` | nothing; opens that fixed address in the browser |
+
+While an install runs, Rust emits `setup-install` events: `{ kind: "line", requestId, text }` for
+each line printed, then `{ kind: "done", requestId, ok, output }`.
+
+The speed test shows seconds, not tokens per second: the OpenAI-compatible API, the only one
+model calls may use (AGENTS.md), reports no generation time, and dividing the tokens by the
+whole call would count loading the model too.
 
 ## Depends on
 
@@ -120,7 +127,6 @@ and packages in it; or into `~/Library/Application Support/Huginn/tools`. Get mo
   not set then. Open the Setup check again and click Get models: models Ollama already has are
   skipped, and the roles are set.
 - LM Studio downloads its own models, so with LM Studio the screen only says where to pick them.
-- A Fix's output shows when its command ends, not line by line.
 
 ## Example
 
@@ -134,6 +140,6 @@ const [screen, setScreen] = useState(() => (isFirstLaunch(localStorage) ? "setup
 
 ## Tests
 
-`journeyLines.test.ts`, `rows.test.ts`, `modelChoices.test.ts`, `localServers.test.ts` and `firstLaunch.test.ts` (UI).
+`journeyLines.test.ts`, `journeyKeys.test.ts`, `rows.test.ts`, `modelChoices.test.ts`, `localServers.test.ts` and `firstLaunch.test.ts` (UI).
 In Rust, the `tests` blocks in `status.rs` and `install.rs`, and `model_pull.rs` (against a fake
 Ollama).

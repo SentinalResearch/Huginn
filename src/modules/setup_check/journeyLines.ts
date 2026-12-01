@@ -37,7 +37,8 @@ function pythonLine({ tools, fix }: JourneyFacts, state: JourneyState): CodeLine
   const line: CodeLine = { id: "python", stop: 1, code: `python = find("python3")${yours ? " or install()" : ""}`, yours };
   if (!tools) return { ...line, note: checking() };
   if (tools.pythonFound) return { ...line, note: { state: "ok", text: `Python ${tools.pythonFound.version}`, code: tools.pythonFound.path } };
-  if (fix.state === "running" && fix.action === "installCommandLineTools") return { ...line, note: checking("Opening Apple's installer…") };
+  const installing = fix.state === "running" && tools.pythonFixes.some((each) => each.action === fix.action);
+  if (installing) return { ...line, note: checking("Installing…") };
   if (state.pythonListOpen) return { ...line, note: { state: "bad", text: "No Python 3 on this Mac" }, list: "python" };
   const tab: TabAction = { kind: "choosePython" };
   const keys: Note["keys"] = [{ key: "Tab", label: "choose how to install it", button: "Install" }];

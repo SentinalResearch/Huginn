@@ -18,6 +18,8 @@ mod tools;
 use junit::{JunitCase, Outcome};
 // Shared with the `code_map` module, which runs the same Python to read the project's code.
 pub use process::{run_with_limit, ProcessOutput};
+// Shared with `setup_check`, which shows an install's output while it runs.
+pub use process::{run_with_lines, LineListener};
 pub use ruff::Problem;
 use serde::Serialize;
 use std::path::{Path, PathBuf};

@@ -73,6 +73,8 @@ pub struct SetupTools {
     pub python: Item,
     /// The newest Python's path and version, or None when there is no Python 3.
     pub python_found: Option<FoundPython>,
+    /// Ways to install Python, each with its exact command, when there is none. Empty otherwise.
+    pub python_fixes: Vec<Fix>,
     /// uv, Conda and Homebrew.
     pub managers: Managers,
     pub environment: Item,
@@ -94,6 +96,7 @@ pub fn check(root: Option<&Path>, machine: &Machine) -> SetupTools {
     let common = |environment, pytest, ruff, basedpyright| SetupTools {
         python: python_item(machine),
         python_found: python_found.clone(),
+        python_fixes: python_fixes(machine),
         managers: managers(machine),
         environment,
         pytest,
@@ -138,6 +141,15 @@ fn python_item(machine: &Machine) -> Item {
             fix_for(FixAction::InstallCommandLineTools, None, machine),
         ),
     }
+}
+
+/// The ways to install Python on a Mac that has none: Apple's tools, and Homebrew or uv if here.
+fn python_fixes(machine: &Machine) -> Vec<Fix> {
+    if !machine.pythons.is_empty() {
+        return Vec::new();
+    }
+    let actions = [FixAction::InstallCommandLineTools, FixAction::BrewInstallPython, FixAction::UvInstallPython];
+    actions.into_iter().filter_map(|action| fix_for(action, None, machine)).collect()
 }
 
 /// uv, Conda and Homebrew: which are here, and what Huginn does with them.
@@ -243,6 +255,15 @@ mod tests {
         assert_eq!(found.uv.as_deref(), Some("/Users/me/.local/bin/uv"));
         assert_eq!(found.conda, None);
         assert!(found.detail.starts_with("uv found"));
+    }
+
+    #[test]
+    fn python_can_be_installed_with_the_tools_that_are_here() {
+        let count = |machine: &Machine| python_fixes(machine).len();
+        assert_eq!(count(&no_tools()), 1);
+        let both = Machine { brew: Some("/opt/homebrew/bin/brew".into()), uv: Some("/u/uv".into()), ..no_tools() };
+        assert_eq!(count(&both), 3);
+        assert_eq!(count(&Machine { pythons: vec!["/usr/bin/python3".into()], ..both }), 0);
     }
 
     #[test]
