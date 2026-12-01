@@ -82,7 +82,7 @@ short, say so and propose a change here first.
 | App shell, windows, menus, file access | Tauri 2 (Rust) |
 | UI framework | React + TypeScript + Vite, plain CSS |
 | Code editor, ghost text, diff view, inline comments | Monaco Editor |
-| Python language features | basedpyright (LSP over stdio), connected to Monaco by our small `language_server` module. Not bundled (it is a Node program): the Setup check installs it on a click with `pip install basedpyright` in the project's `.venv` (the PyPI package carries its own Node), or `uv tool install basedpyright`. monaco-languageclient was planned, but its current version replaces `monaco-editor` with ~35 `@codingame/monaco-vscode-*` packages; see src/modules/language_server/README.md. |
+| Python language features | basedpyright (LSP over stdio), connected to Monaco by our small `language_server` module. Not bundled (it is a Node program): the Setup check installs it on a click with `pip install basedpyright` in the project's `.venv` (the PyPI package carries its own Node), or `uv tool install basedpyright`, or into Huginn's own tools environment. monaco-languageclient was planned, but its current version replaces `monaco-editor` with ~35 `@codingame/monaco-vscode-*` packages; see src/modules/language_server/README.md. |
 | Formatting and linting | Ruff, bundled inside the app as a Tauri sidecar (`bundle.externalBin`; the pinned release, fetched by `npm run fetch-ruff`). The project's own Ruff still wins. |
 | Terminal | xterm.js in the UI, portable-pty in Rust |
 | Git | git2 (libgit2 for Rust) |

@@ -1,7 +1,7 @@
 /**
  * Screen: Start. The first thing the person sees (mockup section `#v-start`).
  *
- * Behind everything, living concept art of a program being written (conceptArt.ts). Bottom
+ * Behind everything, living concept art of a program being written (ui_kit's useConceptArt). Bottom
  * left, `.hello`: the logo, a greeting for the time of day, and which models are set up for
  * Completions and the Mentor (real settings, green dot when loaded), and quietly under them the
  * app's version ("Huginn 0.1.0", read from the app at runtime, so it never goes stale). Bottom right, `.corner`:
@@ -10,11 +10,11 @@
  *
  * Drawn by App.tsx with the props in src/screens/types.ts. Owner: Agent A.
  */
-import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, useEffect, useMemo, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import type { ModelSettingsHandle, Role } from "../../modules/model_settings";
 import type { StartScreenProps } from "../types";
-import { ConceptArt, createConceptArt } from "./conceptArt";
+import { useConceptArt } from "../../modules/ui_kit";
 import { NewProjectPanel } from "./NewProjectPanel";
 import { RecentPanel } from "./RecentPanel";
 import "./start.css";
@@ -129,33 +129,4 @@ function useAppVersion(): string {
 function greetingFor(hour: number): string {
   if (hour < 12) return "Good morning";
   return hour < 18 ? "Good afternoon" : "Good evening";
-}
-
-// Creates the canvas art once, runs it only while the screen shows, and repaints the still
-// frame when the theme changes. Returns the ref for the <canvas>.
-function useConceptArt(active: boolean, theme: "light" | "dark") {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const art = useRef<ConceptArt | null>(null);
-
-  useEffect(() => {
-    if (!canvas.current) return;
-    const created = createConceptArt(canvas.current);
-    art.current = created;
-    return () => created.dispose();
-  }, []);
-
-  useEffect(() => {
-    if (!active) return art.current?.stop();
-    // One frame later, so the view has its size before the canvas measures it.
-    const frame = requestAnimationFrame(() => art.current?.start());
-    return () => cancelAnimationFrame(frame);
-  }, [active]);
-
-  useEffect(() => {
-    // One frame later: App.tsx sets the new colours on <html> in its own effect, after ours.
-    const frame = requestAnimationFrame(() => art.current?.redraw());
-    return () => cancelAnimationFrame(frame);
-  }, [theme]);
-
-  return canvas;
 }

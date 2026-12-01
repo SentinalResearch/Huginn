@@ -2,7 +2,10 @@
  * App shell: the header across the top, which changes per screen (mockup: "header as the app's
  * navigation and status", class `hd2`).
  *
- *   start    nothing but empty space (macOS draws the traffic lights)
+ * The app's name, "Huginn", follows the traffic lights (drawn by macOS) on every screen.
+ *
+ *   start    nothing else
+ *   setup    the setup's progress in the middle and Skip on the right (drawn by setup_check)
  *   plan     project name · "Planning" · "Skip planning" (first plan), or [Plan | Code | Map | Project]
  *            once it has one. "Skip planning" is the way out when the Planner model is down or
  *            keeps failing: it goes to Code without a plan (planning is offered again next time).
@@ -26,6 +29,9 @@ export type Screen = "start" | "plan" | "code" | "map" | "project" | "close" | "
 
 /** Id of the element the code screen renders its header controls into. */
 export const HEADER_CODE_SLOT = "hdr-code-slot";
+
+/** Id of the element in the header's middle; the Setup check draws its progress into it. */
+export const HEADER_CENTER_SLOT = "hdr-center-slot";
 
 export interface HeaderProps {
   screen: Screen;
@@ -76,6 +82,8 @@ export function Header(props: HeaderProps) {
     // data-tauri-drag-region: dragging empty parts of the header moves the window.
     <header className={`title hd2${screen === "start" ? " bare" : ""}`} data-tauri-drag-region>
       <div className="hl" data-tauri-drag-region>
+        {/* The app's name, right after macOS's traffic lights, on every screen. */}
+        <span className="hbrand" data-tauri-drag-region>Huginn</span>
         <div className="where" style={{ opacity: screen === "start" ? 0 : 1 }} data-tauri-drag-region>
           {/* No project open (e.g. Settings from Start): no switcher, rather than an empty one. */}
           {props.projectName ? (
@@ -86,7 +94,7 @@ export function Header(props: HeaderProps) {
               </svg>
             </button>
           ) : (
-            (screen === "settings" || screen === "setup") && <b>{screen === "settings" ? "Settings" : "Setup check"}</b>
+            screen === "settings" && <b>Settings</b>
           )}
           {screen === "plan" && !props.hasPlan && (
             <>
@@ -126,7 +134,7 @@ export function Header(props: HeaderProps) {
           <kbd>⌘P</kbd>
         </button>
       ) : (
-        <span />
+        <div className="hcenter" id={HEADER_CENTER_SLOT} data-tauri-drag-region />
       )}
 
       <div className="tright">

@@ -24,8 +24,11 @@ export interface SetupCheckHandle {
   fix: FixState;
   /** Checks everything again. */
   refresh: () => void;
-  /** Runs one Fix (only on a click), then checks again. Ignored while another Fix runs. */
-  runFix: (action: FixAction, command: string) => void;
+  /**
+   * Runs one Fix (only on a click or Tab), then checks again. Resolves with what it did, or
+   * null when it was ignored (another Fix runs) or could not start. Never rejects.
+   */
+  runFix: (action: FixAction, command: string) => Promise<InstallResult | null>;
 }
 
 /**
@@ -52,16 +55,27 @@ export function useSetupCheck(root: string | null, active: boolean): SetupCheckH
     if (active) refresh();
   }, [active, refresh]);
 
+  // Whether a Fix runs now, read by runFix without making it change on every state change.
+  const running = useRef(false);
+
   const runFix = useCallback(
-    (action: FixAction, command: string) => {
-      if (!root || fix.state === "running") return;
+    async (action: FixAction, command: string): Promise<InstallResult | null> => {
+      if (running.current) return null;
+      running.current = true;
       setFix({ state: "running", action, command });
-      setupInstall(root, action)
-        .then((result) => setFix({ state: "done", action, result }))
-        .catch((error) => setFix({ state: "failed", action, error: String(error) }))
-        .finally(refresh);
+      try {
+        const result = await setupInstall(root, action);
+        setFix({ state: "done", action, result });
+        return result;
+      } catch (error) {
+        setFix({ state: "failed", action, error: String(error) });
+        return null;
+      } finally {
+        running.current = false;
+        refresh();
+      }
     },
-    [root, fix.state, refresh],
+    [root, refresh],
   );
 
   return { tools, checking, fix, refresh, runFix };

@@ -42,7 +42,7 @@ import {
 import { useChecks } from "./modules/checks";
 import { gitEnsureRepo } from "./modules/git";
 import { flushStateSaves, useSaveBeforeQuit, useWorkSession } from "./modules/sessions";
-import { Header, Screen } from "./shell/Header";
+import { HEADER_CENTER_SLOT, HEADER_CODE_SLOT, Header, Screen } from "./shell/Header";
 import { AppearanceSection } from "./shell/AppearanceSection";
 import { SettingsPage } from "./shell/SettingsPage";
 import { useAppearance } from "./shell/useAppearance";
@@ -64,6 +64,9 @@ import type { CodeRequest, Project, ScreenProps } from "./screens/types";
 const COMPLETION_TOKENS = 64;
 /** Options for ghost-text hints: one short line, never any thinking (it must be quick). */
 const HINT_OPTIONS = { maxTokens: 60, temperature: 0.2, reasoningEffort: "none" };
+
+/** Where the Setup check draws its part of the header. */
+const SETUP_HEADER_SLOTS = { center: HEADER_CENTER_SLOT, right: HEADER_CODE_SLOT };
 
 /** The folder name at the end of a path. */
 function folderName(path: string): string {
@@ -314,6 +317,8 @@ export default function App() {
               projectRoot={project?.root ?? null}
               models={models}
               active
+              theme={theme}
+              headerSlots={SETUP_HEADER_SLOTS}
               onDone={() => {
                 markSetupSeen(localStorage);
                 navigate(beforeSettings);

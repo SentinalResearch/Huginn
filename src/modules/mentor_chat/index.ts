@@ -7,3 +7,5 @@ export { locateLines } from "./ideas";
 export { MentorPanel } from "./MentorPanel";
 export type { MentorPanelProps } from "./MentorPanel";
 export type { FeedStorage } from "./useMentorFeed";
+// Shared with the Setup check, whose Mentor answers are Markdown too.
+export { MarkdownView } from "./MarkdownView";

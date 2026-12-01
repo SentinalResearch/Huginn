@@ -23,3 +23,7 @@ export {
   splitLeaf,
 } from "./splitLayout";
 export type { DropSide, LayoutDivider, LayoutLeaf, LayoutNode, LayoutRect, LayoutSplit, LeafRect, SplitDirection } from "./splitLayout";
+export { useConceptArt } from "./useConceptArt";
+export { createConceptArt } from "./conceptArt";
+export type { ConceptArt } from "./conceptArt";
+export { DEFAULT_MILESTONE_NAMES } from "./conceptArtScene";

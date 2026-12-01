@@ -8,3 +8,4 @@ export { SetupCheckSection } from "./SetupCheckSection";
 export { isFirstLaunch, markSetupSeen } from "./firstLaunch";
 export { setupInstall } from "./api";
 export type { FixAction, InstallResult } from "./api";
+export type { HeaderSlots } from "./JourneyHeader";

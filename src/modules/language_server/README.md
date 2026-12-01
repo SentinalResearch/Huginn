@@ -78,7 +78,7 @@ Keys (Monaco's own): point at a name for hover, ⌃Space for completions (they a
 
 The `editor` module's `monaco`; the `checks` module's tool finder (Rust). basedpyright itself is
 the person's install, found in the project's `.venv`, next to its Python, or on the search path
-(with `~/.local/bin`, where `uv tool install` puts it). This module downloads nothing and never
+(with `~/.local/bin`, where `uv tool install` puts it, and Huginn's own tools environment, where the Setup check can). This module downloads nothing and never
 touches the network.
 
 ### How basedpyright gets installed (and why it is not bundled)

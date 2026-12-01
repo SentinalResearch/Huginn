@@ -1,9 +1,9 @@
 /**
- * `setup_check` module: a React hook for "Get models": download two models into Ollama, choose
- * them for the Completions and Mentor roles, and run the speed test.
+ * `setup_check` module: a React hook for "Get models": download models into Ollama, choose
+ * them for their roles (Completions, Mentor), and run the speed test.
  *
  * Steps, one after another, all started by one click:
- * 1. Pull the Completions model, then the Mentor model (`pullModel`, Ollama's /api/pull), each
+ * 1. Pull each model asked for, in order (`pullModel`, Ollama's /api/pull), each
  *    with its own progress. A model Ollama already has is skipped.
  * 2. Set the roles in the model settings and check the server again (so its model list is new).
  * 3. Run the speed test (`runRoleTest`, the same one as Settings ▸ Models ▸ Test) on both.
@@ -12,7 +12,6 @@
 import { useCallback, useRef, useState } from "react";
 import { EMPTY_PULL, ModelPull, ModelSettingsHandle, PullState, Role, addPullEvent, chatOptionsFor, pullModel, runRoleTest } from "../model_settings";
 import type { Endpoint } from "../model_settings";
-import { COMPLETION_MODEL, ModelChoice } from "./modelChoices";
 
 /** One model's part of the job. */
 export interface ModelStep {
@@ -26,13 +25,19 @@ export interface ModelStep {
   millis?: number;
 }
 
+/** A model to get, and the role to choose it for. */
+export interface WantedModel {
+  role: Role;
+  model: string;
+}
+
 /** What the hook returns. */
 export interface GetModelsHandle {
-  /** The two steps (Completions, Mentor), or empty before the first click. */
+  /** The steps asked for, or empty before the first click. */
   steps: ModelStep[];
   running: boolean;
-  /** Starts the job for `mentor` on the Ollama `endpoint`. Ignored while running. */
-  start: (endpoint: Endpoint, mentor: ModelChoice) => void;
+  /** Downloads `wanted` (role and model, in order) on the Ollama `endpoint`. Other roles keep their model. Ignored while running. */
+  start: (endpoint: Endpoint, wanted: WantedModel[]) => void;
   /** Stops the download running now. */
   stop: () => void;
 }
@@ -86,12 +91,9 @@ export function useGetModels(handle: ModelSettingsHandle): GetModelsHandle {
   );
 
   const start = useCallback(
-    (endpoint: Endpoint, mentor: ModelChoice) => {
+    (endpoint: Endpoint, wanted: WantedModel[]) => {
       if (running) return;
-      const list: ModelStep[] = [
-        { role: "completions", model: COMPLETION_MODEL.model, state: "waiting", pull: EMPTY_PULL },
-        { role: "mentor", model: mentor.model, state: "waiting", pull: EMPTY_PULL },
-      ];
+      const list = wanted.map(({ role, model }): ModelStep => ({ role, model, state: "waiting", pull: EMPTY_PULL }));
       const status = handle.statuses[endpoint.id];
       const have = status?.state === "online" ? status.models : [];
       setSteps(list);

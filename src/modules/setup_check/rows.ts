@@ -32,7 +32,7 @@ export interface SetupRow {
 }
 
 /** The tool rows' titles, in the order shown. */
-const TOOL_TITLES: [keyof Omit<SetupTools, "memoryBytes">, string][] = [
+const TOOL_TITLES: ["python" | "environment" | "pytest" | "ruff" | "basedpyright", string][] = [
   ["python", "Python found"],
   ["environment", "The project's environment"],
   ["pytest", "pytest in it"],
@@ -46,8 +46,8 @@ export function toolRows(tools: SetupTools | null): SetupRow[] {
     if (!tools) return { id, title, state: "warn", detail: "Checking…", fix: null };
     const item = tools[id];
     const install: RowFix | null = item.fix ? { kind: "install", action: item.fix.action, command: item.fix.command } : null;
-    // No Fix can install Python itself; its row offers the download page instead.
-    const fix = id === "python" && item.state === "fail" ? { kind: "page" as const, page: "python" as const, label: "Get Python" } : install;
+    // Without an install Fix, a missing Python's row offers the download page instead.
+    const fix = !install && id === "python" && item.state === "fail" ? { kind: "page" as const, page: "python" as const, label: "Get Python" } : install;
     return { id, title, state: item.state, detail: item.detail, fix };
   });
 }

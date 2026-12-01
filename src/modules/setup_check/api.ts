@@ -9,8 +9,13 @@ import { invoke } from "@tauri-apps/api/core";
 /** "ok" is green, "warn" amber (works partly, or needs a project first), "fail" red. */
 export type ItemState = "ok" | "warn" | "fail";
 
-/** The Fix actions Rust allows. The UI cannot ask for any other command. */
-export type FixAction = "makeVenv" | "installPytest" | "installRuff" | "installBasedpyright";
+/**
+ * The Fix actions Rust allows. The UI cannot ask for any other command.
+ * - "installBasedpyrightTools": into Huginn's own tools environment
+ *   (~/Library/Application Support/Huginn/tools), when there is no uv and no project environment.
+ * - "installCommandLineTools": `xcode-select --install`, Apple's installer, which brings Python 3.
+ */
+export type FixAction = "makeVenv" | "installPytest" | "installRuff" | "installBasedpyright" | "installBasedpyrightTools" | "installCommandLineTools";
 
 /** One row, as Rust's `status::Item` sends it. */
 export interface Item {
@@ -21,9 +26,30 @@ export interface Item {
   fix: { action: FixAction; command: string } | null;
 }
 
+/** The newest Python 3 found (Rust `status::FoundPython`). */
+export interface FoundPython {
+  /** Absolute path, e.g. "/opt/homebrew/bin/python3.13". */
+  path: string;
+  /** "3.13.1". */
+  version: string;
+}
+
+/** Which helper tools this Mac has (Rust `status::Managers`): each program's path, or null. */
+export interface Managers {
+  uv: string | null;
+  conda: string | null;
+  brew: string | null;
+  /** One sentence; with none of them it says Python's own venv and pip are enough. */
+  detail: string;
+}
+
 /** What Rust checks (Rust `status::SetupTools`). */
 export interface SetupTools {
   python: Item;
+  /** The newest Python's path and version, or null when there is no Python 3. */
+  pythonFound: FoundPython | null;
+  /** uv, Conda and Homebrew, for the `tools = detect(...)` line. */
+  managers: Managers;
   environment: Item;
   pytest: Item;
   ruff: Item;
@@ -50,11 +76,12 @@ export function setupCheckStatus(root: string | null): Promise<SetupTools> {
 }
 
 /**
- * Runs one Fix in the project at `root`. Side effects: makes `.venv` or installs a package
- * (pip or uv download from PyPI), for up to 10 minutes. Rejects with a sentence when there is
- * nothing to install into; a failed install resolves with `ok: false`.
+ * Runs one Fix for the project at `root` (null when none is open: then only the actions that
+ * need no project work). Side effects: makes an environment, installs a package (pip or uv
+ * download from PyPI) for up to 10 minutes per command, or opens Apple's installer. Rejects with
+ * a sentence when there is nothing to install into; a failed install resolves with `ok: false`.
  */
-export function setupInstall(root: string, action: FixAction): Promise<InstallResult> {
+export function setupInstall(root: string | null, action: FixAction): Promise<InstallResult> {
   return invoke<InstallResult>("setup_install", { root, action });
 }
 

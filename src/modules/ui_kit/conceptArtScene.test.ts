@@ -1,8 +1,8 @@
 /**
- * Tests for the Start screen art layout (conceptArtScene.ts): what one cycle contains.
+ * Tests for the concept art layout (conceptArtScene.ts): what one cycle contains.
  */
 import { describe, expect, it } from "vitest";
-import { LINE_HEIGHT, buildScene, easeOut } from "./conceptArtScene";
+import { DEFAULT_MILESTONE_NAMES, LINE_HEIGHT, buildScene, easeOut } from "./conceptArtScene";
 
 describe("buildScene", () => {
   it("is the same for the same cycle and different for the next", () => {
@@ -15,6 +15,12 @@ describe("buildScene", () => {
     expect(scene.rows.length).toBe(Math.floor((800 * 0.66 - 56) / LINE_HEIGHT));
     expect(scene.rings).toHaveLength(4);
     expect(scene.rings.every((ring) => ring.x === 960)).toBe(true);
+  });
+
+  it("names the rings as asked, or with the Start screen's generic names", () => {
+    expect(buildScene(1200, 800, 0).rings.map((ring) => ring.name)).toEqual(DEFAULT_MILESTONE_NAMES);
+    const names = ["Python", "Checks", "Models", "Your Mentor"];
+    expect(buildScene(1200, 800, 0, names).rings.map((ring) => ring.name)).toEqual(names);
   });
 
   it("links four typed lines to the rings, and rings fill in order while typing", () => {

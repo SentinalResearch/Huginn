@@ -208,15 +208,27 @@ html.dragging-pane * {
 }
 
 /*
- * Setup check (src/modules/setup_check/SetupCheckView.tsx). The mockup has no setup screen, so
- * it reuses the Settings page's rows; only these few pieces are new. A 8 px status dot in the
- * design's own ok / warn / err colours, the exact command a Fix runs in the code font (so the
- * person can read what will run before clicking), and a failed install's last words.
+ * Setup check (src/modules/setup_check, design/15-setup-journey.css). Its mockup's violet --brand
+ * and --voice are the app's own accent and reading font here, as on the Map.
  */
-.setup-row{align-items:flex-start}
-.setup-dot{flex:none;width:8px;height:8px;border-radius:999px;margin-top:6px;background:var(--faint)}
-.setup-dot.ok{background:var(--ok)}
-.setup-dot.warn{background:var(--warn)}
-.setup-dot.fail{background:var(--err)}
-.setup-cmd{display:block;margin-top:4px;font:12px/16px var(--mono);color:var(--sub);word-break:break-all}
-.setup-out{margin:8px 0 0;padding:8px 12px;max-height:160px;overflow:auto;border-radius:6px;background:var(--sunk);font:12px/16px var(--mono);color:var(--sub);white-space:pre-wrap}
+.setupj{position:absolute;inset:0;--brand:var(--accent);--brand-fg:var(--accent-fg);--brand-soft:var(--accent-soft);--voice:var(--sans)}
+/* The code side positions the pill and the sheet, so it must not scroll itself. */
+#v-setup{overflow:hidden}
+/* The list chooser and the fixed sheet text wrap; a real command or path can be long. */
+.setupj .jterm pre{white-space:pre-wrap;word-break:break-word}
+/* The suggestion list is also named .sug in the Mentor panel (10-mentor-files.css), with a top line. */
+.setupj .sug{border:1px solid var(--line2)}
+/* A Fix's exact command, in rows under its line: never cut off, because Tab runs it. */
+.setupj #jsrc .cmdrow{display:flex;margin:0 0 4px 54px;max-width:calc(100vw - 440px);white-space:normal;color:var(--sub)}
+.setupj #jsrc .cmdrow code{overflow-wrap:anywhere}
+.setupj #jsrc .cmdrow kbd,.setupj #jsrc .cmdrow .mh{flex:none}
+@media(max-width:980px){.setupj #jsrc .cmdrow{max-width:calc(100vw - 100px)}}
+/* A long model and server name ends with "…" instead of wrapping in the guide's header. */
+.setupj .ghd .mstat{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.setupj .ghd .mstat i{display:inline-block;margin-right:6px}
+/* The finish card's key cap takes the button's own colour. */
+.setupj .fin .row .btn kbd{background:none;border-color:currentColor;color:inherit;opacity:.7}
+
+/* Every screen: the app's name right after the traffic lights (shell/Header.tsx), and a middle
+   slot in the header for the setup's progress. */
+.hcenter{display:flex;justify-content:center;min-width:0}
