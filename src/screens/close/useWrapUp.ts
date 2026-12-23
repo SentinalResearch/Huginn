@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ModelSettingsHandle, chat } from "../../modules/model_settings";
 import type { ReviewState } from "./closeData";
-import { CodeFile, WrapUp, parseWrapUp, wrapUpPrompt } from "./wrapUp";
+import { CodeFile, WrapUp, codeRoom, parseWrapUp, wrapUpPrompt } from "./wrapUp";
 
 /** Where the wrap-up is. */
 export type WrapUpAnswer =
@@ -47,7 +47,7 @@ export function useWrapUp(models: ModelSettingsHandle, facts: string | null, cod
       setVersion((v) => v + 1);
     };
     store({ state: "asking" });
-    chat(call.endpoint, call.model, wrapUpPrompt(facts, latestCode.current ?? []), call.options)
+    chat(call.endpoint, call.model, wrapUpPrompt(facts, latestCode.current ?? [], codeRoom(call, wrapUpPrompt(facts, []))), call.options)
       .then((reply) => {
         const wrapUp = parseWrapUp(reply.text);
         store(wrapUp ? { state: "done", wrapUp } : { state: "failed", error: "The mentor's answer was not in the expected form." });

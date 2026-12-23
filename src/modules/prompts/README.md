@@ -21,10 +21,11 @@ From `src/modules/prompts` (index.ts):
 | `lineNotesPrompt(request)`, `CODE_MAP_PROMPTS_VERSION` (codeMap.ts) | The Map page's line notes: a one-sentence summary of a function and a short note per line worth explaining, as JSON with real file line numbers. Never fixes the code. |
 | `plannerSystemPrompt(context)` | The Planner's instructions plus the open file: small scope, clear finish lines. |
 | `fileReminder(context)` | A line added to the newest question: the Mentor already has the file, so it must not ask for it. |
-| `trimCode(code)`, `MAX_CONTEXT_CHARS` | Cuts long files to about 3k tokens, marking the cut. |
+| `estimateTokens(text)`, `questionRoom(contextTokens, answerTokens)`, `cutToTokens(text, max)`, `windowAround(lines, focus, max)` (budget.ts) | Fits a request into the model's context window: measures text (on the high side), says how much room a question has, and cuts text at the end or around one line, saying what is left out. |
+| `MAX_CODE_TOKENS` | The most of one file ever sent (4,000 tokens). Long files are cut around the cursor, to `context.maxTokens` when that is smaller. |
 | `PROMPTS_VERSION` | Bump when a prompt's meaning changes. |
 
-`context` is `{ fileName, language, code }`, or `null` when no file is open.
+`context` is `{ fileName, language, code, cursorLine?, maxTokens? }`, or `null` when no file is open.
 
 The ghost-text hint prompt still lives in `ghost_text/ghostText.ts`, next to the rules that clean
 its answer; it can move here when it needs tuning.
@@ -47,4 +48,4 @@ const system = mentorSystemPrompt({ fileName: "habits.py", language: "Python", c
 
 ## Tests
 
-`prompts.test.ts`, `planning.test.ts`, `codeMap.test.ts`.
+`prompts.test.ts`, `budget.test.ts`, `planning.test.ts`, `codeMap.test.ts`.

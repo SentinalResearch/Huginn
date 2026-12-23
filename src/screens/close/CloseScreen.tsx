@@ -24,7 +24,7 @@ import { DOCS, DocSpec, docPrompt } from "./docs";
 import { REPORT_FILE, reportMarkdown } from "./report";
 import { useCloseFacts } from "./useCloseFacts";
 import { reviewState, useWrapUp } from "./useWrapUp";
-import { wrapUpFacts } from "./wrapUp";
+import { codeRoom, wrapUpFacts } from "./wrapUp";
 import "./close.css";
 
 /** A test run younger than this counts as recent; an older one is run again when the page opens. */
@@ -98,7 +98,8 @@ function WrapUpPage({ active, plan, root, name, models, checks, navigate, openIn
     if (exists) return facts.refresh();
     mark("drafting");
     try {
-      const reply = await chat(call.endpoint, call.model, docPrompt(doc, plan, facts.code ?? []), call.options);
+      const messages = docPrompt(doc, plan, facts.code ?? [], codeRoom(call, docPrompt(doc, plan, [])));
+      const reply = await chat(call.endpoint, call.model, messages, call.options);
       const text = stripCodeFence(reply.text);
       if (!text) throw new Error("empty draft");
       await writeFile(path, text);

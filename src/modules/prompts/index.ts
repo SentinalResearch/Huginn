@@ -3,7 +3,7 @@
  */
 export {
   HINT_STEPS,
-  MAX_CONTEXT_CHARS,
+  MAX_CODE_TOKENS,
   MAX_IDEA_LINES,
   PROMPTS_VERSION,
   anotherWayPrompt,
@@ -12,9 +12,9 @@ export {
   fileReminder,
   numberLines,
   plannerSystemPrompt,
-  trimCode,
 } from "./prompts";
 export type { AnotherWayRequest, CodeContext, HintRequest, MentorExtras, PromptMessage } from "./prompts";
+export { cutToTokens, estimateTokens, questionRoom, windowAround } from "./budget";
 export { PLANNING_PROMPTS_VERSION, planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage, starterFileSystemPrompt, starterFileUserMessage } from "./planning";
 export type { StarterFileRequest } from "./planning";
 export { CODE_MAP_PROMPTS_VERSION, lineNotesPrompt } from "./codeMap";

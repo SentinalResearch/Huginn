@@ -45,6 +45,9 @@ pub struct ServerModel {
     pub kind: String,
     /// The thinking levels the model accepts, when the server says (LM Studio does).
     pub thinking_options: Vec<String>,
+    /// The context window the model is loaded with, in tokens. None when it is not loaded or
+    /// the server does not say. The UI cuts long questions to this size.
+    pub context_length: Option<u64>,
 }
 
 /// Finds out what kind of server `base_url` is and lists its models with their loaded state.
@@ -69,7 +72,7 @@ pub async fn model_server_info(base_url: String, api_key: Option<String>) -> Res
     let ids = crate::model_client::model_list(base_url, api_key).await?;
     let models = ids
         .into_iter()
-        .map(|id| ServerModel { id, loaded: true, size_bytes: None, kind: "llm".into(), thinking_options: vec![] })
+        .map(|id| ServerModel { id, loaded: true, size_bytes: None, kind: "llm".into(), thinking_options: vec![], context_length: None })
         .collect();
     Ok(ServerInfo { kind: "openai", models })
 }
@@ -136,7 +139,10 @@ fn parse_lm_studio_models(body: &Value) -> Vec<ServerModel> {
                 .as_array()
                 .map(|list| list.iter().filter_map(|o| o.as_str().map(str::to_string)).collect())
                 .unwrap_or_default();
-            Some(ServerModel { id, loaded, size_bytes: m["size_bytes"].as_u64(), kind, thinking_options })
+            // Several copies can be loaded with different windows; the smallest is safe for all.
+            let instances = m["loaded_instances"].as_array().unwrap_or(&empty);
+            let context_length = instances.iter().filter_map(|i| i["config"]["context_length"].as_u64()).min();
+            Some(ServerModel { id, loaded, size_bytes: m["size_bytes"].as_u64(), kind, thinking_options, context_length })
         })
         .collect()
 }
@@ -157,7 +163,7 @@ fn lm_studio_instances(body: &Value, model: &str) -> Vec<String> {
 /// Reads Ollama's installed models (`/api/tags`) and marks those running (`/api/ps`) as loaded.
 fn parse_ollama_models(tags: &Value, running: &Value) -> Vec<ServerModel> {
     let empty = vec![];
-    let loaded: Vec<&str> = running["models"].as_array().unwrap_or(&empty).iter().filter_map(|m| m["name"].as_str()).collect();
+    let in_memory = running["models"].as_array().unwrap_or(&empty);
     tags["models"]
         .as_array()
         .unwrap_or(&empty)
@@ -166,8 +172,10 @@ fn parse_ollama_models(tags: &Value, running: &Value) -> Vec<ServerModel> {
             let id = m["name"].as_str()?.to_string();
             // Ollama has no model type field; embedding models say so in their name or family.
             let is_embedding = id.contains("embed") || m["details"]["family"].as_str().is_some_and(|f| f.contains("bert"));
+            let running = in_memory.iter().find(|r| r["name"] == id.as_str());
             Some(ServerModel {
-                loaded: loaded.contains(&id.as_str()),
+                loaded: running.is_some(),
+                context_length: running.and_then(|r| r["context_length"].as_u64()),
                 size_bytes: m["size"].as_u64(),
                 kind: if is_embedding { "embedding" } else { "llm" }.into(),
                 thinking_options: vec![],
@@ -184,7 +192,7 @@ mod tests {
     #[test]
     fn lm_studio_models_show_loaded_state_and_thinking_options() {
         let body = json!({ "models": [
-            { "key": "qwen/qwen3.8-27b", "type": "llm", "size_bytes": 17, "loaded_instances": [{ "id": "qwen/qwen3.8-27b" }],
+            { "key": "qwen/qwen3.8-27b", "type": "llm", "size_bytes": 17, "loaded_instances": [{ "id": "qwen/qwen3.8-27b", "config": { "context_length": 8192 } }],
               "capabilities": { "reasoning": { "allowed_options": ["off", "on"] } } },
             { "key": "nomic-embed", "type": "embedding", "loaded_instances": [] }
         ]});
@@ -193,16 +201,18 @@ mod tests {
         assert_eq!(models[0].thinking_options, vec!["off", "on"]);
         assert_eq!(models[1].kind, "embedding");
         assert!(!models[1].loaded);
+        assert_eq!((models[0].context_length, models[1].context_length), (Some(8192), None));
         assert_eq!(lm_studio_instances(&body, "qwen/qwen3.8-27b"), vec!["qwen/qwen3.8-27b"]);
     }
 
     #[test]
     fn ollama_models_are_loaded_when_running() {
         let tags = json!({ "models": [{ "name": "qwen2.5-coder:1.5b", "size": 9 }, { "name": "nomic-embed-text" }] });
-        let running = json!({ "models": [{ "name": "qwen2.5-coder:1.5b" }] });
+        let running = json!({ "models": [{ "name": "qwen2.5-coder:1.5b", "context_length": 4096 }] });
         let models = parse_ollama_models(&tags, &running);
         assert!(models[0].loaded);
         assert_eq!(models[0].size_bytes, Some(9));
         assert_eq!(models[1].kind, "embedding");
+        assert_eq!((models[0].context_length, models[1].context_length), (Some(4096), None));
     }
 }

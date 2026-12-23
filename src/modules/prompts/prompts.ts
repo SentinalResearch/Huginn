@@ -11,6 +11,7 @@
  * When you change a prompt in a way that changes behavior, bump PROMPTS_VERSION and say why in
  * the commit message.
  */
+import { windowAround } from "./budget";
 
 /**
  * Bumped whenever a prompt's meaning changes.
@@ -21,8 +22,10 @@
  * 4: learning mode changes the Mentor (no finished fixes) and the hint ladder (the last rung
  *    says what to change in words); the hint "fix" must make the failing test pass; "Another
  *    way" never fixes bugs and keeps every return; the Mentor sees recent terminal output.
+ * 5: a file too long for the model is cut around the cursor (or the changed lines), not after
+ *    the first 12,000 characters, which could leave out the very line being asked about.
  */
-export const PROMPTS_VERSION = 4;
+export const PROMPTS_VERSION = 5;
 
 /**
  * A short reminder added to the end of the student's newest message before it goes to the
@@ -39,10 +42,12 @@ export interface CodeContext {
   fileName: string;
   /** Language name, for example "Python". */
   language: string;
-  /** The file's text, already trimmed to a size the model can read. */
+  /** The file's whole text; the prompts cut it to `maxTokens` around the cursor. */
   code: string;
   /** The line the cursor is on (1-based), when the editor knows it. */
   cursorLine?: number;
+  /** The most tokens the file may take in the prompt (see budget.ts); MAX_CODE_TOKENS when left out. */
+  maxTokens?: number;
 }
 
 /** One message as the model API expects it. Kept here so this module depends on nothing. */
@@ -69,14 +74,8 @@ export interface MentorExtras {
   learningMode?: boolean;
 }
 
-/** The most file text we send. Local models have small context windows; 12k characters is about 3k tokens. */
-export const MAX_CONTEXT_CHARS = 12_000;
-
-/** Trims long files around the start, keeping a note so the model knows text is missing. */
-export function trimCode(code: string): string {
-  if (code.length <= MAX_CONTEXT_CHARS) return code;
-  return code.slice(0, MAX_CONTEXT_CHARS) + "\n# … (rest of the file not shown)";
-}
+/** The most tokens of one file we send, even to a model with room for more: small models lose the thread in long files. */
+export const MAX_CODE_TOKENS = 4_000;
 
 /**
  * Puts a line number in front of each line ("  8| with open(…)"), so a model can point at
@@ -88,11 +87,18 @@ export function numberLines(code: string): string {
   return lines.map((line, i) => `${String(i + 1).padStart(width)}| ${line}`).join("\n");
 }
 
-/** The file block added to a system prompt, or a note when no file is open. */
+/** A file's numbered lines in at most `maxTokens`, keeping `focus` (1-based) in view when it must cut. */
+function fittedCode(code: string, focus: number, maxTokens = MAX_CODE_TOKENS): string {
+  return windowAround(numberLines(code).split("\n"), focus, Math.min(maxTokens, MAX_CODE_TOKENS));
+}
+
+/** The file block added to a system prompt, or a note when no file is open or none of it fits. */
 function fileBlock(context: CodeContext | null): string {
   if (!context) return "\n\nNo file is open right now.";
   const cursor = context.cursorLine ? ` The cursor is on line ${context.cursorLine}.` : "";
-  return `\n\nThe student's file ${context.fileName} (${context.language}) exactly as it is right now, unsaved edits included; it is refreshed with every message.${cursor}\n\`\`\`\n${numberLines(trimCode(context.code))}\n\`\`\``;
+  const code = fittedCode(context.code, context.cursorLine ?? 1, context.maxTokens);
+  if (!code) return `\n\nThe student has ${context.fileName} open, but there was no room to show it here.${cursor}`;
+  return `\n\nThe student's file ${context.fileName} (${context.language}) exactly as it is right now, unsaved edits included; it is refreshed with every message.${cursor}\n\`\`\`\n${code}\n\`\`\``;
 }
 
 /** The task and terminal lines added to the Mentor's prompt; empty parts are left out. */
@@ -215,6 +221,8 @@ export interface AnotherWayRequest {
   code: string;
   /** The lines just changed (1-based, inclusive), or null when unknown. */
   changed: { from: number; to: number } | null;
+  /** The most tokens the file may take; MAX_CODE_TOKENS when left out. */
+  maxTokens?: number;
 }
 
 /** The most lines one "Another way" idea may replace; bigger rewrites are not a quick idea. */
@@ -241,7 +249,7 @@ export function anotherWayPrompt(request: AnotherWayRequest): PromptMessage[] {
   const where = request.changed
     ? `They just changed lines ${request.changed.from} to ${request.changed.to}.`
     : "Look at the whole file.";
-  const user = `${request.fileName}, with line numbers:\n\`\`\`\n${numberLines(trimCode(request.code))}\n\`\`\`\n${where}`;
+  const user = `${request.fileName}, with line numbers:\n\`\`\`\n${fittedCode(request.code, request.changed?.from ?? 1, request.maxTokens)}\n\`\`\`\n${where}`;
   return [
     { role: "system", content: system },
     { role: "user", content: user },

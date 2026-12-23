@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ServerInfo, loadModel, loadSettingsText, saveSettingsText, serverInfo, unloadModel } from "./api";
-import { ChatOptions, DEFAULT_SETTINGS, Endpoint, ModelSettings, ROLES, Role, RoleChoice, chatOptionsFor, parseSettings, suggestModel } from "./settings";
+import { ChatOptions, DEFAULT_CONTEXT_TOKENS, DEFAULT_SETTINGS, Endpoint, ModelSettings, ROLES, Role, RoleChoice, chatOptionsFor, parseSettings, suggestModel } from "./settings";
 
 /** What we know about an endpoint right now. */
 export type EndpointStatus =
@@ -31,6 +31,8 @@ export interface RoleCall {
   model: string;
   choice: RoleChoice;
   options: ChatOptions;
+  /** The model's context window (question and answer together), in tokens. See DEFAULT_CONTEXT_TOKENS. */
+  contextTokens: number;
 }
 
 /** What the hook returns. */
@@ -143,9 +145,9 @@ export function useModelSettings(): ModelSettingsHandle {
     (role: Role): RoleCall | null => {
       const choice = settings.roles[role];
       const endpoint = settings.endpoints.find((e) => e.id === choice.endpointId);
-      return endpoint && choice.model ? { endpoint, model: choice.model, choice, options: chatOptionsFor(choice) } : null;
+      return endpoint && choice.model ? { endpoint, model: choice.model, choice, options: chatOptionsFor(choice), contextTokens: contextTokensOf(statuses[endpoint.id], choice.model) } : null;
     },
-    [settings],
+    [settings, statuses],
   );
 
   const isLoaded = useCallback(
@@ -160,6 +162,12 @@ export function useModelSettings(): ModelSettingsHandle {
   );
 
   return { settings, statuses, jobs, update, updateRole, recheck, setLoaded, choiceFor, isLoaded };
+}
+
+/** The context window of `model` as its server reported it, or the safe default. */
+function contextTokensOf(status: EndpointStatus | undefined, model: string): number {
+  if (status?.state !== "online") return DEFAULT_CONTEXT_TOKENS;
+  return status.info.models.find((m) => m.id === model)?.contextLength ?? DEFAULT_CONTEXT_TOKENS;
 }
 
 /** Returns settings where every role without a model gets a suggestion from this endpoint. */

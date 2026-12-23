@@ -34,6 +34,8 @@ export interface ServerModel {
   kind: string;
   /** Thinking levels the model accepts, when the server says. */
   thinkingOptions: string[];
+  /** The context window it is loaded with, in tokens; null when not loaded or the server doesn't say. */
+  contextLength: number | null;
 }
 
 /** A server and its models, as Rust's `model_server::ServerInfo` sends it. */

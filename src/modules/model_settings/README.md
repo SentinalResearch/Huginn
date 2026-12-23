@@ -41,6 +41,15 @@ model isn't in memory. Errors from the server (for example "model requires 18.8 
 | Ollama | `GET /api/tags` + `/api/ps` | `POST /api/generate` with `keep_alive: -1` | same with `keep_alive: 0` |
 | Other OpenAI-compatible | `GET /v1/models` | not possible | not possible |
 
+## Context windows
+
+A context window is the most tokens a model holds, question and answer together. Servers refuse a
+longer question. Ollama's window is 4,096 tokens on a machine with less than about 24 GB of GPU
+memory. `choiceFor(role)` includes `contextTokens`: what the server reports for a loaded model
+(Ollama `/api/ps`, LM Studio's loaded instances), else `DEFAULT_CONTEXT_TOKENS` (4,096). Callers
+cut long files to it with `prompts/budget.ts`. The size is the server's setting: a larger one
+(`OLLAMA_CONTEXT_LENGTH`, or the slider in LM Studio) lets the Mentor see more code.
+
 ## Streaming answers
 
 Long answers stream: Rust reads the server's event stream and emits `model-stream` events
@@ -58,7 +67,7 @@ From `src/modules/model_settings` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `useModelSettings()` | Hook, used once in App.tsx. Returns `settings`, `statuses`, `jobs`, `update`, `updateRole`, `recheck`, `setLoaded(endpoint, model, load)`, `choiceFor(role)` (endpoint, model, choice, request options), `isLoaded(role)`. |
+| `useModelSettings()` | Hook, used once in App.tsx. Returns `settings`, `statuses`, `jobs`, `update`, `updateRole`, `recheck`, `setLoaded(endpoint, model, load)`, `choiceFor(role)` (endpoint, model, choice, request options, `contextTokens`), `isLoaded(role)`. |
 | `ModelsView` | The Models part of the Settings page (⌘,): ghost-text help level (Line / Hint / Off), model servers, roles, and a try box. Props: `handle` (from the hook), `onDone`. Uses the page layout classes from `src/shell/settings.css`. |
 | `useStreamedAnswer()` | Hook for one streaming answer: `state`, `now`, `start(endpoint, model, messages, options)`, `stop()`, `lastError()`. |
 | `describeProgress`, `progressOf`, `isActive`, `tokensSoFar` | Read a stream's state for display. |
@@ -91,7 +100,7 @@ From `src/modules/model_settings` (index.ts):
 | `model_chat_stream` | `{ requestId, baseUrl, apiKey, model, messages, options }` | same, after streaming `model-stream` events |
 | `model_cancel` | `{ requestId }` | nothing |
 | `model_complete_code` | `{ baseUrl, apiKey, model, prefix, suffix, maxTokens }` | `{ text, reasoning, millis, finish }` |
-| `model_server_info` | `{ baseUrl, apiKey }` | `{ kind, models: [{ id, loaded, sizeBytes, kind, thinkingOptions }] }` |
+| `model_server_info` | `{ baseUrl, apiKey }` | `{ kind, models: [{ id, loaded, sizeBytes, kind, thinkingOptions, contextLength }] }` |
 | `model_load` / `model_unload` | `{ baseUrl, apiKey, kind, model }` | nothing |
 | `model_settings_load` / `model_settings_save` | nothing / `{ json }` | settings text / nothing |
 

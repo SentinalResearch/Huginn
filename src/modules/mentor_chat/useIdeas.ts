@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef } from "react";
 import type { ChecksState } from "../checks";
 import type { ModelSettingsHandle } from "../model_settings";
 import { chat } from "../model_settings";
-import { anotherWayPrompt } from "../prompts";
+import { anotherWayPrompt, estimateTokens, questionRoom } from "../prompts";
 import { baseName } from "./context";
 import { newItemId } from "./feed";
 import { SavedFile, changedRange, parseIdea, shouldAskForIdea } from "./ideas";
@@ -77,7 +77,10 @@ export function useIdeas({ models, feed, lastSaved, open, onNote, checks }: Idea
       if (!call || !shouldAskForIdea({ path: saved.path, text: saved.text, lastAskedAt: lastAskedAt.current, ideaShowing, testsFailing: testsFailingRef.current, now: Date.now() })) return;
       lastAskedAt.current = Date.now();
 
-      const messages = anotherWayPrompt({ fileName: baseName(saved.path), code: saved.text, changed });
+      const request = { fileName: baseName(saved.path), changed };
+      const rest = anotherWayPrompt({ ...request, code: "" }).map((m) => m.content).join("\n");
+      const maxTokens = Math.max(0, questionRoom(call.contextTokens, IDEA_MAX_TOKENS) - estimateTokens(rest));
+      const messages = anotherWayPrompt({ ...request, code: saved.text, maxTokens });
       const options = { ...call.options, reasoningEffort: "none", maxTokens: IDEA_MAX_TOKENS, temperature: IDEA_TEMPERATURE };
       const reply = await chat(call.endpoint, call.model, messages, options).catch(() => null);
       const idea = reply ? parseIdea(reply.text, saved.path, saved.text, changed) : null;

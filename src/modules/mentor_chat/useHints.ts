@@ -15,7 +15,7 @@ import { chat } from "../model_settings";
 import type { Plan } from "../project_space";
 import type { CodeContext } from "../prompts";
 import { hintLadderPrompt } from "../prompts";
-import { taskLine, terminalSummary } from "./context";
+import { taskLine, terminalSummary, withCodeRoom } from "./context";
 import { HintItem, newItemId } from "./feed";
 import { parseHints } from "./hints";
 import type { MentorFeedHandle } from "./useMentorFeed";
@@ -60,7 +60,9 @@ export function useHints({ models, feed, getContext, checks, plan }: HintsInput)
       const item: HintItem = { id: newItemId(), at: Date.now(), kind: "hint", status: "loading", hints: [], shown: 0, error: "" };
       add(item);
       setBusy(true);
-      const messages = hintLadderPrompt({ context: getContext(), terminal: terminalSummary(checks), task: taskLine(plan), question, learningMode: !!plan?.learningMode });
+      const request = { terminal: terminalSummary(checks), task: taskLine(plan), question, learningMode: !!plan?.learningMode };
+      const rest = hintLadderPrompt({ ...request, context: null }).map((m) => m.content).join("\n");
+      const messages = hintLadderPrompt({ ...request, context: withCodeRoom(getContext(), rest, call.contextTokens, HINT_MAX_TOKENS) });
       const options = { ...call.options, reasoningEffort: "none", maxTokens: HINT_MAX_TOKENS, temperature: HINT_TEMPERATURE };
       const change = await chat(call.endpoint, call.model, messages, options)
         .then((reply) => {
