@@ -2,14 +2,15 @@
  * App shell: the header across the top, which changes per screen (mockup: "header as the app's
  * navigation and status", class `hd2`).
  *
- * The app's name, "Huginn", follows the traffic lights (drawn by macOS) on every screen.
+ * Huginn's mark follows the traffic lights (drawn by macOS) on every screen. On Code this is the
+ * only bar: there is no footer, so the header also says where you are and holds the panel buttons.
  *
  *   start    nothing else
  *   setup    the setup's progress in the middle and Skip on the right (drawn by setup_check)
  *   plan     project name · "Planning" · "Skip planning" (first plan), or [Plan | Code | Map | Project]
  *            once it has one. "Skip planning" is the way out when the Planner model is down or
  *            keeps failing: it goes to Code without a plan (planning is offered again next time).
- *   code     project ▾ · [Plan | Code | Map | Project]   [ Search files, run a command, ask ⌘P ]   milestones · run/tests · mentor
+ *   code     project ▾ · branch · [Plan | Code | Map | Project]   [ habits.py › streak  ⌘P ]   task · run/tests · panels
  *   map      project ▾ · [Plan | Code | Map | Project]   [ search ]   (how the code connects)
  *   project  project ▾ · [Plan | Code | Map | Project]   [ search ]
  *
@@ -19,17 +20,24 @@
  * A gear at the far right opens Settings (models, help level) on every screen but Settings
  * itself; the Mac menu bar's Huginn ▸ Settings… (⌘,) does the same (src-tauri/src/app_menu.rs).
  *
- * The code screen's own controls (Run, tests count, Mentor icon and its note) are drawn by the
- * code screen into the slot `#hdr-code-slot` with a React portal, so this file stays free of
- * code-screen logic. The milestone segments are drawn here because they come from the plan.
+ * The code screen's own parts are drawn by the code screen with React portals, so this file stays
+ * free of code-screen logic: the branch into `#hdr-git-slot`, the open file and function into the
+ * search box (`#hdr-place-slot`), Run, tests and the panel buttons into `#hdr-code-slot`. The
+ * current task and milestone segments are drawn here because they come from the plan.
  */
 import { useEffect, useRef } from "react";
-import { Icon } from "../modules/ui_kit";
+import { HuginnMark, Icon } from "../modules/ui_kit";
 
 export type Screen = "start" | "plan" | "code" | "map" | "project" | "close" | "settings" | "setup";
 
 /** Id of the element the code screen renders its header controls into. */
 export const HEADER_CODE_SLOT = "hdr-code-slot";
+
+/** Id of the element after the project's name; the code screen draws the git branch into it. */
+export const HEADER_GIT_SLOT = "hdr-git-slot";
+
+/** Id of the element inside the search box; the code screen says there which file and function is open. */
+export const HEADER_PLACE_SLOT = "hdr-place-slot";
 
 /** Id of the element in the header's middle; the Setup check draws its progress into it. */
 export const HEADER_CENTER_SLOT = "hdr-center-slot";
@@ -41,6 +49,8 @@ export interface HeaderProps {
   milestones: number[];
   /** 1-based number of the current milestone, for "2 of 4". */
   currentMilestone: number;
+  /** The task the person is on, e.g. "Check in a habit"; "" when there is none. */
+  currentTask: string;
   /** True once the project has a plan: the nav then offers Plan, to go back and change it. */
   hasPlan: boolean;
   onNavigate: (screen: Screen) => void;
@@ -83,8 +93,11 @@ export function Header(props: HeaderProps) {
     // data-tauri-drag-region: dragging empty parts of the header moves the window.
     <header className={`title hd2${screen === "start" ? " bare" : ""}`} data-tauri-drag-region>
       <div className="hl" data-tauri-drag-region>
-        {/* The app's name, right after macOS's traffic lights, on every screen. */}
-        <span className="hbrand" data-tauri-drag-region>Huginn</span>
+        {/* Huginn's mark (with the name on Start), right after macOS's traffic lights, on every screen. */}
+        <span className="hbrand" title="Huginn" data-tauri-drag-region>
+          <HuginnMark />
+          {screen === "start" && "Huginn"}
+        </span>
         <div className="where" style={{ opacity: screen === "start" ? 0 : 1 }} data-tauri-drag-region>
           {/* No project open (e.g. Settings from Start): no switcher, rather than an empty one. */}
           {props.projectName ? (
@@ -95,6 +108,7 @@ export function Header(props: HeaderProps) {
           ) : (
             screen === "settings" && <b>Settings</b>
           )}
+          <span id={HEADER_GIT_SLOT} style={{ display: "contents" }} />
           {screen === "plan" && !props.hasPlan && (
             <>
               <span className="hstage">Planning</span>
@@ -126,7 +140,9 @@ export function Header(props: HeaderProps) {
       {afterPlanning ? (
         <button className="qs" title="Quick open (⌘P)" onClick={props.onQuickOpen}>
           <Icon name="search" />
-          <span>Search files, run a command, ask</span>
+          {/* The open file and function, or the hint while the code screen has nothing to say (:empty). */}
+          <span className="qs-place" id={HEADER_PLACE_SLOT} />
+          <span className="qs-hint">Search files, run a command, ask</span>
           <kbd>⌘P</kbd>
         </button>
       ) : (
@@ -135,7 +151,7 @@ export function Header(props: HeaderProps) {
 
       <div className="tright">
         {screen === "code" && props.milestones.length > 0 && (
-          <button className="ms" title="Project (⌘M)" onClick={() => props.onNavigate("project")}>
+          <button className="ms" title={`Milestone ${props.currentMilestone} of ${props.milestones.length}${props.currentTask ? `: ${props.currentTask}` : ""} (Project, ⌘M)`} onClick={() => props.onNavigate("project")}>
             <span className="segs" ref={segsRef}>
               {props.milestones.map((_, i) => (
                 <i key={i}>
@@ -143,7 +159,7 @@ export function Header(props: HeaderProps) {
                 </i>
               ))}
             </span>
-            {props.currentMilestone} of {props.milestones.length}
+            <span className="ms-task">{props.currentTask || `${props.currentMilestone} of ${props.milestones.length}`}</span>
           </button>
         )}
         {/* The code screen renders Run, tests and the Mentor icon here. */}

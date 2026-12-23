@@ -9,6 +9,7 @@
 import type { Milestone, Plan } from "../../modules/project_space";
 import { DrawState, milestoneKey } from "./drawSchedule";
 import { markSegments } from "./text";
+import { TitleText } from "../../modules/ui_kit";
 
 /** Props for PlanCanvas. */
 export interface PlanCanvasProps {
@@ -71,7 +72,7 @@ export function PlanCanvas({ plan, drawing, status, meta, starting, onStart, sta
         <p className="over">
           The plan <span className="live">{status}</span>
         </p>
-        <h2 className={drawing.titleEmpty ? "empty" : ""}>{drawing.titleEmpty ? PLACEHOLDER : drawing.title}</h2>
+        <h2 className={drawing.titleEmpty ? "empty" : ""}>{drawing.titleEmpty ? PLACEHOLDER : <TitleText text={drawing.title} />}</h2>
         <p className="pmeta">{drawing.meta ? meta : ""}</p>
       </div>
       <div className="pbody">

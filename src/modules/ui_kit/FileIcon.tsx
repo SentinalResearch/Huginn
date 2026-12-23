@@ -3,7 +3,7 @@
  * braces), in the file tree, tabs, quick open and find in files.
  *
  * The drawings in fileIcons/ are copied from opencode (packages/ui/src/assets/icons/file-types,
- * commit 325012a1, MIT; licence in src/styles/opencode/LICENSE). Which file gets which is decided in
+ * commit 325012a1, MIT; licence in LICENSE-opencode). Which file gets which is decided in
  * fileIconFor.ts.
  */
 import python from "./fileIcons/python.svg";

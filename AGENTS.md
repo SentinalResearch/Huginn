@@ -20,18 +20,20 @@ per-role thinking and options, streaming, load and unload), `ghost_text` (help l
 "Our modules" are the agreed plan and are not built yet.
 
 **Visual design:** the app's markup and page structure come from `docs/design/mentor-editor.html`
-("Mentor editor, new design"); its colours, type, panels and controls follow opencode's Mac app,
-through the layer in `src/styles/opencode/`, which loads last and wins. See
-`docs/design/README.md`, "The opencode look". The Map page comes from the newer "Huginn: design
-directions" mockup (its Map tab); its CSS is `src/styles/design/14-map.css`. Its stylesheet is copied verbatim into
-`src/styles/design/` (numbered parts, loaded in order); components use the mockup's own class
-names and markup. Rules: 4 px grid (spacing 4 8 12 16 24 32 48 64), type 12 13 14 15 17 24,
-radius 4 for chips, 6 for controls, 10 for panels, 12 for dialogs, neutral greys with one blue and
-a soft yellow highlight, Inter (weights 440 and 530) for everything but code, JetBrains Mono for
-code, all bundled from npm. Only the code is on screen; everything else comes when called. Never
-edit the design files to change the look: change `src/styles/opencode/` (never its copied
-`01-palette.css`), and put rules the real Mac window needs in `src/styles/app.css`, each with a comment.
-Icons come from `ui_kit` (`Icon`, `FileIcon`), not from new inline SVGs.
+("Mentor editor, new design"); its look (colours, type, header, controls) follows Sentinal
+Research's website, sentinalresearch.com, through the layer in `src/styles/brand/`, which loads
+last and wins. See `docs/design/README.md`, "The brand look". The Map page comes from the newer
+"Huginn: design directions" mockup (its Map tab); its CSS is `src/styles/design/14-map.css`. The
+mockup's stylesheet is copied verbatim into `src/styles/design/` (numbered parts, loaded in order);
+components use the mockup's own class names and markup. Rules: 4 px grid (spacing 4 8 12 16 24 32
+48 64), square corners (only message bubbles are rounded), thin rules instead of boxes and
+shadows, warm paper with one blue and a soft yellow highlight, Archivo for everything you read
+(titles bold and tight, with a blue full stop: `TitleText`), JetBrains Mono for code and small
+labels, all bundled from npm. The code comes first: no bar, gap or label may take room from it
+without a reason; everything else comes when called. Never edit the design files to change the
+look: change `src/styles/brand/`, and put rules the real Mac window needs in
+`src/styles/app.css`, each with a comment. Icons come from `ui_kit` (`Icon`,
+`FileIcon`), not from new inline SVGs.
 
 ### Project layout
 
@@ -44,7 +46,7 @@ src/                UI (React + TypeScript).
   screens/<name>/   One folder per screen (start, plan, code, map, project, close). Props contract
                     in screens/types.ts. Screens never import each other.
   styles/           design/ (the mockup's CSS, verbatim), app.css (window overrides) and
-                    opencode/ (the look, loaded last).
+                    brand/ (the look, loaded last).
   modules/<name>/   One folder per module, with README.md, index.ts and tests.
 ```
 

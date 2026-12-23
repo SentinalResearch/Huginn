@@ -1,8 +1,8 @@
 /**
- * `editor` module: the row of file tabs above the code, with the crumbs on the right
+ * `editor` module: the row of file tabs above the code, with quiet status on the right
  * (mockup: `.ftabs` in docs/design/mentor-editor.html).
  *
- *   [py habits.py ●] [py storage.py ×] [py test_habits.py 1 ×]  ⌄ 3      habit-tracker › habits.py › add_checkin
+ *   [py habits.py ●] [py storage.py ×] [py test_habits.py 1 ×]  ⌄ 3      Ln 27, Col 5  Python 3.12 (.venv)
  *
  * Tabs keep their full width and never squeeze into each other. As many as fit are shown; the
  * tab in front is always scrolled into view. When some don't fit, a "⌄ N" button appears and
@@ -15,19 +15,11 @@
  * With several editor groups, each group has its own row. A press on a tab is reported through
  * `onTabPointerDown`, so the caller can let the person drag the tab to another group (the drag
  * itself is ui_kit's paneDrag.ts). Buttons passed as `actions` (Back, Forward, Split) sit at
- * the far right, after the crumbs.
+ * the far right, after the status.
  */
 import { PointerEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { OpenFile, isDirty } from "./openFiles";
 import { FileIcon } from "../ui_kit";
-
-/** The crumbs at the right end: project › file › function. */
-export interface TabCrumbs {
-  project: string;
-  file: string;
-  /** The function or class around the cursor, or null at the top level. */
-  symbol: string | null;
-}
 
 /** What the tab row needs from its parent. */
 export interface EditorTabsProps {
@@ -39,8 +31,8 @@ export interface EditorTabsProps {
   onClose: (path: string) => void;
   /** How many tests fail in a file (shown red on its tab); 0 hides the count. */
   failuresOf?: (path: string) => number;
-  /** The crumbs for the file in front; omitted when no file is open. */
-  crumbs?: TabCrumbs | null;
+  /** Optional: quiet facts at the right end (cursor place, Python); the caller writes them. */
+  status?: ReactNode;
   /** Optional: a press on a tab, so the caller can start dragging it to another group. */
   onTabPointerDown?: (path: string, event: PointerEvent<HTMLButtonElement>) => void;
   /** Optional: small buttons at the far right of the row. */
@@ -55,8 +47,8 @@ function nameOf(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-/** Draws the tabs that fit, the ⌄ list for the rest, then the crumbs. */
-export function EditorTabs({ files, activePath, onSelect, onClose, failuresOf, crumbs, onTabPointerDown, actions }: EditorTabsProps) {
+/** Draws the tabs that fit, the ⌄ list for the rest, then the status. */
+export function EditorTabs({ files, activePath, onSelect, onClose, failuresOf, status, onTabPointerDown, actions }: EditorTabsProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const hidden = useHiddenTabCount(stripRef, files.length, activePath);
   const [listOpen, setListOpen] = useState(false);
@@ -95,17 +87,7 @@ export function EditorTabs({ files, activePath, onSelect, onClose, failuresOf, c
           )}
         </div>
       )}
-      {crumbs && (
-        <span className="crumbs" title={`${crumbs.project} › ${crumbs.file}${crumbs.symbol ? ` › ${crumbs.symbol}` : ""}`}>
-          {crumbs.project} › {crumbs.file}
-          {crumbs.symbol && (
-            <>
-              {" › "}
-              <b>{crumbs.symbol}</b>
-            </>
-          )}
-        </span>
-      )}
+      {status && <span className="crumbs">{status}</span>}
       {actions && <span className="ftabs-actions">{actions}</span>}
     </div>
   );

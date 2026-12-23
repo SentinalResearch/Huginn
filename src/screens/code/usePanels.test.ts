@@ -1,6 +1,6 @@
-/** Tests for the Terminal height rule in usePanels.ts: how far the panel can be dragged. */
+/** Tests for the pure rules in usePanels.ts: the Terminal's height and "Just the code". */
 import { describe, expect, it } from "vitest";
-import { TERMINAL_MIN_HEIGHT, clampTerminalHeight } from "./usePanels";
+import { TERMINAL_MIN_HEIGHT, clampTerminalHeight, focusPanels } from "./usePanels";
 
 describe("clampTerminalHeight", () => {
   it("keeps a height that fits", () => {
@@ -17,5 +17,16 @@ describe("clampTerminalHeight", () => {
 
   it("rounds to whole pixels", () => {
     expect(clampTerminalHeight(250.6, 900)).toBe(251);
+  });
+});
+
+describe("focusPanels", () => {
+  const none = { files: false, terminal: false, mentor: false };
+  const two = { files: true, terminal: false, mentor: true };
+
+  it("closes every open panel, then brings the same ones back", () => {
+    const closed = focusPanels(two, none);
+    expect(closed.panels).toEqual(none);
+    expect(focusPanels(closed.panels, closed.remembered).panels).toEqual(two);
   });
 });

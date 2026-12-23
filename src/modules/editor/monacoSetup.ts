@@ -6,8 +6,8 @@
  *    so we hand it the copy installed in node_modules instead (`loader.config`).
  * 2. Monaco does heavy work (tokenizing, diffing) in a background web worker. Vite builds the
  *    worker file for us when it sees the `?worker` import suffix.
- * 3. Defines the "mentor-light" and "mentor-dark" colour themes with the opencode look's colours, so
- *    the code matches the panels around it (src/styles/opencode/).
+ * 3. Defines the "mentor-light" and "mentor-dark" colour themes with the brand's colours, so the
+ *    code matches the panels around it (src/styles/brand/).
  *
  * Only the base editor worker is loaded. Python has no worker of its own in Monaco; Python
  * smarts (hover, completions, type errors) come from basedpyright through the language_server module. Languages that do have workers (JSON, TypeScript)
@@ -25,22 +25,21 @@ self.MonacoEnvironment = {
 loader.config({ monaco });
 
 /**
- * The editor's colours: opencode's, as src/styles/opencode/ gives them to the rest of the app.
- * Monaco cannot read CSS variables, so the values are repeated here: keep the two in sync
- * (02-tokens.css names each one's --v2-* source). Token colours have no "#", as Monaco's rules
- * expect; editor colours do, some ending in two digits of transparency.
+ * The editor's colours: the brand's (src/styles/brand/01-tokens.css), on --surface. Monaco cannot
+ * read CSS variables, so the values are repeated here: keep the two in sync. Token colours have
+ * no "#", as Monaco's rules expect; editor colours do, some ending in two digits of transparency.
  */
 const PALETTE = {
-  light: { bg: "#ffffff", widget: "#ffffff", ink: "161616", kw: "c83d8b", str: "198b43", num: "007b80", type: "5230c2", punct: "5c5c5c", cm: "5c5c5c", sub: "#161616", faint: "#aeaeae", hover: "#0000000a", select: "#7698fd47", line: "#00000014", mark: "#f6c2515c", slider: "#00000029" },
-  dark: { bg: "#161616", widget: "#242424", ink: "fafafa", kw: "f799c6", str: "96e3a6", num: "93e9f6", type: "9e99f7", punct: "aeaeae", cm: "aeaeae", sub: "#fafafa", faint: "#5c5c5c", hover: "#ffffff0f", select: "#7698fd47", line: "#ffffff14", mark: "#f6c25142", slider: "#ffffff29" },
+  light: { bg: "#fdfcfa", ink: "0a0a0a", kw: "2a44e0", str: "2f7d4f", num: "a5600f", type: "0a0a0a", punct: "4a4a46", cm: "7a7a74", sub: "#0a0a0a", faint: "#b5b4ae", hover: "#0a0a0a0a", select: "#2a44e026", line: "#e4e3dd", mark: "#ecd04a6b", slider: "#0a0a0a29" },
+  dark: { bg: "#121211", ink: "f2f2f0", kw: "8c9eff", str: "8fd1a6", num: "e0a458", type: "f2f2f0", punct: "a6a6a2", cm: "8a8a86", sub: "#f2f2f0", faint: "#55554f", hover: "#f2f2f00d", select: "#3d5afe4d", line: "#262626", mark: "#ecd04a38", slider: "#f2f2f029" },
 };
 
 /** Monaco theme names for the two appearances. CodeEditor picks one from its `theme` prop. */
 export const EDITOR_THEMES = { light: "mentor-light", dark: "mentor-dark" } as const;
 
 /**
- * Builds one Monaco theme from a palette, with opencode's code colours: keywords pink, strings
- * green, numbers cyan, types purple, comments and punctuation grey, everything else in ink.
+ * Builds one Monaco theme from a palette: keywords in the brand's blue, strings green, numbers
+ * amber, comments grey italic, everything else in ink, so the person's own names stand out.
  */
 function mentorTheme(mode: "light" | "dark"): monaco.editor.IStandaloneThemeData {
   const c = PALETTE[mode];
@@ -72,7 +71,7 @@ function mentorTheme(mode: "light" | "dark"): monaco.editor.IStandaloneThemeData
       "editorIndentGuide.activeBackground1": c.line,
       // Ghost text is `.ghost` in the mockup: var(--faint).
       "editorGhostText.foreground": c.faint,
-      "editorWidget.background": c.widget,
+      "editorWidget.background": c.bg,
       "editorGutter.background": c.bg,
       "scrollbarSlider.background": c.slider,
       "editor.findMatchHighlightBackground": c.mark,

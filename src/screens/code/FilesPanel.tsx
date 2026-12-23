@@ -1,13 +1,12 @@
 /**
  * Code screen: the Files panel docked on the left (mockup `aside.sheet.ftree#ftree`):
  *
- *   habit-tracker              +  ⎇ main     "+" starts a new file, typed right in the tree
- *   [ Folders | Milestones ]
+ *   Folders  Milestones        +  "+" starts a new file, typed right in the tree
  *   ▾ tests …                     the tree (files module's FileTree), or files grouped by plan
  *   ● 3 changes +34 −2   Commit…  the git module's ChangesLine, which opens the Commit page
  *
  * "Milestones" groups the plan's files: Now · current milestone, Done · each finished one,
- * Later (tagged M3, M4). The screen passes git markers and the plan in; this file only lays out.
+ * Later (tagged M3, M4). The project's name and branch are in the header. The screen passes git markers and the plan in; this file only lays out.
  */
 import { useEffect, useState } from "react";
 import { DirEntry, FileTree, TreeActions } from "../../modules/files";
@@ -20,10 +19,6 @@ import { FileIcon, Icon } from "../../modules/ui_kit";
 export interface FilesPanelProps {
   open: boolean;
   root: string;
-  projectName: string;
-  branch: string | null;
-  /** Commits not pushed yet, shown as "↑1" after the branch; 0 shows nothing. */
-  ahead?: number;
   plan: Plan | null;
   activePath: string | null;
   /** Opens a file; `planned` is true for a plan file that may not exist yet. */
@@ -54,7 +49,6 @@ export function FilesPanel(props: FilesPanelProps) {
   return (
     <aside className={`sheet ftree${props.open ? " on" : ""}${view === "milestones" ? " mview" : ""}`} id="ftree" aria-label="Files" aria-hidden={!props.open}>
       <div className="fth">
-        <b>{props.projectName}</b>
         <span className="tv" id="tv" role="group" aria-label="Show files by">
           <button className={view === "folders" ? "on" : ""} title="Folders" aria-pressed={view === "folders"} onClick={() => setView("folders")}>
             Folders
@@ -66,7 +60,6 @@ export function FilesPanel(props: FilesPanelProps) {
         <button className="tib addf" title="New file" aria-label="New file" onClick={() => setNewItem({ kind: "file", id: Date.now() })}>
           <Icon name="plus" />
         </button>
-        {props.branch && <BranchLabel branch={props.branch} ahead={props.ahead ?? 0} />}
       </div>
       <FileTree
         rootPath={props.root}
@@ -81,17 +74,6 @@ export function FilesPanel(props: FilesPanelProps) {
       <MilestoneList {...props} />
       <ChangesLine root={props.root} onOpen={props.onOpenCommit} />
     </aside>
-  );
-}
-
-/** The branch name with the mockup's branch icon. Switching branches is not offered yet. */
-function BranchLabel({ branch, ahead }: { branch: string; ahead: number }) {
-  return (
-    <span className="branch" title={ahead ? `On branch ${branch}, ${ahead} commit${ahead === 1 ? "" : "s"} not pushed` : `On branch ${branch}`}>
-      <Icon name="branch" />
-      {branch}
-      {ahead > 0 && <span>↑{ahead}</span>}
-    </span>
   );
 }
 

@@ -1,5 +1,5 @@
 /**
- * Tests for pythonEnv.ts: which Python runs files, and the footer label.
+ * Tests for pythonEnv.ts: which Python runs files, and its label.
  */
 import { describe, expect, it } from "vitest";
 import type { ProjectConfig } from "../../modules/project_setup";

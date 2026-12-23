@@ -14,7 +14,7 @@ import { CSSProperties, useEffect, useMemo, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import type { ModelSettingsHandle, Role } from "../../modules/model_settings";
 import type { StartScreenProps } from "../types";
-import { Icon, useConceptArt } from "../../modules/ui_kit";
+import { HuginnMark, Icon, TitleText, useConceptArt } from "../../modules/ui_kit";
 import { NewProjectPanel } from "./NewProjectPanel";
 import { RecentPanel } from "./RecentPanel";
 import "./start.css";
@@ -55,8 +55,8 @@ export function StartScreen({ active, theme, models, recent, onOpenProject, onPr
         <canvas className="art" ref={canvas} aria-hidden="true" />
         <div className="veil" />
         <div className="hello">
-          <div className="logo rise"><i /></div>
-          <h1 className="rise" style={rise(1)}><span>{greeting}</span>.</h1>
+          <div className="rise"><HuginnMark /></div>
+          <h1 className="rise" style={rise(1)}><TitleText text={greeting} /></h1>
           <p className="lead rise" style={rise(2)}>Every program starts as a few lines.<br />What would you like to work on?</p>
           <p className="models rise" style={rise(3)}>
             <ModelLine label="Completions" role="completions" models={models} />

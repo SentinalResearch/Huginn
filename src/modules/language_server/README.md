@@ -92,7 +92,7 @@ works on a Mac with no Node at all.
 So the Setup check (src/modules/setup_check) has a **Fix** button for it, which shows and then
 runs, on the click only, `.venv/bin/python -m pip install basedpyright` in the project's own
 environment. A project without an environment gets `uv tool install basedpyright` instead when
-uv is installed (one copy for every project). The footer's note points to the Setup check.
+uv is installed (one copy for every project). The note in the tab row points to the Setup check.
 
 ## Data it owns
 

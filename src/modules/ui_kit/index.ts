@@ -4,6 +4,8 @@
  */
 export { Icon } from "./Icon";
 export type { IconName } from "./Icon";
+export { HuginnMark } from "./HuginnMark";
+export { TitleText } from "./TitleText";
 export { FileIcon } from "./FileIcon";
 export { ProgressBar } from "./ProgressBar";
 export type { ProgressBarProps } from "./ProgressBar";

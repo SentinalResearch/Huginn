@@ -42,6 +42,7 @@ import { TicketSheet } from "./TicketSheet";
 import { useCachedAnswer } from "./useCachedAnswer";
 import { useProjectFacts } from "./useProjectFacts";
 import "./project.css";
+import { TitleText } from "../../modules/ui_kit";
 
 /** The brief is short and quick: thinking off, a small token budget (60 words is about 80 tokens). */
 const BRIEF_OPTIONS = { reasoningEffort: "none", maxTokens: 240 };
@@ -181,7 +182,7 @@ function EmptyProject({ active, hasProject, onPlan }: { active: boolean; hasProj
     <section className={`view${active ? " on" : ""}`} id="v-project" aria-hidden={!active}>
       <div className="pj-empty">
         <p className="over rise">Project</p>
-        <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}>{hasProject ? "No plan yet." : "No project open."}</h1>
+        <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}><TitleText text={hasProject ? "No plan yet" : "No project open"} /></h1>
         <p className="lead rise" style={{ "--i": 2 } as React.CSSProperties}>
           {hasProject
             ? "Once you and the planner agree on milestones, this page shows where the project stands."

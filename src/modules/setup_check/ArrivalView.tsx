@@ -4,6 +4,7 @@
  */
 import { CSSProperties, useEffect } from "react";
 import { STOPS } from "./guideText";
+import { TitleText, HuginnMark } from "../ui_kit";
 
 const order = (i: number) => ({ "--i": i }) as CSSProperties;
 
@@ -23,8 +24,8 @@ export function ArrivalView({ on, onBegin, onLater }: { on: boolean; onBegin: ()
   return (
     <section className={`view${on ? " on" : ""}`} inert={!on}>
       <div className="jhello">
-        <div className="logo rise"><i /></div>
-        <h1 className="rise" style={order(1)}>Welcome to Huginn.</h1>
+        <div className="rise"><HuginnMark /></div>
+        <h1 className="rise" style={order(1)}><TitleText text="Welcome to Huginn" /></h1>
         <p className="lead rise" style={order(2)}>Before your first program, let’s set up your workshop.<br />You learn the editor on the way.</p>
         <ol className="route rise" style={order(3)}>
           {STOPS.map((stop, i) => <li key={stop.name} style={order(i)}><b>0{i + 1}</b><span>{stop.name}</span></li>)}

@@ -1,0 +1,12 @@
+/*
+ * The brand look: Sentinal Research's website (sentinalresearch.com) as an app. Warm paper,
+ * near-black ink, one blue, bold tight Archivo titles with a blue full stop, small JetBrains Mono
+ * labels, and thin rules instead of boxes and shadows (docs/design/README.md, "The brand look").
+ *
+ * Loaded last by main.tsx, so it restyles the design files and the modules' own stylesheets
+ * without editing them.
+ */
+@import "./01-tokens.css";
+@import "./02-window.css";
+@import "./03-controls.css";
+@import "./04-pages.css";

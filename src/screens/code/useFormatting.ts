@@ -5,7 +5,7 @@
  *   Ruff just before it is written (the editor shows the change as one ⌘Z step).
  * - `formatCurrent` is quick open's "Format document": formats the file in front without saving.
  * - Monaco's own Format Document (⇧⌥F) is registered here too (`useRuffFormatting`).
- * - `note` says why the last format did nothing (Ruff missing, a syntax error), for the footer.
+ * - `note` says why the last format did nothing (Ruff missing, a syntax error), for the note over the code.
  */
 import { useCallback, useState } from "react";
 import { formatWithRuff, isFormattable, useRuffFormatting } from "../../modules/checks";

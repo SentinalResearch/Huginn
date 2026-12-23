@@ -1,0 +1,46 @@
+/*
+ * The brand look, part 1: the design's variables (src/styles/design/01-tokens.css) with the
+ * website's values. The names in brackets are the website's own (bg, t1, t2, t3, line, acc).
+ * Monaco and xterm.js can't read these: editor/monacoSetup.ts and terminal/TerminalPanel.tsx
+ * repeat them. `html:root` outranks the design's own light and dark blocks.
+ */
+html:root {
+  --desk: #f7f6f2;
+  --bg: #f7f6f2; /* paper [bg] */
+  --surface: #fdfcfa; /* the code, and boxes you write in: the brightest thing on screen */
+  --sunk: #ecebe5;
+  --hover: rgba(10, 10, 10, 0.05);
+  --line: #d9d8d2; /* [line] */
+  --line2: #b5b4ae;
+  --ink: #0a0a0a; /* [t1] */
+  --sub: #4a4a46; /* [t2] */
+  --mute: #5e5e5a; /* [t3] */
+  --faint: #b5b4ae;
+  --accent: #2a44e0; /* [acc] */
+  --accent-fg: #2a44e0;
+  --accent-soft: rgba(42, 68, 224, 0.1);
+  --you: #ecebe5;
+  --shadow: none;
+  --shadow-lg: 0 0 0 1px var(--line2), 0 16px 40px rgba(10, 10, 10, 0.12);
+  --sans: "Archivo Variable", system-ui, sans-serif;
+  --serif: var(--sans);
+}
+
+html:root[data-mode="dark"] {
+  --desk: #0a0a0a;
+  --bg: #0a0a0a;
+  --surface: #121211;
+  --sunk: #1e1e1c;
+  --hover: rgba(242, 242, 240, 0.07);
+  --line: #262626;
+  --line2: #3a3a38;
+  --ink: #f2f2f0;
+  --sub: #a6a6a2;
+  --mute: #8a8a86;
+  --faint: #55554f;
+  --accent: #3d5afe;
+  --accent-fg: #8c9eff; /* the website's blue is too dark for small text on black */
+  --accent-soft: rgba(61, 90, 254, 0.18);
+  --you: #1e1e1c;
+  --shadow-lg: 0 0 0 1px var(--line2), 0 16px 40px rgba(0, 0, 0, 0.5);
+}

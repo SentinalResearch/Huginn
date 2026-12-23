@@ -1,5 +1,5 @@
 /**
- * `editor` module: finds the Python function or class the cursor is in, for the crumbs above
+ * `editor` module: finds the Python function or class the cursor is in, for the header's search box above
  * the code ("project › habits.py › add_checkin").
  *
  * Pure function with no Monaco or React imports, tested in enclosingSymbol.test.ts. Used by the

@@ -4,7 +4,7 @@
  * The keys come from the person's bindings (keyboard module, changed on Settings ▸ Keyboard
  * shortcuts). Out of the box:
  *
- *   ⌘B Files   ⌘` Terminal   ⌘J Mentor   ⌘R run file   ⌘U run tests   ⌘S save   ⇧⌘F find in files
+ *   ⌘B Files   ⌘` Terminal   ⌘J Mentor   ⇧⌘B just the code   ⌘R run file   ⌘U run tests   ⌘S save   ⇧⌘F find in files
  *
  * Fixed here: ⌘P quick open, ⌘\ split the editor, ⌃- Back and ⌃⇧- Forward (as in VS Code on
  * the Mac), a mouse's side buttons for Back and Forward, and Esc, which closes quick open, Find

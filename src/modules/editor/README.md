@@ -18,14 +18,14 @@ From `src/modules/editor` (index.ts):
 | `applyLineEdit(path, text, from, to, newText)` | Replaces lines of a file's Monaco model as one undoable edit; returns the new text. |
 | `modelText(path)`, `disposeModel(path)` | The freshest text Monaco holds for a file; forget a closed file's model. |
 | `replaceModelText(path, text)` | Puts new text (a file changed on disk, or formatted) into a file's model as one undoable step, replacing only the part that differs (`minimalEdit.ts`) so the cursor stays put. |
-| `enclosingSymbol(text, line)` | The Python `def`/`class` around a line, for the crumbs. |
+| `enclosingSymbol(text, line)` | The Python `def`/`class` around a line, for the header. |
 | `lineChanges(base, current)` | Added and modified line numbers, for the gutter marks. |
 | `EDITOR_THEMES` | The Monaco theme names (`mentor-light`, `mentor-dark`). |
 | `monaco` | The Monaco instance (from `monacoSetup.ts`), for modules that register providers. |
 | `EditorSettingsSection` | The Editor part of the Settings page: font size (12 to 20; lines stay twice as tall), tab size (2, 4, 8), word wrap, zoom (80 % to 150 %), format on save. Props: `handle`. |
 | `useEditorSettings()` | The settings and `update(changes)`, remembered in localStorage (`learn-editor.editor-settings.v1`). App.tsx holds one copy for Settings and the Code screen. |
 | `loadEditorSettings`, `saveEditorSettings`, `DEFAULT_EDITOR_SETTINGS`, `nextZoom` | The settings' rules (editorSettings.ts, pure): unknown saved values fall back to defaults; `nextZoom` steps for ⌘= ⌘- ⌘0. |
-| `EditorTabs` | The `.ftabs` row: badge, unsaved dot, failing-test count, ×, and crumbs on the right. Props: `files`, `activePath`, `onSelect(path)`, `onClose(path)`, optional `failuresOf(path)`, `crumbs` (`{ project, file, symbol }`), `onTabPointerDown(path, event)` (to start dragging a tab to another group) and `actions` (small buttons at the far right: Back, Forward, Split). |
+| `EditorTabs` | The `.ftabs` row: badge, unsaved dot, failing-test count, ×, and quiet status on the right. Props: `files`, `activePath`, `onSelect(path)`, `onClose(path)`, optional `failuresOf(path)`, `status` (what to show at the right end), `onTabPointerDown(path, event)` (to start dragging a tab to another group) and `actions` (small buttons at the far right: Back, Forward, Split). |
 | `editorGroupsReducer`, `EMPTY_EDITOR_GROUPS` | Editor groups, for several files at once: which group shows which tabs, the focused group, and their split layout (ui_kit). Actions: `opened`, `selected`, `closed`, `closedEverywhere`, `split`, `moved` (a dragged tab), `focused`, `resized`, `restored`. Helpers `focusedGroup`, `openPaths`, `groupsShowing`, `restoreGroups(saved, open)`. |
 | `recordPlace`, `stepHistory`, `canGoBack`, `canGoForward`, `forgetFile`, `EMPTY_HISTORY` | The Back and Forward history of places (file, line, column, group). A new place is recorded for another file or a jump of more than `JUMP_LINES` (10) lines; small moves update the current place. |
 | `openFilesReducer`, `EMPTY_OPEN_FILES` | The tab state and every change it allows: `opened`, `selected`, `edited`, `saved`, `reloaded` (disk text taken), `diskChanged` (disk text recorded, edits kept), `closed`, `closedAll`. |
@@ -46,8 +46,8 @@ From `src/modules/editor` (index.ts):
 - `editorSettings.ts`, `useEditorSettings.ts`, `EditorSettingsSection.tsx`: the person's editor
   settings, how they are kept, and their part of the Settings page.
 - `editor.css`: gutter marks, the revealed-line flash, and the tab hover rule.
-- `EditorTabs.tsx`: draws the tabs and crumbs.
-- `enclosingSymbol.ts`, `lineChanges.ts`: pure helpers for the crumbs and gutter marks.
+- `EditorTabs.tsx`: draws the tabs and the status.
+- `enclosingSymbol.ts`, `lineChanges.ts`: pure helpers for the header and gutter marks.
 - `languages.ts`: file extension to highlighting language.
 
 ## Depends on
@@ -82,5 +82,5 @@ const file = activeFile(tabs);
 ## Many open tabs
 
 `EditorTabs` never squeezes tabs: they keep their width, as many as fit are shown, the front tab
-is kept in view, and a "⌄ N" button lists every open file when some don't fit. The crumbs shorten
+is kept in view, and a "⌄ N" button lists every open file when some don't fit. The status shortens
 first.

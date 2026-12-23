@@ -22,6 +22,8 @@ From `src/modules/ui_kit` (index.ts):
 | --- | --- |
 | `Icon` | Props: `name`. One of the app's line icons (from opencode's set), in the colour of the text around it. Add an icon to `Icon.tsx` rather than drawing one inline. |
 | `FileIcon` | Props: `name` (a file name). The coloured picture for its type; `fileIconFor.ts` picks it, `fileIcons/` holds the drawings. |
+| `HuginnMark` | The app's mark. No props; the caller's CSS sets the size (`.hmark`). |
+| `TitleText` | Props: `text`. A title's words ending in the brand's blue full stop; goes inside an h1 or h2. |
 | `ProgressBar` | Props: `value` (0 to 1, or `null` for an animated "end unknown" bar), optional `label`, optional `tone` (`clay` or `sage`). |
 | `SplitView` | Draws a split layout: each pane in its rectangle and a draggable 1 px divider between neighbours. Props: `name` (the view's name, for drags), `layout`, `renderPane(id)`, `onResize(splitId, index, boundary, minShare)`, optional `dropTarget` (highlights where a drag would land), `paneClassName(id)`, `minPanePx` (default 160), `className`. Every pane is a direct child keyed by its id, so moving a pane never remounts it (a shell keeps running). |
 | `splitLayout.ts` functions | The layout as plain data, all pure: `singleLeaf`, `splitLeaf(layout, target, newId, side)`, `removeLeaf`, `moveLeaf`, `resizeSplit`, `leafIds`, `hasLeaf`, `leafRects`, `layoutDividers`, `dropSideAt(x, y)`, `isLayoutNode` (checks a saved layout). Types `LayoutNode`, `DropSide` (`left`, `right`, `top`, `bottom`, `center`). |

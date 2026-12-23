@@ -114,7 +114,7 @@ export interface OpenFilesHandle {
    * becomes an unsaved edit there (one ⌘Z step); any other file is written to disk.
    */
   replaceInFiles: (paths: string[], change: (text: string) => string) => Promise<void>;
-  /** The last error (could not open or save), shown quietly in the footer; null when fine. */
+  /** The last error (could not open or save), shown in a note over the code; null when fine. */
   error: string | null;
 }
 

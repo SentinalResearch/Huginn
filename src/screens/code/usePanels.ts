@@ -14,7 +14,7 @@
  * The open/closed state lives here and survives screen switches (the screen stays mounted);
  * the variables are only set while the screen is showing, so other screens get the full window.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /** The three panels. */
 export type PanelName = "files" | "terminal" | "mentor";
@@ -22,9 +22,9 @@ export type PanelName = "files" | "terminal" | "mentor";
 /** Open (true) or closed for each panel. */
 export type Panels = Record<PanelName, boolean>;
 
-/** Panel sizes from the mockup: Files 240 px wide, Mentor 400 px wide, Terminal 208 px tall (until dragged). */
-const FILES_WIDTH = "240px";
-const MENTOR_WIDTH = "400px";
+/** Panel sizes: Files 220 px wide, Mentor 360 px wide, so most of the window stays code; Terminal 208 px tall (until dragged). */
+const FILES_WIDTH = "220px";
+const MENTOR_WIDTH = "360px";
 /** The Terminal panel's normal height, in px (also what a double-click on its edge returns to). */
 export const TERMINAL_HEIGHT = 208;
 const NONE = "0px";
@@ -44,6 +44,8 @@ export interface PanelsHandle {
   toggle: (name: PanelName) => void;
   /** Opens or closes one panel. */
   set: (name: PanelName, open: boolean) => void;
+  /** "Just the code": closes every panel; with none open, brings back the ones it closed. */
+  toggleFocus: () => void;
   /** The Terminal panel's height in px (208 until dragged). */
   terminalHeight: number;
   /** Sets the Terminal panel's height in px; kept between the shortest and what the window allows. */
@@ -59,12 +61,28 @@ export function clampTerminalHeight(height: number, windowHeight: number): numbe
   return Math.round(Math.min(Math.max(height, TERMINAL_MIN_HEIGHT), tallest));
 }
 
+/** Every panel closed. */
+const NONE_OPEN: Panels = { files: false, terminal: false, mentor: false };
+
+/**
+ * What "Just the code" does: with any panel open, close them all and remember which were open;
+ * with none open, bring back the remembered ones. No side effects.
+ *
+ * @returns The panels to show and the ones to remember for next time.
+ */
+export function focusPanels(now: Panels, remembered: Panels): { panels: Panels; remembered: Panels } {
+  const anyOpen = now.files || now.terminal || now.mentor;
+  return anyOpen ? { panels: NONE_OPEN, remembered: now } : { panels: remembered, remembered };
+}
+
 /**
  * Keeps the panels' state and writes the room they take onto `#win` while `active`.
  * Side effect: sets style properties on the `#win` element (and clears them on unmount).
  */
 export function usePanels(active: boolean): PanelsHandle {
-  const [panels, setPanels] = useState<Panels>({ files: false, terminal: false, mentor: false });
+  const [panels, setPanels] = useState<Panels>(NONE_OPEN);
+  // The panels "Just the code" closed. Files the first time, so the button always does something.
+  const remembered = useRef<Panels>({ ...NONE_OPEN, files: true });
   const [terminalHeight, setHeight] = useState(TERMINAL_HEIGHT);
 
   useEffect(() => {
@@ -87,6 +105,11 @@ export function usePanels(active: boolean): PanelsHandle {
 
   const toggle = useCallback((name: PanelName) => setPanels((now) => ({ ...now, [name]: !now[name] })), []);
   const set = useCallback((name: PanelName, open: boolean) => setPanels((now) => ({ ...now, [name]: open })), []);
+  const toggleFocus = useCallback(() => {
+    const next = focusPanels(panels, remembered.current);
+    remembered.current = next.remembered;
+    setPanels(next.panels);
+  }, [panels]);
   const setTerminalHeight = useCallback((height: number) => setHeight(clampTerminalHeight(height, window.innerHeight)), []);
-  return { panels, toggle, set, terminalHeight, setTerminalHeight };
+  return { panels, toggle, set, toggleFocus, terminalHeight, setTerminalHeight };
 }

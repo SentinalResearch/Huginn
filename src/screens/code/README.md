@@ -2,7 +2,8 @@
 
 The screen people spend most of their time in (mockup `#v-code` in
 `docs/design/mentor-editor.html`): a full-width editor with the Files, Terminal and Mentor
-panels docked around it, a footer bar, quick open, and the screen's controls in the header.
+panels docked around it, quick open, and the screen's controls in the header. There is no footer: the
+code gets that room.
 
 ## How it is put together
 
@@ -10,22 +11,22 @@ panels docked around it, a footer bar, quick open, and the screen's controls in 
 
 | File | What it does |
 | --- | --- |
-| `usePanels.ts` | Which panels are open and the Terminal's height (208 px until its top edge is dragged; 120 px up to the window minus 160 px); writes `--lw/--rw/--bw` and `--term-h` on `#win` so the view makes room, as the mockup's `panels()`. The height is saved per project with the tabs (`useSavedTabs.ts`). |
+| `usePanels.ts` | Which panels are open and the Terminal's height (208 px until its top edge is dragged; 120 px up to the window minus 160 px); "Just the code" (`toggleFocus`) closes them all and brings the same ones back; writes `--lw/--rw/--bw` and `--term-h` on `#win` so the view makes room, as the mockup's `panels()`. The height is saved per project with the tabs (`useSavedTabs.ts`). |
 | `useCodeRequest.ts` | Carries out a `CodeRequest` from another screen (Commit page, a failing test at its `def` line with the Tests tab, a file at a line, the Mentor with a question waiting), and the same for the Tests and Problems rows. |
 | `useOpenFiles.ts` | Tabs (editor module's reducer) plus open, save, close with an unsaved prompt, apply a mentor edit (one undo step), reveal a line, last saved file, the committed text per file for gutter marks, and catching up with files changed on disk (see below). Also the editor groups (editor module's `editorGroups.ts`): split, move a dragged tab, focus, resize, restore. |
 | `useNavigation.ts` | Back and Forward through places in the code (editor module's `navigationHistory.ts`): records the focused editor's cursor, and reopens a place in its group. |
-| `useFormatting.ts` | Ruff formatting: format on save (passed to useOpenFiles as `prepareSave`), quick open's "Format document", Monaco's ⇧⌥F, and the footer note when a format can't run. |
+| `useFormatting.ts` | Ruff formatting: format on save (passed to useOpenFiles as `prepareSave`), quick open's "Format document", Monaco's ⇧⌥F, and the note when a format can't run. |
 | `diskPrompts.ts` | The two "File changed on disk" questions: reload or keep my edits, and save over a newer file. |
 | `useProjectStatus.ts` | Git status and branch, and the project's Python; refreshed on open, on window focus, when the project folder changes on disk (the files module's watch), after save and commit. |
-| `pythonEnv.ts` | Pure: `.learneditor.json` (via project_setup's `projectConfig`) or `.venv/pyvenv.cfg` → interpreter and the footer label "Python 3.12 (.venv)". |
+| `pythonEnv.ts` | Pure: `.learneditor.json` (via project_setup's `projectConfig`) or `.venv/pyvenv.cfg` → interpreter and the status label "Python 3.12 (.venv)". |
 | `runCommand.ts` | Pure: the Run command for a file with that interpreter. |
 | `milestoneGroups.ts` | Pure: the plan's files as "Now · …", "Done · …", "Later" (M3, M4), for the Files panel and labels. |
 | `useMentorNote.ts` | The mentor's note while closed: header pip (10 s), fading note (4 s), then the quiet `#nudge`. |
-| `useCodeKeys.ts` | The screen's shortcuts from the person's bindings (keyboard module; out of the box ⌘B ⌘` ⌘J ⌘R ⌘U ⌘S ⇧⌘F), plus ⌘P, ⌘\ (split), ⌃- / ⌃⇧- (Back, Forward), a mouse's side buttons, and Esc, in the capture phase so Monaco doesn't eat them. |
-| `CodeArea.tsx` | The view: editor groups (ui_kit SplitView), each with file tabs, crumbs and Back / Forward / Split buttons over its editor; tab dragging between groups; the nudge. |
-| `HeaderControls.tsx` | Run, tests "passed/total", Mentor icon, portalled into the header's `HEADER_CODE_SLOT`. |
-| `StatusFooter.tsx` | `#sbar`: Files and Terminal toggles, branch, Python, Ln/Col, UTF-8, and the project mode ("Build mode" or "Learn mode"). |
-| `FilesPanel.tsx` | `.sheet.ftree`: Folders / Milestones views, branch, and the git module's ChangesLine. |
+| `useCodeKeys.ts` | The screen's shortcuts from the person's bindings (keyboard module; out of the box ⌘B ⌘` ⌘J ⇧⌘B ⌘R ⌘U ⌘S ⇧⌘F), plus ⌘P, ⌘\ (split), ⌃- / ⌃⇧- (Back, Forward), a mouse's side buttons, and Esc, in the capture phase so Monaco doesn't eat them. |
+| `CodeArea.tsx` | The view: editor groups (ui_kit SplitView), each with file tabs, status and Back / Forward / Split buttons over its editor; tab dragging between groups; the nudge. |
+| `HeaderControls.tsx` | The screen's parts of the header, portalled into its slots: the branch with changed files (`HEADER_GIT_SLOT`, opens Commit), the open file and function (`HEADER_PLACE_SLOT`, inside the search box), and Run, tests "passed/total", one button per panel and "Just the code" (`HEADER_CODE_SLOT`). |
+| `EditorStatus.tsx` | At the end of the focused group's tab row: Ln/Col, Python, "No Python smarts", and the mode. Also `ProblemNote`, the note over the code when a file can't be saved or formatted. |
+| `FilesPanel.tsx` | `.sheet.ftree`: Folders / Milestones views and the git module's ChangesLine. |
 | `EmptyStates.tsx` | No project open; no file open. |
 | `codeScreen.css` | Only what the design stylesheet does not cover. |
 
@@ -65,7 +66,7 @@ return a file's text at HEAD.
 `usePythonSmarts` (language_server module) runs basedpyright for the project: hover, completions,
 parameter hints, go to definition (F12 or ⌘-click; another file opens in its tab), rename (F2;
 other files change through `replaceInFiles`, like Replace all), go to symbol (⌘⇧O) and type
-errors as squiggles. When basedpyright is not installed the footer shows "No Python smarts",
+errors as squiggles. When basedpyright is not installed the tab row shows "No Python smarts",
 with how to install it in its tooltip.
 
 ## Ruff squiggles
@@ -79,7 +80,7 @@ files on disk, so after every save (⌘S, the editor's own ⌘S, or Run) the scr
 Python files are formatted with Ruff (`ruff format`, the project's own Ruff settings) when saved,
 with ⇧⌥F in the editor, and with "Format document" in quick open. The editor shows the change
 as one ⌘Z step, and only the lines that changed are replaced, so the cursor stays put. Code with
-a syntax error is saved as typed; the footer says why it was not formatted.
+a syntax error is saved as typed; a note over the code says why it was not formatted.
 
 ## Find in files
 
