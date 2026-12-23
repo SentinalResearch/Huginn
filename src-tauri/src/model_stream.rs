@@ -19,7 +19,7 @@
 //!
 //! Full module docs: src/modules/model_settings/README.md.
 
-use crate::model_client::{chat_request_body, elapsed_millis, endpoint_url, reasoning_of, send_with_key, ChatMessage, ChatOptions, ModelReply, CHAT_TIMEOUT};
+use crate::model_client::{chat_request_body, elapsed_millis, endpoint_url, reasoning_of, refuses_thinking, send_with_key, ChatMessage, ChatOptions, ModelReply, CHAT_TIMEOUT};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -105,12 +105,31 @@ async fn stream_answer(
     messages: &[ChatMessage],
     options: &ChatOptions,
 ) -> Result<ModelReply, String> {
-    let body = chat_request_body(model, messages, options, true);
-    let request = stream_client(SILENCE_LIMIT)?.post(endpoint_url(base_url, "chat/completions")).json(&body);
-    read_stream(request, api_key, stop, |kind, text| {
+    let url = endpoint_url(base_url, "chat/completions");
+    ask_and_stream(&url, api_key, stop, model, messages, options, |kind, text| {
         let _ = app.emit(STREAM_EVENT, StreamEvent { request_id: request_id.to_string(), kind, text: text.to_string() });
     })
     .await
+}
+
+/// Asks the server and streams the answer to `on_piece`; asks once more without a thinking level
+/// when the model cannot think (see `refuses_thinking`). Kept apart from the Tauri app for tests.
+async fn ask_and_stream(
+    url: &str,
+    api_key: Option<String>,
+    stop: &AtomicBool,
+    model: &str,
+    messages: &[ChatMessage],
+    options: &ChatOptions,
+    mut on_piece: impl FnMut(&'static str, &str),
+) -> Result<ModelReply, String> {
+    let client = stream_client(SILENCE_LIMIT)?;
+    let request = |options: &ChatOptions| client.post(url).json(&chat_request_body(model, messages, options, true));
+    match read_stream(request(options), api_key.clone(), stop, &mut on_piece).await {
+        // Refused before any word was sent, so nothing shows twice.
+        Err(error) if refuses_thinking(&error) => read_stream(request(&options.without_thinking()), api_key, stop, &mut on_piece).await,
+        result => result,
+    }
 }
 
 /// An HTTP client for streamed answers: a limit on connecting and on silence between pieces,
@@ -308,6 +327,33 @@ mod tests {
         let (result, took) = stream_from(&url, Duration::from_secs(30), Some(Duration::from_millis(300)));
         assert_eq!(result.unwrap().finish, "cancelled");
         assert!(took < Duration::from_secs(2), "Stop took {took:?}");
+    }
+
+    #[test]
+    fn a_model_that_cannot_think_is_asked_again_without_thinking() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/v1/chat/completions", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let refusal = "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"\\\"m\\\" does not support thinking\"}}";
+            let answer = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}\n\n";
+            for reply in [refusal, answer] {
+                let (mut socket, _) = listener.accept().unwrap();
+                // Read to the end of the JSON body, so closing the socket doesn't reset it.
+                let mut request = Vec::new();
+                while request.last() != Some(&b'}') {
+                    let mut chunk = [0u8; 8192];
+                    let size = socket.read(&mut chunk).unwrap();
+                    request.extend_from_slice(&chunk[..size]);
+                }
+                socket.write_all(reply.as_bytes()).unwrap();
+            }
+        });
+        let options = ChatOptions { max_tokens: 10, temperature: None, reasoning_effort: Some("medium".into()) };
+        let mut shown = String::new();
+        let stop = AtomicBool::new(false);
+        let answer = ask_and_stream(&url, None, &stop, "m", &[], &options, |_, text| shown.push_str(text));
+        assert_eq!(tauri::async_runtime::block_on(answer).unwrap().text, "Hi");
+        assert_eq!(shown, "Hi");
     }
 
     #[test]

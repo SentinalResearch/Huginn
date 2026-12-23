@@ -44,6 +44,23 @@ pub struct ChatOptions {
     pub reasoning_effort: Option<String>,
 }
 
+impl ChatOptions {
+    /// The same options without a thinking level, for a model that cannot think.
+    pub(crate) fn without_thinking(&self) -> ChatOptions {
+        ChatOptions { reasoning_effort: None, ..self.clone() }
+    }
+}
+
+/// True when the server turned a request down only because its model cannot think.
+///
+/// Ollama answers 400 `"qwen2.5:3b" does not support thinking` when any thinking level is asked
+/// of such a model. The Planner asks for "medium" by default, so without a second try no
+/// planning worked with Qwen 2.5, Gemma 3 or Llama 3. Asking again without a level is simpler
+/// than knowing beforehand: not every server says which of its models can think.
+pub(crate) fn refuses_thinking(error: &str) -> bool {
+    error.contains("does not support thinking")
+}
+
 /// What a model call returns to the UI.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -81,9 +98,15 @@ pub async fn model_chat(
     options: ChatOptions,
 ) -> Result<ModelReply, String> {
     let url = endpoint_url(&base_url, "chat/completions");
-    let request = chat_request_body(&model, &messages, &options, false);
     let started = Instant::now();
-    let body = send(reqwest::Client::new().post(&url).json(&request), api_key, CHAT_TIMEOUT).await?;
+    let ask = |options: &ChatOptions| {
+        let request = chat_request_body(&model, &messages, options, false);
+        send(reqwest::Client::new().post(&url).json(&request), api_key.clone(), CHAT_TIMEOUT)
+    };
+    let body = match ask(&options).await {
+        Err(error) if refuses_thinking(&error) => ask(&options.without_thinking()).await?,
+        result => result?,
+    };
     let (text, reasoning, finish) = parse_chat_reply(&body)?;
     Ok(ModelReply { text, reasoning, millis: elapsed_millis(started), finish })
 }
@@ -274,6 +297,45 @@ mod tests {
         let body = chat_request_body("m", &messages, &no_thinking, true);
         assert_eq!(body["reasoning_effort"], "none");
         assert_eq!(body["stream"], true);
+    }
+
+    /// A fake server that refuses the first request like Ollama does for a model that cannot
+    /// think, answers the second, and sends both request bodies to the returned channel.
+    fn server_that_cannot_think() -> (String, std::sync::mpsc::Receiver<String>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let (bodies, received) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let refusal = json!({ "error": { "message": "\"m\" does not support thinking" } }).to_string();
+            let answer = json!({ "choices": [{ "message": { "content": "Hi" }, "finish_reason": "stop" }] }).to_string();
+            for (status, body) in [("400 Bad Request", refusal), ("200 OK", answer)] {
+                let (mut socket, _) = listener.accept().unwrap();
+                let mut request = String::new();
+                // Headers and body may arrive apart; the JSON body ends with "}".
+                while !request.ends_with('}') {
+                    let mut chunk = [0u8; 8192];
+                    let size = socket.read(&mut chunk).unwrap();
+                    request.push_str(&String::from_utf8_lossy(&chunk[..size]));
+                }
+                bodies.send(request).unwrap();
+                let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                socket.write_all((head + &body).as_bytes()).unwrap();
+            }
+        });
+        (url, received)
+    }
+
+    #[test]
+    fn a_model_that_cannot_think_is_asked_again_without_thinking() {
+        let (url, received) = server_that_cannot_think();
+        let messages = vec![ChatMessage { role: "user".into(), content: "hi".into() }];
+        let options = ChatOptions { max_tokens: 10, temperature: Some(0.4), reasoning_effort: Some("medium".into()) };
+        let reply = tauri::async_runtime::block_on(model_chat(url, None, "m".into(), messages, options)).unwrap();
+        assert_eq!(reply.text, "Hi");
+        assert!(received.recv().unwrap().contains("reasoning_effort"));
+        let second = received.recv().unwrap();
+        assert!(!second.contains("reasoning_effort") && second.contains("temperature"));
     }
 
     #[test]

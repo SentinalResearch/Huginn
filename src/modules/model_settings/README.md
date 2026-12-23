@@ -20,6 +20,8 @@ Mentor chat and the Planner all go through it.
 Each role has its own **thinking** level (Off, Low, Medium, High, Auto), **max length** (tokens),
 and **temperature**, set on the Models screen. Thinking is controlled with the
 `reasoning_effort` field, which Ollama and LM Studio both accept; `"none"` switches it off.
+A model that cannot think refuses any level (Ollama: 400 "does not support thinking"); Rust then
+asks once more without one, so such models work in every role.
 Measured on qwen3.8-27b: 0.3 s with thinking off against 0.9 s with it on, for the same answer.
 
 On first launch, each role without a model gets a suggestion from the first endpoint that
