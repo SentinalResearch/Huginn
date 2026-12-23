@@ -60,7 +60,7 @@ From `src/modules/model_settings` (index.ts):
 | --- | --- |
 | `useModelSettings()` | Hook, used once in App.tsx. Returns `settings`, `statuses`, `jobs`, `update`, `updateRole`, `recheck`, `setLoaded(endpoint, model, load)`, `choiceFor(role)` (endpoint, model, choice, request options), `isLoaded(role)`. |
 | `ModelsView` | The Models part of the Settings page (⌘,): ghost-text help level (Line / Hint / Off), model servers, roles, and a try box. Props: `handle` (from the hook), `onDone`. Uses the page layout classes from `src/shell/settings.css`. |
-| `useStreamedAnswer()` | Hook for one streaming answer: `state`, `now`, `start(endpoint, model, messages, options)`, `stop()`. |
+| `useStreamedAnswer()` | Hook for one streaming answer: `state`, `now`, `start(endpoint, model, messages, options)`, `stop()`, `lastError()`. |
 | `describeProgress`, `progressOf`, `isActive`, `tokensSoFar` | Read a stream's state for display. |
 | `streamChat`, `chat`, `completeCode` | Calls: streamed chat, whole chat, fill-in-the-middle code. |
 | `serverInfo`, `loadModel`, `unloadModel` | Server management. |

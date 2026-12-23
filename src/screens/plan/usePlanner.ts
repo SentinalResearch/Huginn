@@ -70,7 +70,10 @@ export const LINES = {
   revisit:
     "Here is your plan. Tell me what changed, for example \"we're tokenizing characters, not words\", and I'll update the milestones and tasks. Finished work stays finished.",
   noModel: "To plan together I need a Planner model. Pick one in **Models** (⌘,), then send your message again.",
-  noAnswer: "I couldn't reach the Planner model just now. Check it in **Models** (⌘,) and try again, or press **Skip planning** in the header to start coding without a plan.",
+  /** `why` is the server's own message, so a wrong model or a full context window is not mistaken for a server that is off. */
+  noAnswer: (why: string) =>
+    `The Planner model didn't answer${why ? `: ${why}` : "."}\n\nCheck it in **Models** (⌘,) and try again, or press **Skip planning** in the header to start coding without a plan.`,
+  onlyThought: "The Planner model used its whole answer for thinking. In **Models** (⌘,), choose less **Thinking** or a longer **Max length** for the Planner, then try again.",
   noPlan: "I couldn't turn that into a plan this time. Try saying it another way, or add a little more detail.",
 };
 
@@ -148,7 +151,7 @@ export async function requestDraft(call: RoleCall, history: ChatMessage[], plan:
 
 /** Holds the planning conversation. */
 export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Planner {
-  const { state: stream, start: startStream, stop: stopStream } = useStreamedAnswer();
+  const { state: stream, start: startStream, stop: stopStream, lastError } = useStreamedAnswer();
   const [items, setItems] = useState<ThreadItem[]>([]);
   const [streamingId, setStreamingId] = useState<number | null>(null);
   const [drafting, setDrafting] = useState(false);
@@ -219,9 +222,10 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
         const reply = await startStream(call.endpoint, call.model, [system, ...history], call.options);
         if (id !== request.current) return;
         const words = visibleAnswer(reply?.text ?? "");
-        add("m", words || LINES.noAnswer, replyId);
+        const onlyThought = reply?.finish === "length" && !words;
+        add("m", words || (onlyThought ? LINES.onlyThought : LINES.noAnswer(lastError())), replyId);
         setStreamingId(null);
-        // No reply means the model is down: the JSON call would fail too, and "couldn't reach" was said.
+        // Without a reply the JSON call would most likely fail too, and the reason was just said.
         if (!words) return setDrafting(false);
 
         // 2. The plan, written after (and from) what was just said.
@@ -232,7 +236,7 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
         else say(LINES.noPlan);
       })();
     },
-    [add, busy, models, say, startStream],
+    [add, busy, lastError, models, say, startStream],
   );
 
   // Clear pending timers and stop plan calls when the screen goes away.
