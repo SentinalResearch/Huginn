@@ -12,6 +12,10 @@
 /* "Start coding →" while the files are being set up. */
 .pstart.on[aria-busy=true]{opacity:.5;cursor:progress}
 
+/* "Undo this change", under the planner's latest change. Drawn like the mentor's quiet links. */
+.pthread .pundo{align-self:flex-start;margin:-16px 0 0;border:0;background:none;padding:4px 8px;border-radius:6px;font-size:12px;line-height:16px;color:var(--sub)}
+.pthread .pundo:hover{background:var(--hover);color:var(--ink)}
+
 @media (prefers-reduced-motion: reduce){
   .pcanvas .spine li,.pcanvas .spine li::before,.ptree div,.pthread .rise,.pthread .note{animation:none}
   .pdock .sugg,.pstart,.ring,.ring::after{transition:none}

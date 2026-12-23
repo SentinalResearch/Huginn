@@ -29,6 +29,8 @@ export interface PlanChatProps {
   onToggleStarterFiles: () => void;
   /** Sends a message (typed, or a chip). */
   onSend: (text: string) => void;
+  /** Takes back the planner's latest change to the plan; null when there is none to take back. */
+  onUndo: (() => void) | null;
 }
 
 /** The mentor's typing dots, inside a mentor message. */
@@ -110,6 +112,11 @@ export function PlanChat(props: PlanChatProps) {
           {[...items, ...(pending ? [{ id: pending.id, kind: pending.text ? "m" : "typing", text: pending.text } as ThreadItem] : [])].map((item) => (
             <Item key={item.id} item={item} />
           ))}
+          {props.onUndo && (
+            <button className="pundo" onClick={props.onUndo} title="Go back to the plan as it was before this change">
+              Undo this change
+            </button>
+          )}
         </div>
       </div>
       <div className="pdock">

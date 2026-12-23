@@ -24,7 +24,7 @@ import { PlanCanvas } from "./PlanCanvas";
 import { PlanChat } from "./PlanChat";
 import { setUpFiles } from "./startCoding";
 import { draftToRestore, draftToStore } from "./savedDraft";
-import { metaLine, noteText, pythonVersionFrom, tildePath } from "./text";
+import { metaLine, noteText, rememberPlan, pythonVersionFrom, tildePath } from "./text";
 import { useDrawing } from "./useDrawing";
 import { LINES, ThreadItem, usePlanner } from "./usePlanner";
 import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
@@ -49,6 +49,8 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
   const draftNow = useRef<Plan | null>(null);
   const togglesNow = useRef(toggles);
   togglesNow.current = toggles;
+  // The plans before the planner's latest changes, newest last, for "Undo this change". In memory only.
+  const [undoPlans, setUndoPlans] = useState<Plan[]>([]);
   const sessionRoot = useRef<string | null>(null); // Which project the conversation belongs to.
   const adopted = useRef<Plan | null>(null); // The last plan taken from (or given to) App.
 
@@ -58,6 +60,9 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
     setDraft(next);
   };
 
+  /** Forgets the plans that Undo could go back to. */
+  const clearUndo = () => setUndoPlans([]);
+
   /** A usable plan arrived from the planner: merge it into the plan so far and draw the difference. */
   const onDraft = (incoming: PlanDraft) => {
     if (!project) return;
@@ -65,14 +70,27 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
     const idea = planner.items.find((item) => item.kind === "u")?.text ?? "";
     const next = { ...mergeDraft(previous, incoming, { idea, rootName: project.name, now: new Date() }), ...togglesNow.current };
     replaceDraft(next);
-    drawing.draw(previous, next, () => planner.note(noteText(next, previous !== null)));
+    if (previous) setUndoPlans((plans) => rememberPlan(plans, previous));
+    drawing.draw(previous, next, () => planner.note(noteText(next, previous)));
   };
 
   const planner = usePlanner({ models, currentPlan: () => draftNow.current, onDraft });
 
+  /** Goes back to the plan before the planner's latest change; pressing it again goes further back. */
+  const undoChange = () => {
+    const before = undoPlans[undoPlans.length - 1];
+    if (!before) return;
+    setUndoPlans(undoPlans.slice(0, -1));
+    const restored = { ...before, ...togglesNow.current };
+    replaceDraft(restored);
+    drawing.show(restored);
+    planner.note("Change undone");
+  };
+
   /** Takes a plan from App (an existing plan, or one changed on another screen) and shows it drawn. */
   const adopt = (from: Plan | null) => {
     adopted.current = from;
+    clearUndo();
     replaceDraft(from);
     if (from) setToggles({ mode: from.mode, starterFiles: from.starterFiles });
     drawing.show(from);
@@ -95,6 +113,8 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
     const current = draftNow.current;
     if (!base || !current || !hasUnsavedChanges(current, base)) return adopt(latest);
     adopted.current = latest;
+    // The plans to go back to get the other screen's progress too, so Undo never unticks a task.
+    setUndoPlans((plans) => plans.map((earlier) => rebaseDraft(earlier, base, latest)));
     const merged = rebaseDraft(current, base, latest);
     replaceDraft(merged);
     drawing.show(merged);
@@ -197,6 +217,7 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
           starterFiles={toggles.starterFiles}
           onToggleStarterFiles={() => choose({ starterFiles: !toggles.starterFiles })}
           onSend={planner.send}
+          onUndo={undoPlans.length && !planner.busy ? undoChange : null}
         />
         <PlanCanvas
           plan={hasPlan ? draft : null}
