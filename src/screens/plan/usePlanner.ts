@@ -87,15 +87,26 @@ const PLAN_JSON_ATTEMPTS = 2;
 const RETRY_NUDGE = "\n\nYour last answer was not a JSON object. Reply with the JSON object only, starting with {.";
 /** JSON needs steady output more than variety. */
 const PLAN_TEMPERATURE = 0.2;
-/** Small local models have small context windows: only the latest messages go to the JSON call. */
+/** Most messages sent to either call: small local models have small context windows. */
 const MAX_HISTORY = 12;
 
-/** The thread as chat messages for the model (notes and typing dots left out). */
-function historyOf(items: ThreadItem[]): ChatMessage[] {
-  return items
-    .filter((item) => item.kind === "m" || item.kind === "u")
-    .slice(-MAX_HISTORY)
-    .map((item) => ({ role: item.kind === "u" ? "user" : "assistant", content: item.text }));
+/**
+ * The thread as chat messages for the model, used by both the chat reply and the plan JSON.
+ *
+ * A long thread is cut to MAX_HISTORY messages: the person's first message, then the latest
+ * ones. The first is always kept because it says what they want to build; without it the
+ * Planner forgot the idea after about six exchanges and planned from the small talk that followed.
+ *
+ * @param items The thread, oldest first. Notes and typing dots are left out.
+ * @returns At most MAX_HISTORY messages, oldest first.
+ */
+export function historyOf(items: ThreadItem[]): ChatMessage[] {
+  const talk = items.filter((item) => item.kind === "m" || item.kind === "u");
+  const latest = talk.slice(-MAX_HISTORY);
+  const idea = talk.find((item) => item.kind === "u");
+  // The idea takes the place of the oldest of the latest messages, so the size stays the same.
+  const kept = idea && !latest.includes(idea) ? [idea, ...latest.slice(1)] : latest;
+  return kept.map((item) => ({ role: item.kind === "u" ? "user" : "assistant", content: item.text }));
 }
 
 /** The thread as plain lines for the JSON prompt. */
