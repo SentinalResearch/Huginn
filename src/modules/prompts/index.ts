@@ -15,7 +15,7 @@ export {
 } from "./prompts";
 export type { AnotherWayRequest, CodeContext, HintRequest, MentorExtras, PromptMessage } from "./prompts";
 export { cutToTokens, estimateTokens, questionRoom, windowAround } from "./budget";
-export { PLANNING_PROMPTS_VERSION, planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage, starterFileSystemPrompt, starterFileUserMessage } from "./planning";
+export { PLANNING_PROMPTS_VERSION, planChangeSystemPrompt, planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage, starterFileSystemPrompt, starterFileUserMessage } from "./planning";
 export type { StarterFileRequest } from "./planning";
 export { CODE_MAP_PROMPTS_VERSION, lineNotesPrompt } from "./codeMap";
 export type { LineNotesRequest } from "./codeMap";

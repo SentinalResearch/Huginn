@@ -25,8 +25,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatMessage, ModelSettingsHandle, RoleCall, streamChat, useStreamedAnswer } from "../../modules/model_settings";
-import { Plan, PlanDraft, parsePlanReply, planSummary, planToDraftJson } from "../../modules/project_space";
-import { planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage } from "../../modules/prompts";
+import { Plan, PlanDraft, parsePlanReply, planForRevision, planSummary } from "../../modules/project_space";
+import { estimateTokens, planChangeSystemPrompt, planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage, questionRoom } from "../../modules/prompts";
 import { visibleAnswer } from "./text";
 
 /** One item in the thread: a mentor message, the person's message, a note chip, or typing dots. */
@@ -118,6 +118,25 @@ function conversationText(history: ChatMessage[]): string {
 }
 
 /**
+ * Room for the answer to a revision: the changes only, far less than a whole plan. Used to decide
+ * how much of the plan fits in the question.
+ */
+const REVISION_ANSWER_TOKENS = 1200;
+
+/**
+ * The two messages of the plan JSON call: for a first plan, or for changes to `plan`. A plan too
+ * long for the model's context window goes without what each task does.
+ */
+function planJsonMessages(call: RoleCall, history: ChatMessage[], plan: Plan | null): { system: string; request: string } {
+  const conversation = conversationText(history);
+  if (!plan) return { system: planJsonSystemPrompt(), request: planJsonUserMessage(conversation, null) };
+  const system = planChangeSystemPrompt();
+  const whole = planJsonUserMessage(conversation, planForRevision(plan, true));
+  const fits = estimateTokens(system + whole) <= questionRoom(call.contextTokens, REVISION_ANSWER_TOKENS);
+  return { system, request: fits ? whole : planJsonUserMessage(conversation, planForRevision(plan, false)) };
+}
+
+/**
  * Asks for the plan as JSON (thinking off) and reads it, retrying once when the answer holds no
  * readable plan. Resolves null when there is still nothing usable, at once when the model can't
  * be reached (a retry would only fail again), and at once when stopped.
@@ -126,7 +145,8 @@ function conversationText(history: ChatMessage[]): string {
  * Side effect: up to two model calls.
  */
 export async function requestDraft(call: RoleCall, history: ChatMessage[], plan: Plan | null, running = new Set<() => void>()): Promise<PlanDraft | null> {
-  const request = planJsonUserMessage(conversationText(history), plan ? planToDraftJson(plan) : null);
+  const { system, request } = planJsonMessages(call, history, plan);
+  const revising = plan !== null;
   const options = {
     ...call.options,
     reasoningEffort: PLAN_JSON_THINKING,
@@ -135,7 +155,7 @@ export async function requestDraft(call: RoleCall, history: ChatMessage[], plan:
   };
   for (let attempt = 1; attempt <= PLAN_JSON_ATTEMPTS; attempt++) {
     const messages: ChatMessage[] = [
-      { role: "system", content: planJsonSystemPrompt() },
+      { role: "system", content: system },
       { role: "user", content: attempt === 1 ? request : request + RETRY_NUDGE },
     ];
     const stream = streamChat(call.endpoint, call.model, messages, options, () => undefined);
@@ -143,7 +163,7 @@ export async function requestDraft(call: RoleCall, history: ChatMessage[], plan:
     const reply = await stream.done.catch(() => null).finally(() => running.delete(stream.stop));
     if (!reply || reply.finish === "cancelled") return null;
     // A model that thinks anyway may have left the JSON only in its thinking.
-    const draft = parsePlanReply(reply.text) ?? parsePlanReply(reply.reasoning);
+    const draft = parsePlanReply(reply.text, revising) ?? parsePlanReply(reply.reasoning, revising);
     if (draft) return draft;
   }
   return null;
@@ -225,6 +245,8 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
         const onlyThought = reply?.finish === "length" && !words;
         add("m", words || (onlyThought ? LINES.onlyThought : LINES.noAnswer(lastError())), replyId);
         setStreamingId(null);
+        // The server loaded the model for this call, so it can now say how large its context window is.
+        models.recheck(call.endpoint);
         // Without a reply the JSON call would most likely fail too, and the reason was just said.
         if (!words) return setDrafting(false);
 

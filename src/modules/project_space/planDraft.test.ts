@@ -1,6 +1,7 @@
 /** Tests for planDraft.ts: reading the planner's JSON, even when a small model wraps it badly. */
 import { describe, expect, it } from "vitest";
-import { cleanPath, extractJsonObject, parsePlanReply, planSummary, planToDraftJson, splitMarks } from "./planDraft";
+import { extractJsonObject } from "./modelJson";
+import { cleanPath, parsePlanReply, planForRevision, planSummary, splitMarks } from "./planDraft";
 import { mergeDraft } from "./planMerge";
 
 /** A good reply, as the prompt asks for it. */
@@ -58,6 +59,14 @@ describe("reading a plan", () => {
     expect(parsePlanReply("no json here")).toBeNull();
   });
 
+  it("accepts a revision that only renames the plan or removes something, but not as a first plan", () => {
+    expect(parsePlanReply('{"title": "Streaks"}', true)).toMatchObject({ title: "Streaks", milestones: [] });
+    expect(parsePlanReply('{"remove": ["T-4"]}', true)?.remove).toEqual(["T-4"]);
+    expect(parsePlanReply('{"milestones": [{"id": "M-2", "tasks": [{"id": "T-3", "what": "x"}]}]}', true)?.milestones[0].tasks[0].id).toBe("T-3");
+    expect(parsePlanReply('{"title": "Streaks"}')).toBeNull();
+    expect(parsePlanReply("{}", true)).toBeNull();
+  });
+
   it("drops long suggestions, which are sentences, not chips", () => {
     const draft = parsePlanReply('{"milestones": [{"name": "a"}], "suggestions": ["Short one", "' + "x".repeat(80) + '"]}')!;
     expect(draft.suggestions).toEqual(["Short one"]);
@@ -75,21 +84,18 @@ describe("helpers", () => {
     expect(splitMarks("**Dates** and dictionaries")).toEqual({ text: "Dates and dictionaries", marks: ["Dates"] });
   });
 
-  it("writes the current plan back in the model's shape, with marks", () => {
-    const plan = mergeDraft(null, parsePlanReply(GOOD)!, { idea: "habits", rootName: "habit-tracker", now: new Date(0) });
-    const again = parsePlanReply(planToDraftJson(plan))!;
-    expect(again.milestones[0].marks).toEqual(["lists"]);
+  const plan = mergeDraft(null, parsePlanReply(GOOD)!, { idea: "habits", rootName: "habit-tracker", now: new Date(0) });
+
+  it("sums the plan up for the chat, a line per milestone", () => {
     expect(planSummary(plan)).toContain("1. Add and list habits: Functions and lists");
     expect(planSummary(null)).toBeNull();
   });
 
-  it("sends ids and task statuses back, and reads the ids the model copies", () => {
-    const plan = mergeDraft(null, parsePlanReply(GOOD)!, { idea: "habits", rootName: "habit-tracker", now: new Date(0) });
-    const json = JSON.parse(planToDraftJson(plan));
-    expect(json.milestones[0]).toMatchObject({ id: "M-1" });
-    expect(json.milestones[0].tasks[0]).toMatchObject({ id: "T-1", status: "doing" });
-    const again = parsePlanReply(planToDraftJson(plan))!;
-    expect(again.milestones[0].id).toBe("M-1");
-    expect(again.milestones[0].tasks[0].id).toBe("T-1");
+  it("shows the plan to revise as lines with ids, and finished work marked", () => {
+    const [first, second] = plan.milestones;
+    const task = { ...first.tasks[0], status: "done" as const, what: "add keeps the habit." };
+    const text = planForRevision({ ...plan, milestones: [{ ...first, tasks: [task] }, second] }, true);
+    expect(text).toContain("M-1 Add and list habits\n  T-1 (done) Add a habit: add keeps the habit.\nM-2 Check in each day");
+    expect(planForRevision({ ...plan, milestones: [{ ...first, tasks: [task] }] }, false)).not.toContain("keeps the habit");
   });
 });
