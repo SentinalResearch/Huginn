@@ -91,6 +91,9 @@ Roles section's **Test** and the Setup check (after Get models) both use it, and
 
 ## Streaming answers
 
+An answer counts as whole only when the server says so (a finish reason or `[DONE]`). An error sent
+in the middle, or a connection closed too soon, makes the call fail with "The answer stopped early".
+
 Long answers stream: Rust reads the server's event stream and emits `model-stream` events
 (`{ requestId, kind: "reasoning" | "text", text }`). `useStreamedAnswer` collects them, and
 `streamProgress.ts` turns the state into a phase (waiting, thinking, writing, done, stopped,
