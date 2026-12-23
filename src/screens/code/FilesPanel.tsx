@@ -10,10 +10,11 @@
  * Later (tagged M3, M4). The screen passes git markers and the plan in; this file only lays out.
  */
 import { useEffect, useState } from "react";
-import { DirEntry, FileTree, TreeActions, fileBadge } from "../../modules/files";
+import { DirEntry, FileTree, TreeActions } from "../../modules/files";
 import { ChangesLine } from "../../modules/git";
 import type { Plan } from "../../modules/project_space";
 import { FileGroup, milestoneGroups } from "./milestoneGroups";
+import { FileIcon, Icon } from "../../modules/ui_kit";
 
 /** What the Files panel needs. */
 export interface FilesPanelProps {
@@ -63,9 +64,7 @@ export function FilesPanel(props: FilesPanelProps) {
           </button>
         </span>
         <button className="tib addf" title="New file" aria-label="New file" onClick={() => setNewItem({ kind: "file", id: Date.now() })}>
-          <svg viewBox="0 0 16 16" aria-hidden>
-            <path d="M8 3.5v9M3.5 8h9" />
-          </svg>
+          <Icon name="plus" />
         </button>
         {props.branch && <BranchLabel branch={props.branch} ahead={props.ahead ?? 0} />}
       </div>
@@ -89,12 +88,7 @@ export function FilesPanel(props: FilesPanelProps) {
 function BranchLabel({ branch, ahead }: { branch: string; ahead: number }) {
   return (
     <span className="branch" title={ahead ? `On branch ${branch}, ${ahead} commit${ahead === 1 ? "" : "s"} not pushed` : `On branch ${branch}`}>
-      <svg viewBox="0 0 16 16" aria-hidden>
-        <circle cx="5" cy="4" r="1.5" />
-        <circle cx="5" cy="12" r="1.5" />
-        <circle cx="11" cy="6" r="1.5" />
-        <path d="M5 5.5v5M11 7.5c0 2.5-6 2-6 3" />
-      </svg>
+      <Icon name="branch" />
       {branch}
       {ahead > 0 && <span>↑{ahead}</span>}
     </span>
@@ -138,7 +132,7 @@ function MilestoneGroup({ group, absolute, activePath, onOpenFile, statusOf }: M
         return (
           <li key={file.path} className={classes} tabIndex={0} title={file.path} onClick={() => onOpenFile(path, true)}
             onKeyDown={(event) => event.key === "Enter" && onOpenFile(path, true)}>
-            <span className="fi">{fileBadge(name).label}</span>
+            <FileIcon name={name} />
             {file.path}
             {marker ? <em>{marker}</em> : file.tag && <small>{file.tag}</small>}
           </li>

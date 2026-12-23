@@ -1,0 +1,249 @@
+/*
+ * The opencode look, part 4: buttons, fields, switches, tabs, icons and lists. The sizes are
+ * opencode's (packages/ui: button.css, icon-button.css, tabs.css, segmented-control.css): 28 px
+ * controls with a 6 px radius, an edge half a pixel wide, 13 px text at weight 530.
+ */
+
+/* Icons: thin lines (modules/ui_kit/Icon.tsx). */
+svg.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+}
+:is(.ibtn, .tib, .sbar, .qs, .psw, .rg, .branch, .send, .opt) svg.icon,
+.term .tib:first-child svg.icon {
+  fill: none;
+  stroke-width: 1;
+}
+/* Shapes an icon fills by itself (the split view's two halves). */
+svg.icon [fill="currentColor"] {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* Buttons. */
+.btn {
+  height: 28px;
+  padding: 0 11px;
+  gap: 6px;
+  border: 0;
+  border-radius: 6px;
+  font-weight: var(--oc-medium);
+  font-size: 13px;
+  line-height: 20px;
+  background: var(--v2-background-bg-button-neutral);
+  box-shadow: var(--v2-elevation-button-neutral);
+}
+.btn:hover {
+  background-image: linear-gradient(var(--hover), var(--hover));
+}
+.btn:active {
+  transform: none;
+  background-image: linear-gradient(var(--v2-overlay-simple-overlay-pressed), var(--v2-overlay-simple-overlay-pressed));
+}
+.btn.pri {
+  background-color: var(--v2-background-bg-contrast);
+  color: var(--v2-text-text-contrast);
+  box-shadow: var(--v2-elevation-button-contrast);
+}
+.btn.pri:hover {
+  opacity: 1;
+  background-image: linear-gradient(var(--v2-overlay-simple-overlay-contrast-hover), var(--v2-overlay-simple-overlay-contrast-hover));
+}
+.btn.blue {
+  background-color: var(--accent);
+}
+.btn.ghost {
+  background-color: transparent;
+  box-shadow: none;
+}
+.btn.sm,
+.btn.set-sm {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 4px;
+}
+.ibtn,
+.tib {
+  color: var(--v2-icon-icon-base);
+}
+.ibtn.on {
+  background: var(--v2-overlay-simple-overlay-pressed);
+}
+
+/* The round send button becomes opencode's square one. */
+.send,
+.comp2 .send,
+.ideabox .send {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--v2-background-bg-contrast);
+  color: var(--v2-text-text-contrast);
+  box-shadow: var(--v2-elevation-button-contrast);
+}
+
+/* The box you write in. */
+.comp2,
+.ideabox,
+.comp {
+  border: 0;
+  border-radius: 10px;
+  box-shadow: var(--v2-elevation-raised);
+}
+html[data-mode="dark"] :is(.comp2, .ideabox, .comp) {
+  background: var(--v2-background-bg-layer-01);
+}
+.comp2 textarea,
+.ideabox textarea {
+  font-size: 14px;
+  line-height: 21px;
+}
+/* The Mentor's box floats inside its panel like the Plan's, instead of sitting under a line. */
+.mentor .mf {
+  padding: 0 8px 8px;
+}
+.mentor .comp2,
+.mentor .comp2:focus-within {
+  border: 0;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--v2-elevation-raised);
+}
+html[data-mode="dark"] .mentor .comp2 {
+  background: var(--v2-background-bg-layer-01);
+}
+.mentor .comp2 .crow {
+  padding: 4px 8px 8px;
+}
+
+/* Switches. */
+.tog i {
+  background: var(--v2-background-bg-layer-03);
+  box-shadow: var(--v2-elevation-switch-off);
+}
+.tog[aria-pressed="true"] i {
+  box-shadow: var(--v2-elevation-switch-on);
+}
+
+/* One of a few (light or dark, an environment, how files are listed): a segmented control. */
+.envs,
+.tv {
+  padding: 0;
+  border-radius: 6px;
+  background: var(--v2-background-bg-layer-01);
+  box-shadow: 0 0 0 0.5px var(--v2-border-border-base);
+}
+.envs button {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.tv button {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.envs button,
+.tv button {
+  border-radius: 6px;
+  color: var(--sub);
+}
+.envs button.on,
+.tv button.on {
+  background: var(--bg);
+  box-shadow: 0 0 0 0.5px var(--v2-border-border-strong);
+}
+
+/* Fields and selects. WebKit gives selects its own font unless told otherwise. */
+select {
+  font-family: var(--sans);
+}
+.set-sel,
+.envd select,
+.cbox,
+.newt {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: var(--v2-elevation-input);
+}
+.cmsg textarea {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: var(--v2-elevation-input);
+}
+
+/* File tabs and the Terminal's tabs: the current one on grey. */
+.ftabs {
+  height: 40px;
+  padding: 0 6px;
+  border-radius: 10px 10px 0 0;
+}
+.ftabs button,
+.ttabs button {
+  border-radius: 6px;
+  color: var(--sub);
+}
+.ftabs button.on,
+.ttabs button.on,
+.sbar button.on {
+  background: var(--v2-overlay-simple-overlay-pressed);
+}
+.term .th {
+  height: 40px;
+}
+.ttabs button {
+  height: 28px;
+  font-size: 13px;
+}
+
+/* File icons (modules/ui_kit/FileIcon.tsx) in place of the two-letter badge. */
+img.fi {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 0;
+  background: none;
+}
+.fx li.hub img.fi,
+.docs img.fi {
+  width: 16px;
+  height: 16px;
+  border-radius: 0;
+  background: none;
+}
+
+/* The file tree: 28 px rows, the open file on grey. */
+.ftl li {
+  padding: 4px 8px;
+}
+.ftl li.sel {
+  background: var(--v2-overlay-simple-overlay-pressed);
+  font-weight: inherit;
+}
+
+/* Small labels and chips: square corners, not pills. */
+.sugg button,
+.pthread .note,
+.tkst,
+.stcols li em,
+.todo .tag,
+.todo .tag2,
+.st {
+  border-radius: 4px;
+}
+.sugg button {
+  border-color: transparent;
+  background: var(--v2-background-bg-layer-02);
+}
+.sugg button:hover {
+  border-color: transparent;
+  background: var(--v2-background-bg-layer-03);
+}
+.pthread .note {
+  color: var(--sub);
+  background: var(--v2-background-bg-layer-02);
+}
+.pthread .note::before {
+  border-radius: 1px;
+  background: var(--accent);
+}

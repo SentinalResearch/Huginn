@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { HEADER_CODE_SLOT } from "../../shell/Header";
 import type { TestRun } from "../../modules/checks";
 import type { MentorNoteState } from "./useMentorNote";
+import { Icon } from "../../modules/ui_kit";
 
 /** What the header controls show and do. */
 export interface HeaderControlsProps {
@@ -66,9 +67,7 @@ function TestsButton({ tests, testsRunning, onShowTests }: HeaderControlsProps) 
   const title = testsRunning ? "Tests running…" : `Tests: ${tests?.passed ?? 0} passed, ${tests?.failed ?? 0} failed`;
   return (
     <button className="rg tst" id="tst" title={title} onClick={onShowTests}>
-      <svg viewBox="0 0 16 16" aria-hidden>
-        <path d="M6 2.5h4M6.5 2.5v4L3.5 12a1 1 0 0 0 .9 1.5h7.2a1 1 0 0 0 .9-1.5L9.5 6.5v-4" />
-      </svg>
+      <Icon name="flask" />
       {testsRunning ? "…" : `${tests?.passed ?? 0}/${total}`}
       {!testsRunning && (tests?.failed ?? 0) > 0 && <i aria-label="some tests fail" />}
     </button>

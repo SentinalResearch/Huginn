@@ -2,6 +2,9 @@
  * `ui_kit` module: public entry point. Small display pieces shared by several modules.
  * See README.md in this folder.
  */
+export { Icon } from "./Icon";
+export type { IconName } from "./Icon";
+export { FileIcon } from "./FileIcon";
 export { ProgressBar } from "./ProgressBar";
 export type { ProgressBarProps } from "./ProgressBar";
 export { SplitView } from "./SplitView";

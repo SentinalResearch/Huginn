@@ -24,6 +24,7 @@
  * code-screen logic. The milestone segments are drawn here because they come from the plan.
  */
 import { useEffect, useRef } from "react";
+import { Icon } from "../modules/ui_kit";
 
 export type Screen = "start" | "plan" | "code" | "map" | "project" | "close" | "settings" | "setup";
 
@@ -89,9 +90,7 @@ export function Header(props: HeaderProps) {
           {props.projectName ? (
             <button className="psw" title="Switch project" onClick={props.onSwitchProject}>
               <b>{props.projectName}</b>
-              <svg viewBox="0 0 16 16" aria-hidden>
-                <path d="M5 6.5l3 3 3-3" />
-              </svg>
+              <Icon name="chevronDown" />
             </button>
           ) : (
             screen === "settings" && <b>Settings</b>
@@ -126,10 +125,7 @@ export function Header(props: HeaderProps) {
 
       {afterPlanning ? (
         <button className="qs" title="Quick open (⌘P)" onClick={props.onQuickOpen}>
-          <svg viewBox="0 0 16 16" aria-hidden>
-            <circle cx="7" cy="7" r="4.25" />
-            <path d="M10.2 10.2L13 13" />
-          </svg>
+          <Icon name="search" />
           <span>Search files, run a command, ask</span>
           <kbd>⌘P</kbd>
         </button>
@@ -154,12 +150,7 @@ export function Header(props: HeaderProps) {
         <div id={HEADER_CODE_SLOT} style={{ display: "contents" }} />
         {screen !== "settings" && (
           <button className="ibtn" title="Settings (⌘,)" aria-label="Settings" onClick={props.onOpenSettings}>
-            {/* A plain gear: a circle in a ring of eight short teeth. */}
-            <svg viewBox="0 0 16 16" aria-hidden>
-              <circle cx="8" cy="8" r="2.25" />
-              <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05" />
-              <circle cx="8" cy="8" r="4.25" />
-            </svg>
+            <Icon name="settings" />
           </button>
         )}
       </div>

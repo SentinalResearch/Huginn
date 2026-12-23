@@ -14,7 +14,7 @@ import { CSSProperties, useEffect, useMemo, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import type { ModelSettingsHandle, Role } from "../../modules/model_settings";
 import type { StartScreenProps } from "../types";
-import { useConceptArt } from "../../modules/ui_kit";
+import { Icon, useConceptArt } from "../../modules/ui_kit";
 import { NewProjectPanel } from "./NewProjectPanel";
 import { RecentPanel } from "./RecentPanel";
 import "./start.css";
@@ -73,13 +73,13 @@ export function StartScreen({ active, theme, models, recent, onOpenProject, onPr
           </div>
           <div className="pick rise" style={rise(4)}>
             <button className={`opt${choice === "new" ? " on" : ""}`} aria-expanded={choice === "new"} onClick={() => toggle("new")}>
-              <span className="ic"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg></span>
+              <span className="ic"><Icon name="plus" /></span>
               <b>New project</b>
               <span>Start from an idea. We plan it together.</span>
               <kbd>⌘N</kbd>
             </button>
             <button className={`opt${choice === "open" ? " on" : ""}`} aria-expanded={choice === "open"} onClick={() => toggle("open")}>
-              <span className="ic"><svg viewBox="0 0 16 16"><path d="M2.5 4.5h4l1.5 1.5h5.5v6h-11z" /></svg></span>
+              <span className="ic"><Icon name="folder" /></span>
               <b>Existing project</b>
               <span>Continue one, or open a folder.</span>
               <kbd>⌘O</kbd>

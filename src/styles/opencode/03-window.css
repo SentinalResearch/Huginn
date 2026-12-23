@@ -1,0 +1,201 @@
+/*
+ * The opencode look, part 3: the window. A deep, flat background carries the header and the
+ * footer, and each working area is a rounded panel resting on it with an 8 px gap, as in
+ * opencode's Mac app.
+ */
+body {
+  background: var(--desk);
+  font: var(--oc-text) 13px/20px var(--sans);
+  letter-spacing: -0.04px;
+}
+.win {
+  background: var(--desk);
+}
+b,
+strong {
+  font-weight: var(--oc-medium);
+}
+::selection {
+  background: color-mix(in srgb, var(--v2-blue-500) 28%, transparent);
+}
+:focus-visible {
+  outline-color: var(--v2-border-border-focus);
+}
+kbd {
+  font-size: 11px;
+  border: 0;
+  background: var(--v2-background-bg-layer-02);
+}
+
+/* The header lies on the background: no line under it. */
+.hd2 {
+  border-bottom: 0;
+}
+.hd2 .hbrand,
+.where b {
+  font-weight: var(--oc-medium);
+}
+
+/* Plan, Code, Map, Project: opencode's tabs. Plain words, the current one on a grey pill. */
+.hnav {
+  gap: 2px;
+  padding: 0;
+  background: none;
+}
+.hnav a {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--sub);
+}
+.hnav a:hover {
+  background: var(--hover);
+}
+.hnav a.on {
+  background: var(--v2-overlay-simple-overlay-pressed);
+  box-shadow: none;
+}
+/* The names never shrink; the search box gives way instead. In a small window it is only its
+   icon, and the app's name goes. */
+.hl,
+.hd2 .where,
+.hnav,
+.hnav a {
+  flex: none;
+}
+.hd2 {
+  grid-template-columns: auto minmax(120px, 400px) auto;
+  justify-content: space-between;
+}
+.ms {
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  .hd2 {
+    grid-template-columns: auto auto auto;
+  }
+}
+@media (max-width: 900px) {
+  .hbrand,
+  .hd2 .segs {
+    display: none;
+  }
+}
+.qs {
+  border: 0;
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: var(--v2-elevation-input);
+  font-size: 13px;
+}
+.rungrp {
+  border: 0;
+  border-radius: 6px;
+  background: var(--v2-background-bg-button-neutral);
+  box-shadow: var(--v2-elevation-button-neutral);
+}
+
+/* Panels rest on the background. The stage must not clip their shadows. Only the stage's own
+   views are panels: the setup journey has more `.view`s inside it. */
+.stage {
+  margin: 0 var(--oc-gap);
+  overflow: visible;
+}
+.stage > .view {
+  bottom: var(--oc-gap);
+  background: var(--bg);
+  border-radius: 10px;
+  box-shadow: var(--v2-elevation-raised);
+}
+
+/* Plan: the conversation and the plan are two panels. */
+.stage > #v-plan {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+}
+.plan2 {
+  gap: var(--oc-gap);
+}
+.pchat,
+.pcanvas,
+html[data-mode="dark"] .pcanvas {
+  border: 0;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--v2-elevation-raised);
+}
+
+/* Code: the editor, Files, the Terminal and the Mentor are panels. screens/code/usePanels.ts sets
+   how much room each side takes (--lw, --rw, --bw); the gap comes out of the panel's own size. */
+#v-code {
+  bottom: calc(var(--bw) + 28px);
+}
+#v-code .code {
+  padding-top: 0;
+}
+.sheet {
+  border: 0;
+  box-shadow: var(--v2-elevation-floating);
+}
+.sheet.ftree,
+.sheet.mentor,
+.sheet.term {
+  border: 0;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--v2-elevation-raised);
+}
+.sheet.ftree {
+  width: calc(240px - var(--oc-gap));
+}
+.sheet.mentor {
+  width: calc(400px - var(--oc-gap));
+}
+.sheet.term {
+  height: calc(var(--term-h, 208px) - var(--oc-gap));
+}
+.sbar {
+  border-top: 0;
+  background: none;
+}
+
+/* Things called up over the work: dialogs, menus and lists. The shade covers the whole window,
+   header and side panels included, so it and the dialogs go above the header (z-index 30). */
+.scrim {
+  position: fixed;
+  z-index: 31;
+  background: var(--v2-alpha-dark-24);
+}
+html[data-mode="dark"] .scrim {
+  background: var(--v2-overlay-simple-overlay-scrim);
+}
+.sheet.commit,
+.sheet.ticket,
+.sheet.files {
+  z-index: 32;
+}
+.sheet.commit,
+.sheet.ticket,
+.files {
+  border-radius: 12px;
+  box-shadow: var(--v2-elevation-overlay);
+}
+html[data-mode="dark"] :is(.sheet.commit, .sheet.ticket, .files, .tmenu, .ftabs-list) {
+  background: var(--v2-background-bg-layer-01);
+}
+.tmenu,
+.ftabs-list {
+  border: 0;
+  border-radius: 8px;
+  box-shadow: var(--v2-elevation-floating);
+}
+.tmenu li {
+  border-radius: 4px;
+}
+.tmenu li:hover {
+  background: var(--hover);
+  color: var(--ink);
+}

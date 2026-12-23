@@ -16,6 +16,7 @@ import type { Plan } from "../../modules/project_space";
 import { findTask } from "./planEdit";
 import { AddedLines, FLOW_STAGES, STATUS_LABEL, connectedTasks, doneWhenLines, fileLines, flowClasses, stepLines, stepsAfterClick } from "./ticket";
 import { TicketSide } from "./TicketSide";
+import { Icon } from "../../modules/ui_kit";
 
 /** The id of the window element the sheet is drawn into (App.tsx renders `<div id="win">`). */
 const WINDOW_ID = "win";
@@ -75,7 +76,7 @@ function TicketBody({ taskId, plan, tests, added, onClose, onSteps, onAsk, onOpe
         <span className="tkst">{STATUS_LABEL[task.status]}</span>
         <span className="muted">{milestone.name} · M{milestoneIndex + 1}</span>
         <button className="tib" onClick={onClose} aria-label="Close">
-          <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>
+          <Icon name="close" />
         </button>
       </div>
       <ol className="flow">

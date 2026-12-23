@@ -14,7 +14,7 @@
 import { PointerEvent, useState } from "react";
 import { CodeEditor, EditorGroup, EditorTabs } from "../../modules/editor";
 import type { EditorSettings } from "../../modules/editor";
-import { PaneDropTarget, SplitView, trackPaneDrag } from "../../modules/ui_kit";
+import { Icon, PaneDropTarget, SplitView, trackPaneDrag } from "../../modules/ui_kit";
 import type { OpenFilesHandle } from "./useOpenFiles";
 import type { MentorNoteState } from "./useMentorNote";
 import type { NavigationHandle } from "./useNavigation";
@@ -142,10 +142,10 @@ function GroupActions({ navigation, files, group }: CodeAreaProps & { group: Edi
   return (
     <>
       <button className="tib" title="Back (⌃-)" aria-label="Back" disabled={!navigation.canGoBack} onClick={() => navigation.goBack()}>
-        <svg viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5" /></svg>
+        <Icon name="arrowLeft" />
       </button>
       <button className="tib" title="Forward (⌃⇧-)" aria-label="Forward" disabled={!navigation.canGoForward} onClick={() => navigation.goForward()}>
-        <svg viewBox="0 0 16 16"><path d="M6 3.5l4.5 4.5L6 12.5" /></svg>
+        <Icon name="arrowRight" />
       </button>
       <button
         className="tib"
@@ -156,7 +156,7 @@ function GroupActions({ navigation, files, group }: CodeAreaProps & { group: Edi
           files.splitGroup(event.altKey ? "bottom" : "right");
         }}
       >
-        <svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5" /><path d="M8 3v10" /></svg>
+        <Icon name="split" />
       </button>
     </>
   );

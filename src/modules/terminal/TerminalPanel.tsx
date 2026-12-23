@@ -62,32 +62,30 @@ function readNewestLines(terminal: Terminal): string[] {
 }
 
 /**
- * The mockup's design tokens (src/styles/design/01-tokens.css) as xterm.js colours. xterm.js
- * draws on a canvas and cannot read CSS variables, so the values are copied here: keep them in
- * step with the tokens. Background is --surface (the panel), text and cursor --ink, and the
- * ANSI colours map to --err, --ok, --warn and --accent-fg so `pytest` output uses the design's
- * red and green. "white" maps to --sub in light mode, or it would vanish on the white panel.
- * The scrollbar uses --line2 (and --faint while hovered or dragged), like the app's other quiet
- * scrollbars, instead of xterm.js's default grey slab.
+ * The opencode look's colours (src/styles/opencode/) as xterm.js colours. xterm.js draws on a
+ * canvas and cannot read CSS variables, so the values are copied here: keep them in step with
+ * 02-tokens.css. Background is --surface (the panel), text and cursor --ink, and the ANSI colours
+ * come from opencode's ramps (800 in light, 400 or 500 in dark), so `pytest` output uses the app's
+ * own red and green. "white" maps to --sub in light mode, or it would vanish on the white panel.
  */
 const THEMES = {
   light: {
-    background: "#fdfcfa", foreground: "#1c1b19", cursor: "#1c1b19", cursorAccent: "#fdfcfa",
-    selectionBackground: "rgba(42,68,224,.16)",
-    black: "#1c1b19", red: "#c0352b", green: "#2f7d4f", yellow: "#a5600f", blue: "#2a44e0",
-    magenta: "#8a4fb0", cyan: "#1f7a8c", white: "#5e5d58",
-    brightBlack: "#8d8c86", brightRed: "#c0352b", brightGreen: "#2f7d4f", brightYellow: "#a5600f",
-    brightBlue: "#2a44e0", brightMagenta: "#8a4fb0", brightCyan: "#1f7a8c", brightWhite: "#1c1b19",
-    scrollbarSliderBackground: "#d6d5cf", scrollbarSliderHoverBackground: "#b9b8b2", scrollbarSliderActiveBackground: "#b9b8b2",
+    background: "#ffffff", foreground: "#161616", cursor: "#161616", cursorAccent: "#ffffff",
+    selectionBackground: "rgba(118,152,253,.28)",
+    black: "#161616", red: "#b82d35", green: "#198b43", yellow: "#ac8833", blue: "#3250df",
+    magenta: "#c83d8b", cyan: "#007d9b", white: "#5c5c5c",
+    brightBlack: "#808080", brightRed: "#d92e3c", brightGreen: "#2eaf5a", brightYellow: "#cb9f34",
+    brightBlue: "#3b5cf6", brightMagenta: "#e4429e", brightCyan: "#0096b8", brightWhite: "#161616",
+    scrollbarSliderBackground: "#dbdbdb", scrollbarSliderHoverBackground: "#aeaeae", scrollbarSliderActiveBackground: "#aeaeae",
   },
   dark: {
-    background: "#1e1e1c", foreground: "#ecebe6", cursor: "#ecebe6", cursorAccent: "#1e1e1c",
-    selectionBackground: "rgba(61,90,254,.3)",
-    black: "#4a4945", red: "#ff7a6e", green: "#6cc48f", yellow: "#e0a458", blue: "#8c9eff",
-    magenta: "#c99ee8", cyan: "#7fc8d6", white: "#ecebe6",
-    brightBlack: "#77766f", brightRed: "#ff7a6e", brightGreen: "#6cc48f", brightYellow: "#e0a458",
-    brightBlue: "#8c9eff", brightMagenta: "#c99ee8", brightCyan: "#7fc8d6", brightWhite: "#ffffff",
-    scrollbarSliderBackground: "#3a3a36", scrollbarSliderHoverBackground: "#4a4945", scrollbarSliderActiveBackground: "#4a4945",
+    background: "#161616", foreground: "#fafafa", cursor: "#fafafa", cursorAccent: "#161616",
+    selectionBackground: "rgba(118,152,253,.28)",
+    black: "#3a3a3a", red: "#f17471", green: "#6bd586", yellow: "#f2cf76", blue: "#7698fd",
+    magenta: "#f799c6", cyan: "#65d9eb", white: "#fafafa",
+    brightBlack: "#808080", brightRed: "#f29b96", brightGreen: "#96e3a6", brightYellow: "#f3da9b",
+    brightBlue: "#a2bcff", brightMagenta: "#fabcd8", brightCyan: "#a3e4ef", brightWhite: "#ffffff",
+    scrollbarSliderBackground: "#3a3a3a", scrollbarSliderHoverBackground: "#5c5c5c", scrollbarSliderActiveBackground: "#5c5c5c",
   },
 };
 

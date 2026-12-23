@@ -18,11 +18,12 @@
  */
 import { KeyboardEvent, MouseEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { DirEntry, listDir } from "./api";
-import { fileBadge, isHiddenName, isIgnoredFolder } from "./paths";
+import { isHiddenName, isIgnoredFolder } from "./paths";
 import { NameField } from "./NameField";
 import { TreeMenu } from "./TreeMenu";
 import { Editing, MenuAt, TreeActions, TreeContext, TreeState, useTree } from "./treeState";
 import "./files.css";
+import { FileIcon } from "../ui_kit";
 
 /** What the tree needs from its parent. */
 export interface FileTreeProps {
@@ -194,7 +195,7 @@ function TreeItem(props: LevelProps & { entry: DirEntry }) {
   const classes = [gitClass(marker), later ? "later" : "", entry.path === props.activePath ? "sel" : ""].filter(Boolean).join(" ");
   return (
     <li className={classes} style={indent} role="treeitem" tabIndex={0} title={entry.path} onClick={activate} onKeyDown={onKeyDown} onContextMenu={onContextMenu}>
-      <span className="fi">{fileBadge(entry.name).label}</span>
+      <FileIcon name={entry.name} />
       {entry.name}
       {marker ? <em>{marker}</em> : later && <small>{later}</small>}
     </li>

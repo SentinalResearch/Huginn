@@ -17,7 +17,7 @@
  * The Code screen places it and owns whether it is open and how tall it is.
  */
 import { PointerEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { PaneDropTarget, SplitView, trackPaneDrag } from "../ui_kit";
+import { Icon, PaneDropTarget, SplitView, trackPaneDrag } from "../ui_kit";
 import type { ChecksState } from "../checks";
 import type { ModelSettingsHandle } from "../model_settings";
 import { shellName } from "./api";
@@ -132,7 +132,7 @@ export function TerminalSheet(props: TerminalSheetProps) {
             <svg viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" /></svg>
           </button>
           <button className="tib" title="Run tests (⌘U)" aria-label="Run tests" disabled={checks.running} onClick={runTests}>
-            <svg viewBox="0 0 16 16"><path d="M6 2.5h4M7 2.5v4l-3.5 6a1 1 0 0 0 .9 1.5h7.2a1 1 0 0 0 .9-1.5L9 6.5v-4" /></svg>
+            <Icon name="flask" />
           </button>
           <button
             className="tib"
@@ -143,7 +143,7 @@ export function TerminalSheet(props: TerminalSheetProps) {
               shells.addShell(event.altKey ? "bottom" : "right");
             }}
           >
-            <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9" /></svg>
+            <Icon name="plus" />
           </button>
           <button
             className="tib"
@@ -151,11 +151,11 @@ export function TerminalSheet(props: TerminalSheetProps) {
             aria-label="Clear"
             onClick={() => setClears((now) => ({ ...now, [shells.state.focusedId]: (now[shells.state.focusedId] ?? 0) + 1 }))}
           >
-            <svg viewBox="0 0 16 16"><path d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8h5l.5-8" /></svg>
+            <Icon name="trash" />
           </button>
           <i className="tsep" />
           <button className="tib" id="tClose" title="Close (⌘`)" aria-label="Close terminal" onClick={onClose}>
-            <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>
+            <Icon name="close" />
           </button>
         </div>
       </div>

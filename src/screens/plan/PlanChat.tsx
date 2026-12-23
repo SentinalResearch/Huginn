@@ -9,6 +9,7 @@ import { KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { ProjectMode } from "../../modules/project_space";
 import type { ThreadItem } from "./usePlanner";
 import { paragraphs, starSegments } from "./text";
+import { Icon } from "../../modules/ui_kit";
 
 /** Props for PlanChat. */
 export interface PlanChatProps {
@@ -163,9 +164,7 @@ export function PlanChat(props: PlanChatProps) {
               <i></i>Starter files
             </button>
             <button className="send" aria-label="Send" onClick={send} disabled={busy || !draft.trim()}>
-              <svg viewBox="0 0 16 16">
-                <path d="M8 13V3M4 7l4-4 4 4" />
-              </svg>
+              <Icon name="arrowUp" />
             </button>
           </div>
         </div>

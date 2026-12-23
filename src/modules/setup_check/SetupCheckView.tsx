@@ -9,7 +9,7 @@
  * happens is in useJourney.ts; this file only lays the pieces out. Used by App.tsx.
  */
 import { useCallback, useState } from "react";
-import { useConceptArt } from "../ui_kit";
+import { FileIcon, useConceptArt } from "../ui_kit";
 import type { ModelSettingsHandle } from "../model_settings";
 import { ArrivalView } from "./ArrivalView";
 import { CodePanel } from "./CodePanel";
@@ -69,7 +69,7 @@ function CodeSide({ journey, onDone }: { journey: Journey; onDone: () => void })
   return (
     <div className={`scode${journey.sheet ? " termon" : ""}`}>
       <div className="ftabs">
-        <button className="on" tabIndex={-1}><span className="fi">py</span>setup.py{!journey.finished && <i className="mod" />}</button>
+        <button className="on" tabIndex={-1}><FileIcon name="setup.py" />setup.py{!journey.finished && <i className="mod" />}</button>
         <span className="crumbs">Setup › setup.py › <b>{journey.finished ? "done" : stop.name.toLowerCase()}</b></span>
       </div>
       <CodePanel journey={journey} />

@@ -1,0 +1,129 @@
+/*
+ * The opencode look, part 5: titles and text on each page. The design's titles are a large
+ * serif; opencode's are small, medium-weight sans, so the pages are calmer and hold more.
+ */
+.start h1,
+.hello h1,
+.proj h1,
+.close h1,
+.pjc h1,
+.phead h2,
+.setp > h1,
+.setupj .jhello h1 {
+  font: var(--oc-medium) 24px/32px var(--sans);
+  letter-spacing: -0.02em;
+}
+.hello .lead,
+.start .lead,
+.proj .lead,
+.pjc .lead,
+.setp > .lead,
+.close .lead,
+.setupj .jhello .lead {
+  font-size: 14px;
+  line-height: 22px;
+}
+.mhead .lk2,
+.set-title,
+.cs-empty h1 {
+  font: var(--oc-medium) 17px/24px var(--sans);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.corner .opt b,
+.setupj .jcorner .opt b,
+.tact,
+.pstart,
+.next {
+  font: var(--oc-medium) 15px/24px var(--sans);
+  letter-spacing: -0.01em;
+}
+.spine b,
+.nexts b {
+  font: var(--oc-medium) 14px/20px var(--sans);
+  letter-spacing: 0;
+}
+.learned b,
+.clstats b {
+  font: var(--oc-medium) 24px/32px var(--sans);
+}
+
+/* Conversations: 14 px, as opencode's replies. */
+.m,
+.pthread .m,
+.mentor .m,
+.pthread .u,
+.mentor .u.you {
+  font-size: 14px;
+  line-height: 22px;
+}
+.u,
+.pthread .u,
+.mentor .u.you {
+  border-radius: 10px;
+}
+.mentor .u.you .ref {
+  border: 0;
+  background: var(--v2-background-bg-layer-03);
+}
+/* A code block: a hairline box, as in opencode's replies. */
+.mentor .m pre.md-code,
+.udiff,
+.set-code {
+  border-radius: 6px;
+  background: var(--v2-background-bg-layer-01);
+  box-shadow: 0 0 0 0.5px var(--v2-border-border-base);
+}
+/* Lines taken out and put in, in a diff. */
+.udiff .d {
+  text-decoration: none;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--err) 10%, transparent);
+}
+.udiff .a {
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+
+/* Cards. */
+.card,
+.pjbrief,
+.pjneed .need li,
+.docs li,
+.nexts a,
+.mcanvas,
+.blk {
+  border: 0;
+  border-radius: 10px;
+  background: var(--v2-background-bg-layer-01);
+  box-shadow: 0 0 0 0.5px var(--v2-border-border-base);
+}
+.mnode {
+  border-radius: 6px;
+}
+.road .cur {
+  border-radius: 6px;
+}
+
+/* Settings: a list on the left with the chosen section on grey. */
+.set-nav > button b,
+.setrow b {
+  font-size: 13px;
+  font-weight: var(--oc-medium);
+}
+.set-nav > button.on {
+  background: var(--v2-overlay-simple-overlay-pressed);
+}
+
+/* The setup journey's "On to checks" button: opencode's shape instead of a pill. */
+.setupj .scode > .gnext {
+  padding: 6px 10px 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 14px;
+  box-shadow: var(--v2-elevation-floating);
+}
+/* Drawings behind these pages stop at the panel's rounded corners. */
+#v-setup,
+#v-start {
+  overflow: hidden;
+}

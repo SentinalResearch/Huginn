@@ -9,6 +9,7 @@
  * screen passes everything in.
  */
 import type { ProjectMode } from "../../modules/project_space";
+import { Icon } from "../../modules/ui_kit";
 
 /** What the footer shows. */
 export interface StatusFooterProps {
@@ -39,15 +40,11 @@ export function StatusFooter(props: StatusFooterProps) {
   return (
     <footer className={`sbar${props.active ? " on" : ""}`} id="sbar" aria-hidden={!props.active}>
       <button id="tFiles" className={props.filesOpen ? "on" : ""} title="Files (⌘B)" aria-pressed={props.filesOpen} onClick={props.onToggleFiles}>
-        <svg viewBox="0 0 16 16" aria-hidden>
-          <path d="M2.5 4.5h4l1.5 1.5h5.5v6h-11z" />
-        </svg>
+        <Icon name="folder" />
         Files
       </button>
       <button id="tTerm" className={props.terminalOpen ? "on" : ""} title="Terminal (⌘`)" aria-pressed={props.terminalOpen} onClick={props.onToggleTerminal}>
-        <svg viewBox="0 0 16 16" aria-hidden>
-          <path d="M3.5 5l3 3-3 3M8.5 11.5h4" />
-        </svg>
+        <Icon name="terminal" />
         Terminal
         {props.failed > 0 && <span className="bad">{props.failed} failed</span>}
       </button>

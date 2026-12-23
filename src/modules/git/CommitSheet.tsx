@@ -16,6 +16,7 @@ import { commitSummary, diffLines, failingTestsWarning, filesLabel } from "./cha
 import { DraftState, useCommitDraft } from "./useCommitDraft";
 import { announceGitChanged, useChanges } from "./useChanges";
 import "./commitSheet.css";
+import { Icon } from "../ui_kit";
 
 /** What the changes line needs. */
 export interface ChangesLineProps {
@@ -109,7 +110,7 @@ export function CommitSheet({ root, open, onClose, models, checks, onCommitted }
           {branch ? <b>Commit to <span className="mono">{branch}</span></b> : <b>First commit</b>}
           <span className="muted">{commitSummary(ticked)}</span>
           <button className="tib" id="cClose" aria-label="Close" onClick={onClose}>
-            <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>
+            <Icon name="close" />
           </button>
         </div>
         <div className="cbody">

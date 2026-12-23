@@ -18,8 +18,8 @@
  * the far right, after the crumbs.
  */
 import { PointerEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { fileBadge } from "../files";
 import { OpenFile, isDirty } from "./openFiles";
+import { FileIcon } from "../ui_kit";
 
 /** The crumbs at the right end: project › file › function. */
 export interface TabCrumbs {
@@ -133,7 +133,7 @@ function Tab(props: {
       onPointerDown={(event) => props.onPointerDown?.(file.path, event)}
       onAuxClick={(event) => event.button === MIDDLE_BUTTON && props.onClose(file.path)}
     >
-      <span className="fi">{fileBadge(name).label}</span>
+      <FileIcon name={name} />
       {name}
       {isDirty(file) && <i className="mod" aria-label="unsaved changes" />}
       {failures > 0 && (
@@ -186,7 +186,7 @@ function AllFilesList(props: {
         const name = nameOf(file.path);
         return (
           <li key={file.path} className={file.path === props.activePath ? "sel" : ""} role="option" aria-selected={file.path === props.activePath} onClick={() => props.onSelect(file.path)} title={file.path}>
-            <span className="fi">{fileBadge(name).label}</span>
+            <FileIcon name={name} />
             <span className="nm">{name}</span>
             {isDirty(file) && <i className="mod" aria-label="unsaved changes" />}
             <b

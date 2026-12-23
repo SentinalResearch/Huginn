@@ -12,6 +12,7 @@ import { describeProgress, isActive, progressOf } from "./streamProgress";
 import type { ModelSettingsHandle } from "./useModelSettings";
 import { useStreamedAnswer } from "./useStreamedAnswer";
 import { ROLE_INFO, Segmented, SetProgress, THINKING_LABEL } from "./viewParts";
+import { Icon } from "../ui_kit";
 
 /** Tokens a Completions try may use. */
 const CODE_TRY_TOKENS = 200;
@@ -56,7 +57,7 @@ export function TrySection({ handle }: TrySectionProps) {
           <span className="set-callnote">{call ? `${call.model} · thinking ${THINKING_LABEL[call.choice.thinking].toLowerCase()}` : "No model chosen for this role"}</span>
           {active && <button className="btn ghost set-sm" onClick={answer.stop}>Stop</button>}
           <button className="send" disabled={!call || active} onClick={send} aria-label="Send">
-            <svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4" /></svg>
+            <Icon name="arrowUp" />
           </button>
         </div>
       </div>
