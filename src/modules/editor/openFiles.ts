@@ -30,6 +30,11 @@ export type OpenFilesAction =
   | { type: "selected"; path: string }
   | { type: "edited"; path: string; text: string }
   | { type: "saved"; path: string; text: string }
+  // The file changed on disk and the tab takes the new text (no unsaved edits were lost).
+  | { type: "reloaded"; path: string; text: string }
+  // The file changed on disk but the person kept their edits: only the disk copy is recorded,
+  // so the tab stays dirty and the next save knows it is replacing this newer text on purpose.
+  | { type: "diskChanged"; path: string; text: string }
   | { type: "closed"; path: string }
   | { type: "closedAll" };
 
@@ -44,6 +49,23 @@ export function isDirty(file: OpenFile): boolean {
 /** The file showing in the editor, or undefined when none is open. */
 export function activeFile(state: OpenFilesState): OpenFile | undefined {
   return state.files.find((f) => f.path === state.activePath);
+}
+
+/**
+ * What to do with an open tab now that its file on disk holds `diskText`:
+ * - "same": nothing changed that matters (the disk has the text the tab already knows);
+ * - "reload": take the disk text, nothing is lost (the tab has no unsaved edits, or its edits
+ *   are exactly what is now on disk);
+ * - "conflict": the tab has unsaved edits and the disk has different, newer text. Only the
+ *   person can choose which to keep, so the caller asks.
+ */
+export type DiskChange = "same" | "reload" | "conflict";
+
+/** Decides the `DiskChange` for `file` given the text now on disk. Pure. */
+export function diskChangeFor(file: OpenFile, diskText: string): DiskChange {
+  if (diskText === file.savedText) return "same";
+  if (!isDirty(file) || diskText === file.text) return "reload";
+  return "conflict";
 }
 
 /** Returns the new tab state after `action`. Never changes `state` itself. */
@@ -63,6 +85,10 @@ export function openFilesReducer(state: OpenFilesState, action: OpenFilesAction)
       return { ...state, files: updateFile(state.files, action.path, { text: action.text }) };
     case "saved":
       // Record exactly the text that was written, which may be older than what is now typed.
+      return { ...state, files: updateFile(state.files, action.path, { savedText: action.text }) };
+    case "reloaded":
+      return { ...state, files: updateFile(state.files, action.path, { text: action.text, savedText: action.text }) };
+    case "diskChanged":
       return { ...state, files: updateFile(state.files, action.path, { savedText: action.text }) };
     case "closed":
       return closeFile(state, action.path);

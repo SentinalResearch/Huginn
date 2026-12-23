@@ -9,5 +9,7 @@
 node_modules/
 dist/
 src-tauri/target/
+# The bundled Ruff (a Tauri sidecar): fetched by `npm run fetch-ruff`, too big for git
+src-tauri/binaries/
 # Schemas Tauri generates at build time
 src-tauri/gen/

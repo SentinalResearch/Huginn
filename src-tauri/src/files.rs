@@ -1,4 +1,5 @@
-//! `files` module, Rust half: list a folder, read a file, save a file.
+//! `files` module, Rust half: list a folder, read a file, save a file. `manage.rs` adds create,
+//! rename and trash; `watch.rs` tells the UI when files in the open project change on disk.
 //!
 //! Used by the UI's file tree and editor through the commands below.
 //! Full module docs (both halves): src/modules/files/README.md.
@@ -9,6 +10,7 @@
 use serde::Serialize;
 
 pub mod manage;
+pub mod watch;
 use std::fs;
 use std::io::Write;
 use std::path::Path;

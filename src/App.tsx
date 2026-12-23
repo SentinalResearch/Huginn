@@ -14,14 +14,17 @@
  * Code screen (a commit, a failing test, the Mentor), it calls `openInCode`, and App hands the
  * request to the Code screen (CodeRequest in screens/types.ts).
  *
- * Global keys: ⌘M Code ⇄ Project, ⌘N new project, ⌘O open project, ⌘P quick open. ⌘, (settings)
+ * The Setup check (modules/setup_check) shows on the first launch and from Settings.
+ *
+ * Global keys: ⌘M Code ⇄ Project, ⌘N new project, ⌘O open project, ⌘P quick open, ⌘= ⌘- ⌘0
+ * zoom (shell/useZoom.ts). ⌘, (settings)
  * is the Mac menu's Huginn ▸ Settings… item, which sends the "open-settings" event.
  * Code-screen keys (⌘B, ⌘`, ⌘J, ⌘R, ⌘U) belong to the code screen.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { message } from "@tauri-apps/plugin-dialog";
-import { monaco } from "./modules/editor";
+import { EditorSettingsSection, monaco, useEditorSettings } from "./modules/editor";
 import { chat, completeCode, ModelsView, useModelSettings } from "./modules/model_settings";
 import { effectiveLevel, registerGhostText } from "./modules/ghost_text";
 import {
@@ -30,6 +33,7 @@ import {
   PlanUnreadableError,
   applyPlanChange,
   currentMilestoneIndex,
+  isLearning,
   loadPlan,
   milestoneProgress,
   savePlan,
@@ -38,10 +42,13 @@ import {
 import { useChecks } from "./modules/checks";
 import { gitEnsureRepo } from "./modules/git";
 import { flushStateSaves, useSaveBeforeQuit, useWorkSession } from "./modules/sessions";
-import { Header, Screen } from "./shell/Header";
+import { HEADER_CENTER_SLOT, HEADER_CODE_SLOT, Header, Screen } from "./shell/Header";
 import { AppearanceSection } from "./shell/AppearanceSection";
+import { SettingsPage } from "./shell/SettingsPage";
 import { useAppearance } from "./shell/useAppearance";
 import { useFullscreen } from "./shell/useFullscreen";
+import { useZoom } from "./shell/useZoom";
+import { ShortcutsSection, isRecordingShortcut, useShortcuts } from "./modules/keyboard";
 import { RecentProject, addRecent, loadRecent, saveRecent } from "./shell/recentProjects";
 import { StartScreen } from "./screens/start";
 import { PlanScreen } from "./screens/plan";
@@ -50,12 +57,16 @@ import { ProjectScreen } from "./screens/project";
 import { CloseScreen } from "./screens/close";
 import { MapScreen } from "./screens/map";
 import { rememberSuggestion } from "./modules/code_map";
+import { SetupCheckSection, SetupCheckView, isFirstLaunch, markSetupSeen } from "./modules/setup_check";
 import type { CodeRequest, Project, ScreenProps } from "./screens/types";
 
 /** Token limit for a line of code from ghost text. */
 const COMPLETION_TOKENS = 64;
 /** Options for ghost-text hints: one short line, never any thinking (it must be quick). */
 const HINT_OPTIONS = { maxTokens: 60, temperature: 0.2, reasoningEffort: "none" };
+
+/** Where the Setup check draws its part of the header. */
+const SETUP_HEADER_SLOTS = { center: HEADER_CENTER_SLOT, right: HEADER_CODE_SLOT };
 
 /** The folder name at the end of a path. */
 function folderName(path: string): string {
@@ -89,7 +100,15 @@ export default function App() {
   // No room for the window buttons in full screen, where macOS hides them.
   useFullscreen();
   const models = useModelSettings();
-  const [screen, setScreen] = useState<Screen>("start");
+  // Font size, tab size, word wrap, zoom and format on save, shared by Settings and the Code screen.
+  const editorSettings = useEditorSettings();
+  const updateEditorSettings = editorSettings.update;
+  const setZoom = useCallback((zoom: number) => updateEditorSettings({ zoom }), [updateEditorSettings]);
+  useZoom(editorSettings.settings.zoom, setZoom);
+  // The Code screen's shortcut keys, changed on Settings ▸ Keyboard shortcuts.
+  const shortcuts = useShortcuts();
+  // The very first launch opens the Setup check; after that the app starts on Start.
+  const [screen, setScreen] = useState<Screen>(() => (isFirstLaunch(localStorage) ? "setup" : "start"));
   // Where Settings returns to when closed.
   const [beforeSettings, setBeforeSettings] = useState<Screen>("start");
   const [project, setProject] = useState<Project | null>(null);
@@ -119,8 +138,8 @@ export default function App() {
       return choice;
     };
     const registration = registerGhostText(monaco, {
-      // Learning mode (on the plan) turns "Full line" into "Hint": the person writes the code.
-      getLevel: () => effectiveLevel(modelsRef.current.settings.helpLevel, !!planRef.current?.learningMode),
+      // Learn mode (on the plan) turns "Full line" into "Hint": the person writes the code.
+      getLevel: () => effectiveLevel(modelsRef.current.settings.helpLevel, isLearning(planRef.current)),
       complete: async (prefix, suffix) => {
         const { endpoint, model } = completions();
         return (await completeCode(endpoint, model, prefix, suffix, COMPLETION_TOKENS)).text;
@@ -141,7 +160,9 @@ export default function App() {
   /** Shows a screen. Settings remembers where to come back to. */
   const navigate = useCallback(
     (next: Screen) => {
-      if (next === "settings" && screen !== "settings") setBeforeSettings(screen);
+      // Settings and the Setup check both return where they were opened from.
+      const isPage = (name: Screen) => name === "settings" || name === "setup";
+      if (isPage(next) && !isPage(screen)) setBeforeSettings(screen);
       setScreen(next);
     },
     [screen],
@@ -212,7 +233,8 @@ export default function App() {
   // Global keys. Capture phase, so they work even while Monaco has the keyboard.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey)) return;
+      // Settings is recording a new shortcut: the key is for it, not for us.
+      if (!(event.metaKey || event.ctrlKey) || isRecordingShortcut()) return;
       const key = event.key.toLowerCase();
       const handled = (() => {
         if (key === "m" && project) return navigate(screen === "project" ? "code" : "project"), true;
@@ -276,7 +298,7 @@ export default function App() {
           onProjectCreated={(root) => openProject(root, "plan")}
         />
         <PlanScreen {...shared} active={screen === "plan"} />
-        <CodeScreen {...shared} active={screen === "code"} quickOpenSignal={quickOpenSignal} codeRequest={codeRequest} />
+        <CodeScreen {...shared} active={screen === "code"} quickOpenSignal={quickOpenSignal} codeRequest={codeRequest} editorSettings={editorSettings.settings} shortcuts={shortcuts.bindings} />
         <MapScreen {...shared} active={screen === "map"} />
         <ProjectScreen {...shared} active={screen === "project"} />
         <CloseScreen
@@ -289,10 +311,33 @@ export default function App() {
             navigate("start");
           }}
         />
+        {screen === "setup" && (
+          <section className="view on" id="v-setup">
+            <SetupCheckView
+              projectRoot={project?.root ?? null}
+              models={models}
+              active
+              theme={theme}
+              headerSlots={SETUP_HEADER_SLOTS}
+              onDone={() => {
+                markSetupSeen(localStorage);
+                navigate(beforeSettings);
+              }}
+            />
+          </section>
+        )}
         {screen === "settings" && (
           <section className="view on" id="v-settings">
-            <AppearanceSection mode={mode} onMode={setMode} />
-            <ModelsView handle={models} onDone={() => navigate(beforeSettings)} />
+            <SettingsPage
+              onDone={() => navigate(beforeSettings)}
+              parts={[
+                { id: "appearance", label: "Appearance", about: "Light, dark or automatic", content: <AppearanceSection mode={mode} onMode={setMode} /> },
+                { id: "editor", label: "Editor", about: "Font, tabs, wrap, zoom", content: <EditorSettingsSection handle={editorSettings} /> },
+                { id: "keys", label: "Keyboard shortcuts", about: "See and change the keys", content: <ShortcutsSection handle={shortcuts} /> },
+                { id: "models", label: "Models", about: "Servers, roles, ghost text", content: <ModelsView handle={models} /> },
+                { id: "setup", label: "Setup check", about: "Python, tools and models", content: <SetupCheckSection onOpen={() => navigate("setup")} /> },
+              ]}
+            />
           </section>
         )}
       </main>

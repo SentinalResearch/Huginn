@@ -120,6 +120,14 @@ const PROMPT_GIVE_UP_MS = 3000;
 /** Below this height (in pixels) the panel is collapsed, and we must not shrink the shell to 0 rows. */
 const MIN_FIT_HEIGHT = 30;
 
+/** Below this width (in pixels) a shell squeezed beside others is not re-fitted, for the same reason. */
+const MIN_FIT_WIDTH = 60;
+
+/** True when the shell's box is too small to fit rows and columns into (collapsed or squeezed). */
+function tooSmallToFit(container: HTMLElement): boolean {
+  return container.clientHeight < MIN_FIT_HEIGHT || container.clientWidth < MIN_FIT_WIDTH;
+}
+
 /** One terminal with a live shell. */
 export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal, onReader }: TerminalPanelProps) {
   const onReaderRef = useRef(onReader);
@@ -171,7 +179,7 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal, 
     document.fonts?.load(`${FONT_SIZE}px 'JetBrains Mono'`).then(() => {
       if (terminalRef.current !== terminal) return;
       terminal.options.fontFamily = FONT_FAMILY;
-      if (container.clientHeight < MIN_FIT_HEIGHT) return;
+      if (tooSmallToFit(container)) return;
       fit.fit();
       if (shellIdRef.current !== null) resizeTerminal(shellIdRef.current, terminal.cols, terminal.rows);
     });
@@ -218,7 +226,7 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal, 
 
     // Re-fit when the panel changes size, then tell the shell the new size.
     const resizeObserver = new ResizeObserver(() => {
-      if (container.clientHeight < MIN_FIT_HEIGHT) return;
+      if (tooSmallToFit(container)) return;
       fit.fit();
       if (shellIdRef.current !== null) resizeTerminal(shellIdRef.current, terminal.cols, terminal.rows);
     });

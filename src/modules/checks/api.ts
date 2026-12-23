@@ -46,3 +46,19 @@ export function runProjectTests(root: string): Promise<TestReport> {
 export function findProblems(root: string): Promise<ProblemReport> {
   return invoke<ProblemReport>("checks_problems", { root });
 }
+
+/** What a format answered, as Rust's `checks::format::FormatResult` sends it. */
+export interface FormatResult {
+  /** The formatted text, or null when it could not be formatted (see `note`). */
+  text: string | null;
+  /** Why not: Ruff missing, or a syntax error in the code. */
+  note: string | null;
+}
+
+/**
+ * Formats `text` (the contents of `path`, unsaved edits included) with `ruff format`, using the
+ * project's Ruff settings. Never rejects for Ruff problems; see `note`. Writes nothing.
+ */
+export function formatCode(root: string, path: string, text: string): Promise<FormatResult> {
+  return invoke<FormatResult>("checks_format", { root, path, text });
+}

@@ -4,8 +4,10 @@
  * Name, Location (with "Choose…"), Environment (venv + pip / Conda / Existing), the matching
  * Python / Conda env / Interpreter menu filled from what is really on this Mac (a new Conda env
  * also gets an "Env name" field, which follows the project name until edited), a line saying
- * what will be created, and "Continue to planning →". Continue creates the project for real
- * through the project_setup module, then hands the folder to StartScreen. Used only by
+ * what will be created, a ticked "Install pytest" box for a new .venv, and "Continue to
+ * planning →". Continue creates the project for real through the project_setup module, installs
+ * pytest into the new .venv when the box is ticked (the setup_check module's Fix, so it is the
+ * same command the Setup check shows), then hands the folder to StartScreen. Used only by
  * StartScreen.tsx, inside the corner's `.more` panel.
  */
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +32,7 @@ import {
   nameProblem,
   tildePath,
 } from "../../modules/project_setup";
+import { setupInstall } from "../../modules/setup_check";
 import { useEnvironments } from "./useEnvironments";
 
 /** Props of NewProjectPanel. */
@@ -58,7 +61,9 @@ export function NewProjectPanel({ open, onProjectCreated }: NewProjectPanelProps
   const [picked, setPicked] = useState("");
   // The new Conda env's name: null means "follow the project name", a string means typed.
   const [typedEnvName, setTypedEnvName] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  // Ticked by default: tests are part of how Huginn checks the work, and pytest runs them.
+  const [installPytest, setInstallPytest] = useState(true);
+  const [creating, setCreating] = useState<"project" | "pytest" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const home = useHomeFolder();
   const { pythons, conda, detecting } = useEnvironments(open);
@@ -85,15 +90,27 @@ export function NewProjectPanel({ open, onProjectCreated }: NewProjectPanelProps
     if (problem) return setError(problem);
     if (!choice || creating) return;
     setError(null);
-    setCreating(true);
+    setCreating("project");
     try {
       // Rust expands a leading "~" itself, so this works even before the home folder is known.
-      onProjectCreated(await createProject(location, name.trim(), choice));
+      const root = await createProject(location, name.trim(), choice);
+      if (kind === "venv" && installPytest) await installPytestInto(root);
+      onProjectCreated(root);
     } catch (failure) {
       setError(String(failure));
     } finally {
-      setCreating(false);
+      setCreating(null);
     }
+  }
+
+  /**
+   * Installs pytest into the new project's .venv. A failure (no network, say) does not stop the
+   * project from opening: the Tests tab and the Setup check both offer the install again.
+   */
+  async function installPytestInto(root: string) {
+    setCreating("pytest");
+    const result = await setupInstall(root, "installPytest").catch((failure) => ({ ok: false, output: String(failure) }));
+    if (!result.ok) console.warn("pytest was not installed:", result.output);
   }
 
   return (
@@ -165,11 +182,17 @@ export function NewProjectPanel({ open, onProjectCreated }: NewProjectPanelProps
         Creates <code>{joinPath(location, name.trim() || PLACEHOLDER_NAME)}</code> with {kind === "existing" ? "an" : "a"} <b>{ENV_NOUN[kind]}</b>
         {madeLineTail(kind, selected?.text ?? "")}
       </p>
+      {kind === "venv" && (
+        <label className="made">
+          <input type="checkbox" checked={installPytest} onChange={(event) => setInstallPytest(event.target.checked)} /> Install pytest into the new .venv
+          (<code>.venv/bin/python -m pip install pytest</code>), so the tests run from the start.
+        </label>
+      )}
       {/* Git is part of how Huginn works (checkpoints, changes, commits), so it is always set up. */}
       <p className="made">Git is set up automatically on branch <code>main</code>, so every step can be saved as a commit.</p>
       {error && <p className="made start-error" role="alert">{error}</p>}
-      <button className="btn pri cont" disabled={!choice || creating} onClick={create}>
-        {creating ? "Creating…" : "Continue to planning"}
+      <button className="btn pri cont" disabled={!choice || creating !== null} onClick={create}>
+        {creating === "project" ? "Creating…" : creating === "pytest" ? "Installing pytest…" : "Continue to planning"}
         {!creating && <span>→</span>}
       </button>
     </div>

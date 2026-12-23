@@ -1,13 +1,14 @@
 /**
- * Start screen: the living concept art behind the greeting, drawn on a <canvas>.
+ * Concept art (ui_kit): the living art behind the Start screen's greeting and the Setup
+ * check's arrival view, drawn on a <canvas>.
  *
  * A program writes itself as soft shapes: tokens type in line by line, a blue caret moves,
  * the mentor highlights a line in yellow and links it to a milestone, and four milestone
  * rings fill. When all four fill, it fades and starts over with a new layout.
  *
  * A faithful port of the `Art` script in docs/design/mentor-editor.html (same numbers, same
- * order of random draws, so it looks the same). Used only by StartScreen.tsx, which calls
- * `start()` while the Start screen shows and `stop()` when it hides. Colours come from the
+ * order of random draws, so it looks the same). Screens use it through `useConceptArt`
+ * (useConceptArt.ts), which calls `start()` while the screen shows and `stop()` when it hides. Colours come from the
  * design's CSS variables on <html>, so light and dark follow the app's appearance.
  * It is art: the milestone labels are generic, not the person's real plan.
  *
@@ -29,8 +30,8 @@ export interface ConceptArt {
   dispose: () => void;
 }
 
-/** Creates the art on a canvas. Nothing moves until `start()`. */
-export function createConceptArt(canvas: HTMLCanvasElement): ConceptArt {
+/** Creates the art on a canvas, its four rings named `names`. Nothing moves until `start()`. */
+export function createConceptArt(canvas: HTMLCanvasElement, names?: string[]): ConceptArt {
   const context = canvas.getContext("2d");
   let width = 0;
   let height = 0;
@@ -74,7 +75,7 @@ export function createConceptArt(canvas: HTMLCanvasElement): ConceptArt {
     draw(time);
     if (time > scene.length + 3600) {
       cycle++;
-      scene = buildScene(width, height, cycle);
+      scene = buildScene(width, height, cycle, names);
       startedAt = now;
     }
     frameId = requestAnimationFrame(frame);
@@ -83,7 +84,7 @@ export function createConceptArt(canvas: HTMLCanvasElement): ConceptArt {
   function start() {
     showing = true;
     resize();
-    scene = buildScene(width, height, cycle);
+    scene = buildScene(width, height, cycle, names);
     if (prefersStill()) return drawStill();
     running = true;
     startedAt = performance.now();
@@ -101,7 +102,7 @@ export function createConceptArt(canvas: HTMLCanvasElement): ConceptArt {
   const observer = new ResizeObserver(() => {
     if (!showing) return;
     resize();
-    scene = buildScene(width, height, cycle);
+    scene = buildScene(width, height, cycle, names);
     if (!running || prefersStill()) drawStill();
   });
   observer.observe(canvas);

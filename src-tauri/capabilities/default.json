@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the main window may do: core app features, moving the window by its custom title bar, matching the window's light or dark look to the app's, the Open Folder dialog, the 'unsaved changes' question, and the alert when a file action fails. Our own commands (files, git, terminal, models) are allowed by being registered in lib.rs.",
+  "description": "What the main window may do: core app features, moving the window by its custom title bar, matching the window's light or dark look to the app's, the Open Folder dialog, the 'unsaved changes' question, the alert when a file action fails, and the window zoom (Settings ▸ Editor, ⌘= ⌘- ⌘0). Our own commands (files, git, terminal, models) are allowed by being registered in lib.rs.",
   "windows": [
     "main"
   ],
@@ -11,6 +11,7 @@
     "dialog:allow-open",
     "dialog:allow-ask",
     "dialog:allow-message",
-    "core:window:allow-set-theme"
+    "core:window:allow-set-theme",
+    "core:webview:allow-set-webview-zoom"
   ]
 }

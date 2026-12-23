@@ -9,8 +9,24 @@
  * Pure functions only; tested in plan.test.ts. Loading and saving are in api.ts.
  */
 
-/** Bumped when the saved shape changes, so old files can be upgraded. */
-export const PLAN_VERSION = 1;
+/**
+ * Bumped when the saved shape changes, so old files can be upgraded.
+ * 2: `learningMode` (true/false) became `mode` ("build" or "learn"); parsePlan reads both.
+ */
+export const PLAN_VERSION = 2;
+
+/**
+ * How the AI works with the person on this project, chosen when the project is planned:
+ * - "build": the 10x-engineer way. Answers come straight from the person's own code (the
+ *   method, the docs, working lines), "Another way" can be applied, ghost text gives whole
+ *   lines, and a task ticks itself done when its tests pass.
+ * - "learn": guided. Hints come one step at a time, the Mentor never writes the finished code
+ *   for the task, ghost text only hints, and the person ticks tasks themselves.
+ */
+export type ProjectMode = "build" | "learn";
+
+/** The mode a new project starts in. */
+export const DEFAULT_MODE: ProjectMode = "build";
 
 /** One task, shown as a ticket on the Project page. */
 export interface Task {
@@ -65,8 +81,9 @@ export interface Plan {
   learned: string[];
   /** Ideas kept for later, so the first version ships. */
   backlog: string[];
-  /** Learning mode: hints instead of answers. Starter files: generate boilerplate. */
-  learningMode: boolean;
+  /** Build or Learn (see ProjectMode). */
+  mode: ProjectMode;
+  /** Starter files: Start coding creates the planned files with a small starting point. */
   starterFiles: boolean;
   createdAt: string;
   /** About how many one-hour sessions the plan takes, as the planner guessed. Optional. */
@@ -99,6 +116,21 @@ export function applyPlanChange(latest: Plan | null, change: PlanChange): Plan |
   return latest ? change(latest) : null;
 }
 
+/**
+ * The mode of a saved plan. Plans saved before version 2 have `learningMode` instead: true
+ * meant Learn, false meant Build. Anything unreadable gets DEFAULT_MODE.
+ */
+function modeOf(mode: unknown, learningMode: unknown): ProjectMode {
+  if (mode === "build" || mode === "learn") return mode;
+  if (typeof learningMode === "boolean") return learningMode ? "learn" : "build";
+  return DEFAULT_MODE;
+}
+
+/** True for a project in Learn mode, where the AI guides instead of handing over code. */
+export function isLearning(plan: Pick<Plan, "mode"> | null | undefined): boolean {
+  return plan?.mode === "learn";
+}
+
 /** A new, empty plan for an idea. */
 export function emptyPlan(idea: string, now: Date): Plan {
   return {
@@ -110,7 +142,7 @@ export function emptyPlan(idea: string, now: Date): Plan {
     notes: "",
     learned: [],
     backlog: [],
-    learningMode: true,
+    mode: DEFAULT_MODE,
     starterFiles: false,
     createdAt: now.toISOString(),
   };
@@ -155,7 +187,8 @@ export function parsePlan(json: string): Plan | null {
     const raw = JSON.parse(json) as Partial<Plan>;
     if (!raw || typeof raw !== "object" || !Array.isArray(raw.milestones)) return null;
     const base = emptyPlan(raw.idea ?? "", new Date(raw.createdAt ?? Date.now()));
-    return { ...base, ...raw, version: PLAN_VERSION };
+    const { learningMode, ...rest } = raw as Partial<Plan> & { learningMode?: unknown };
+    return { ...base, ...rest, mode: modeOf(rest.mode, learningMode), version: PLAN_VERSION };
   } catch {
     return null;
   }

@@ -1,0 +1,17 @@
+/*
+ * `keyboard` module: the few rules the Keyboard shortcuts settings need beyond the Settings
+ * page's (src/shell/settings.css). Imported by ShortcutsSection.tsx. Design tokens, 4 px grid.
+ */
+
+/* Shortcut keys line up on the right, before the buttons. */
+.kb-set .setrow kbd {
+  font-family: var(--sans);
+  white-space: nowrap;
+}
+
+/* The second label ("Everywhere and in the editor") sits a little lower, like a new section. */
+.kb-set .over.kb-fixed {
+  margin-top: 32px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line2);
+}

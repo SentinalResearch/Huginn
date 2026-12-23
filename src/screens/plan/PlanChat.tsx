@@ -6,6 +6,7 @@
  * Display only: PlanScreen.tsx owns the conversation (usePlanner.ts) and passes it in.
  */
 import { KeyboardEvent, useEffect, useRef, useState } from "react";
+import type { ProjectMode } from "../../modules/project_space";
 import type { ThreadItem } from "./usePlanner";
 import { paragraphs, starSegments } from "./text";
 
@@ -21,9 +22,11 @@ export interface PlanChatProps {
   suggestions: string[];
   /** True when the chips should show (after the plan is drawn). */
   suggestionsOn: boolean;
-  learningMode: boolean;
+  /** Build or Learn, chosen in the composer before (or while) planning. */
+  mode: ProjectMode;
+  onMode: (mode: ProjectMode) => void;
   starterFiles: boolean;
-  onToggle: (which: "learningMode" | "starterFiles") => void;
+  onToggleStarterFiles: () => void;
   /** Sends a message (typed, or a chip). */
   onSend: (text: string) => void;
 }
@@ -127,13 +130,27 @@ export function PlanChat(props: PlanChatProps) {
             onKeyDown={onKeyDown}
           />
           <div className="crow">
-            <button className="tog" aria-pressed={props.learningMode} onClick={() => props.onToggle("learningMode")}>
-              <i></i>Learning mode
+            {/* Two toggles that act as one choice: exactly one of Build and Learn is on. */}
+            <button
+              className="tog"
+              aria-pressed={props.mode === "build"}
+              onClick={() => props.onMode("build")}
+              title="Build: answers straight from your code, whole-line suggestions, Apply, and tasks that tick themselves when their tests pass."
+            >
+              <i></i>Build
+            </button>
+            <button
+              className="tog"
+              aria-pressed={props.mode === "learn"}
+              onClick={() => props.onMode("learn")}
+              title="Learn: step-by-step hints, no finished code for your task, and you tick tasks yourself."
+            >
+              <i></i>Learn
             </button>
             <button
               className="tog"
               aria-pressed={props.starterFiles}
-              onClick={() => props.onToggle("starterFiles")}
+              onClick={props.onToggleStarterFiles}
               title="On: Start coding creates the planned files with a small starting point. Off: you create every file yourself."
             >
               <i></i>Starter files

@@ -42,7 +42,7 @@ From `src/modules/project_space` (index.ts):
 
 ```jsonc
 {
-  "version": 1,
+  "version": 2,
   "title": "A habit tracker for the command line",
   "idea": "the person's first message",
   "milestones": [
@@ -64,10 +64,16 @@ From `src/modules/project_space` (index.ts):
   "sessions": 6,                                         // optional: about how many one-hour sessions
   "suggestions": ["Make streaks optional"],              // optional: chips on the Plan screen
   "notes": "", "learned": [], "backlog": [],
-  "learningMode": true, "starterFiles": false,
+  "mode": "build", "starterFiles": false,                // "build" or "learn" (plans before v2 had learningMode)
   "createdAt": "2026-11-28T…"
 }
 ```
+
+`mode` is how the AI works with the person on this project (`ProjectMode`, `isLearning`):
+**build** (the default) answers directly from their code, offers Apply and whole-line
+suggestions, and ticks a task done when its named tests start passing; **learn** guides step
+by step and leaves ticking to the person. Plans saved before version 2 had `learningMode`
+(true/false) instead; `parsePlan` turns it into `mode`.
 
 Ids are "M-n" for milestones and "T-n" for tasks, numbered across the whole plan and kept
 through revisions. A new plan starts with the first task of milestone 1 as "doing".

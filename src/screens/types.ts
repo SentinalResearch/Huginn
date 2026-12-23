@@ -8,6 +8,8 @@
 import type { ModelSettingsHandle } from "../modules/model_settings";
 import type { Plan, PlanChange } from "../modules/project_space";
 import type { ChecksState } from "../modules/checks";
+import type { EditorSettings } from "../modules/editor";
+import type { ShortcutBindings } from "../modules/keyboard";
 import type { RecentProject } from "../shell/recentProjects";
 import type { Screen } from "../shell/Header";
 
@@ -78,6 +80,10 @@ export interface CodeScreenProps extends ScreenProps {
   quickOpenSignal: number;
   /** The latest `openInCode` request; a new `id` (Date.now()) asks for it to be shown. Null at first. */
   codeRequest: { request: CodeRequest; id: number } | null;
+  /** Font size, tab size, word wrap and format on save, from Settings ▸ Editor. */
+  editorSettings: EditorSettings;
+  /** The keys of the Code screen's shortcuts, from Settings ▸ Keyboard shortcuts. */
+  shortcuts: ShortcutBindings;
 }
 
 /** Extra props for the Close screen. */

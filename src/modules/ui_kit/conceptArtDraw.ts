@@ -1,5 +1,5 @@
 /**
- * Start screen concept art: draws one moment of a scene on a 2D canvas.
+ * Concept art (ui_kit): draws one moment of a scene on a 2D canvas.
  *
  * Called every animation frame by conceptArt.ts. Ported from the `draw()` function of the
  * `Art` script in docs/design/mentor-editor.html: same layers in the same order (line

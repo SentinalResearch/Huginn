@@ -1,6 +1,7 @@
 /**
  * Project screen: the left rail (`.pjl` in the mockup's `#v-project`): the milestone road and
- * the project's facts. Display only; ProjectScreen.tsx passes everything in.
+ * the project's facts, including its mode (Build or Learn), which can be switched here.
+ * Display only; ProjectScreen.tsx passes everything in, and the switch calls `onSwitchMode`.
  */
 import type { ChecksState } from "../../modules/checks";
 import { Plan, currentMilestoneIndex, milestoneProgress } from "../../modules/project_space";
@@ -12,16 +13,29 @@ export interface ProjectRailProps {
   plan: Plan;
   checks: ChecksState;
   facts: ProjectFacts;
+  /** Switches the project between Build and Learn. */
+  onSwitchMode: () => void;
 }
 
 /** The milestone road and the facts list. */
-export function ProjectRail({ plan, checks, facts }: ProjectRailProps) {
+export function ProjectRail({ plan, checks, facts, onSwitchMode }: ProjectRailProps) {
+  const learning = plan.mode === "learn";
   return (
     <aside className="pjl">
       <p className="over">Milestones</p>
       <Road plan={plan} />
       <p className="over">Project</p>
       <dl className="facts">
+        <dt>Mode</dt>
+        <dd>
+          <button
+            className="pj-mode"
+            onClick={onSwitchMode}
+            title={learning ? "Switch to Build: direct answers, Apply, whole-line suggestions, tasks tick themselves" : "Switch to Learn: step-by-step hints, no finished code for your task"}
+          >
+            {learning ? "Learn" : "Build"}
+          </button>
+        </dd>
         <dt>Python</dt>
         <dd>{facts.python ?? "not set"}</dd>
         <dt>Files</dt>

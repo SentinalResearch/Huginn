@@ -18,7 +18,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { readFile } from "../../modules/files";
-import { Plan, PlanDraft, hasUnsavedChanges, mergeDraft, rebaseDraft } from "../../modules/project_space";
+import { DEFAULT_MODE, Plan, PlanDraft, ProjectMode, hasUnsavedChanges, mergeDraft, rebaseDraft } from "../../modules/project_space";
 import type { ScreenProps } from "../types";
 import { PlanCanvas } from "./PlanCanvas";
 import { PlanChat } from "./PlanChat";
@@ -30,8 +30,8 @@ import { LINES, ThreadItem, usePlanner } from "./usePlanner";
 import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import "./plan-screen.css";
 
-/** The two composer toggles, stored on the plan. */
-type Toggles = Pick<Plan, "learningMode" | "starterFiles">;
+/** The composer's choices, stored on the plan: the mode (Build or Learn) and starter files. */
+type Toggles = Pick<Plan, "mode" | "starterFiles">;
 
 /** The project settings file another screen writes; we read the Python version from it. */
 const PROJECT_SETTINGS = ".learneditor.json";
@@ -39,7 +39,7 @@ const PROJECT_SETTINGS = ".learneditor.json";
 /** The Plan screen. Props: see ScreenProps in ../types.ts. */
 export function PlanScreen({ active, project, plan, onPlanChange, models, navigate }: ScreenProps) {
   const [draft, setDraft] = useState<Plan | null>(null);
-  const [toggles, setToggles] = useState<Toggles>({ learningMode: true, starterFiles: false });
+  const [toggles, setToggles] = useState<Toggles>({ mode: DEFAULT_MODE, starterFiles: false });
   const [python, setPython] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   // True while the saved conversation is loading, so the empty thread isn't saved over it.
@@ -74,14 +74,15 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
   const adopt = (from: Plan | null) => {
     adopted.current = from;
     replaceDraft(from);
-    if (from) setToggles({ learningMode: from.learningMode, starterFiles: from.starterFiles });
+    if (from) setToggles({ mode: from.mode, starterFiles: from.starterFiles });
     drawing.show(from);
   };
 
   /** Shows a draft brought back from the session store, fully drawn, with its toggles. */
   const showRestoredDraft = (restored: Plan) => {
     replaceDraft(restored);
-    setToggles({ learningMode: restored.learningMode, starterFiles: restored.starterFiles });
+    // A draft stored before modes existed has none: it gets the default.
+    setToggles({ mode: restored.mode ?? DEFAULT_MODE, starterFiles: restored.starterFiles });
     drawing.show(restored);
   };
 
@@ -150,8 +151,9 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
     };
   }, [active, project?.root]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggle = (which: keyof Toggles) => {
-    const next = { ...toggles, [which]: !toggles[which] };
+  /** Changes the composer's choices, on the draft too, so the plan carries them. */
+  const choose = (changes: Partial<Toggles>) => {
+    const next = { ...toggles, ...changes };
     setToggles(next);
     if (draftNow.current) replaceDraft({ ...draftNow.current, ...next });
   };
@@ -190,9 +192,10 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
           busy={planner.busy}
           suggestions={draft?.suggestions ?? []}
           suggestionsOn={drawing.state.suggest && !planner.busy}
-          learningMode={toggles.learningMode}
+          mode={toggles.mode}
+          onMode={(mode: ProjectMode) => choose({ mode })}
           starterFiles={toggles.starterFiles}
-          onToggle={toggle}
+          onToggleStarterFiles={() => choose({ starterFiles: !toggles.starterFiles })}
           onSend={planner.send}
         />
         <PlanCanvas

@@ -11,11 +11,11 @@ import type { CodeContext } from "../prompts";
 import type { ModelSettingsHandle } from "../model_settings";
 import type { ChecksState } from "../checks";
 import type { Plan } from "../project_space";
-import type { SavedFile } from "./ideas";
+import type { IdeaEdit, SavedFile } from "./ideas";
 import type { FeedStorage } from "./useMentorFeed";
 import { MentorFeed } from "./MentorFeed";
 
-export type { SavedFile } from "./ideas";
+export type { IdeaEdit, SavedFile } from "./ideas";
 
 /** The Mentor sheet's contract with the Code screen. */
 export interface MentorSheetProps {
@@ -53,10 +53,12 @@ export interface MentorSheetProps {
   /** Scrolls the editor to a line in a file (the "load_habits · line 8" link). */
   onReveal?: (path: string, line: number) => void;
   /**
-   * Applies a suggestion: replace the lines `fromLine`..`toLine` (1-based, inclusive) of `path`
-   * with `newText`. The person chose "Apply"; "I'll rewrite it" never calls this.
+   * Applies a suggestion: replace `oldLines`, as they stand in `path` now, with `newText`. The
+   * host finds them with `locateLines` (they may have moved since the save) and resolves false,
+   * changing nothing, when they are no longer there. The person chose "Apply"; "I'll rewrite
+   * it" never calls this.
    */
-  onApply?: (path: string, fromLine: number, toLine: number, newText: string) => void;
+  onApply?: (edit: IdeaEdit) => Promise<boolean>;
   /** The project's files, relative to its folder, for "@" mentions. Without it, "@" lists nothing. */
   listFiles?: () => Promise<string[]>;
   /** Reads a project file by its relative path, to attach an "@" mention to the question. */

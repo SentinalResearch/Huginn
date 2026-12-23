@@ -43,12 +43,12 @@ export function fimSuffix(suffix: string): string {
 }
 
 /**
- * The help level that applies right now. Learning mode (a per-project switch on the plan) never
+ * The help level that applies right now. Learn mode (the project's mode, on the plan) never
  * shows a whole line of code: "Full line" becomes "Hint", so the person writes the code
- * themselves. "Off" stays off. Outside learning mode the person's chosen level applies as is.
+ * themselves. "Off" stays off. In Build mode the person's chosen level applies as is.
  */
-export function effectiveLevel(chosen: "line" | "hint" | "off", learningMode: boolean): "line" | "hint" | "off" {
-  return learningMode && chosen === "line" ? "hint" : chosen;
+export function effectiveLevel(chosen: "line" | "hint" | "off", learning: boolean): "line" | "hint" | "off" {
+  return learning && chosen === "line" ? "hint" : chosen;
 }
 
 /**

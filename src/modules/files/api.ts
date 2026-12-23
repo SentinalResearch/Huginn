@@ -6,6 +6,7 @@
  * and outputs match the Rust command with the same name.
  */
 import { invoke } from "@tauri-apps/api/core";
+import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 
 /** One item in a folder, as Rust's `files::DirEntry` sends it. */
@@ -64,4 +65,30 @@ export function trashPath(path: string): Promise<void> {
 /** Shows a file or folder selected in Finder. */
 export function revealInFinder(path: string): Promise<void> {
   return invoke<void>("reveal_in_finder", { path });
+}
+
+/** The event Rust's files/watch.rs sends after files in the watched folder change. */
+const FILES_CHANGED_EVENT = "files-changed";
+
+/**
+ * Starts watching the project folder at `path` for changes made outside the app (git pull,
+ * Finder, scripts), replacing any folder watched before. Tool folders, `.gitignore`d paths and
+ * git's internal objects are skipped; bursts arrive as one event about every half second.
+ * Rejects if the folder cannot be watched. Side effect: a watcher runs in Rust until stopped.
+ */
+export function watchFolder(path: string): Promise<void> {
+  return invoke<void>("watch_folder", { path });
+}
+
+/** Stops watching `path`. Does nothing if another folder is being watched by now. */
+export function unwatchFolder(path: string): Promise<void> {
+  return invoke<void>("unwatch_folder", { path });
+}
+
+/**
+ * Calls `handler(root)` each time files in the watched folder `root` change.
+ * Resolves to a function that stops listening.
+ */
+export function onFilesChanged(handler: (root: string) => void): Promise<UnlistenFn> {
+  return listen<string>(FILES_CHANGED_EVENT, (event) => handler(event.payload));
 }

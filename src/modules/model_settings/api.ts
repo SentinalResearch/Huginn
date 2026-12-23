@@ -34,8 +34,20 @@ export interface ServerModel {
   kind: string;
   /** Thinking levels the model accepts, when the server says. */
   thinkingOptions: string[];
-  /** The context window it is loaded with, in tokens; null when not loaded or the server doesn't say. */
-  contextLength: number | null;
+  /** The longest context the model was trained for, in tokens, when the server says (LM Studio). */
+  maxContext: number | null;
+  /** The context it is loaded with now, in tokens, when loaded and the server says. */
+  loadedContext: number | null;
+}
+
+/** What "Find what fits" found, as Rust's `model_context::ContextFit` sends it. */
+export interface ContextFit {
+  /** The longest context that loaded, in tokens; the model is left loaded with it. */
+  tokens: number;
+  /** The longest the model was trained for. */
+  maxTokens: number;
+  /** Each length tried, in order. */
+  tries: { tokens: number; fits: boolean }[];
 }
 
 /** A server and its models, as Rust's `model_server::ServerInfo` sends it. */
@@ -55,9 +67,20 @@ export function serverInfo(endpoint: Endpoint): Promise<ServerInfo> {
   return invoke<ServerInfo>("model_server_info", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint) });
 }
 
-/** Loads `model` into memory and resolves when it is ready. Can take a minute for big models. */
-export function loadModel(endpoint: Endpoint, kind: string, model: string): Promise<void> {
-  return invoke<void>("model_load", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint), kind, model });
+/**
+ * Loads `model` into memory and resolves when it is ready. Can take a minute for big models.
+ * `contextLength` (tokens) is used by LM Studio; leave it out for the server's default.
+ */
+export function loadModel(endpoint: Endpoint, kind: string, model: string, contextLength?: number): Promise<void> {
+  return invoke<void>("model_load", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint), kind, model, contextLength: contextLength ?? null });
+}
+
+/**
+ * Measures the longest context `model` loads with on an LM Studio server by loading it a few
+ * times (about a minute for a 27B model), and leaves it loaded with that length.
+ */
+export function fitContext(endpoint: Endpoint, model: string): Promise<ContextFit> {
+  return invoke<ContextFit>("model_fit_context", { baseUrl: endpoint.baseUrl, apiKey: keyOf(endpoint), model });
 }
 
 /** Frees the memory `model` uses. */
@@ -134,4 +157,51 @@ export function loadSettingsText(): Promise<string | null> {
 /** Saves the settings text. Side effect: writes model-settings.json. */
 export function saveSettingsText(json: string): Promise<void> {
   return invoke<void>("model_settings_save", { json });
+}
+
+/** Must match `PULL_EVENT` in model_pull.rs. */
+const PULL_EVENT = "model-pull";
+
+/** One progress line of a model download, as Rust's `model_pull::PullEvent` sends it. */
+export interface PullEvent {
+  requestId: string;
+  /** Ollama's words, e.g. "pulling manifest", "pulling 6a0746a1ec1a", "success". */
+  status: string;
+  /** The layer being downloaded ("" when none), so several layers can be added up. */
+  digest: string;
+  /** Bytes of this layer so far, and its size, when Ollama says. */
+  completed: number | null;
+  total: number | null;
+}
+
+/** A model download in progress. */
+export interface ModelPull {
+  /** Resolves with "success", or "cancelled" after `stop`. Rejects with Ollama's reason. */
+  done: Promise<"success" | "cancelled">;
+  /** Stops the download. Ollama keeps what it has, so pulling again resumes. */
+  stop: () => void;
+}
+
+/**
+ * Downloads `model` into the Ollama server at `baseUrl` (Ollama's own `/api/pull`, not the
+ * OpenAI-compatible API, which cannot download; see model_pull.rs). `onEvent` gets each
+ * progress line. Side effects: Ollama downloads the model (one to several GB) onto this Mac.
+ * Call it only from a click.
+ */
+export function pullModel(baseUrl: string, model: string, onEvent: (event: PullEvent) => void): ModelPull {
+  const requestId = crypto.randomUUID();
+  const done = (async () => {
+    // Listen before asking, so no early line is missed.
+    const stopListening = await listen<PullEvent>(PULL_EVENT, (event) => {
+      if (event.payload.requestId === requestId) onEvent(event.payload);
+    });
+    try {
+      const result = await invoke<{ finish: "success" | "cancelled" }>("model_pull", { requestId, baseUrl, model });
+      return result.finish;
+    } finally {
+      stopListening();
+    }
+  })();
+  // The download shares model_stream's stop flags, so the same cancel command stops it.
+  return { done, stop: () => void invoke("model_cancel", { requestId }) };
 }

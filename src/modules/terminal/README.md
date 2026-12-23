@@ -15,9 +15,15 @@ and tracebacks too (the `run_records` module).
 
 - Header: tabs **Terminal**, **Tests** (count; red when tests fail), **Problems** (count), the
   session label "zsh · .venv" (shell from Rust, environment from `checks.environment`), and icon
-  buttons: run file, run tests (switches to Tests), new terminal (a fresh shell), clear, close.
+  buttons: run file, run tests (switches to Tests), new terminal (another shell beside the one
+  in use; ⌥-click puts it underneath), clear, close.
 - **Terminal**: the live shell (xterm.js), JetBrains Mono 12.5/20, coloured with the design
-  tokens in light and dark. It keeps running while the panel is hidden.
+  tokens in light and dark. It keeps running while the panel is hidden. There can be several
+  shells, laid out with ui_kit's SplitView (`useShells.ts`): drag a divider to resize them, drag
+  a shell's title ("zsh 2") onto another shell's side to move it, × closes it (closing the last
+  one starts a fresh shell). A press in a shell makes it the one in use: Run file, Stop,
+  Clear and the Mentor's reading of the terminal go to that shell. Moving a shell never
+  restarts it.
 - **Tests**: ✓ name and time, ✕ name and the one-line reason (row tinted). Before any run:
   "No test run yet. Run tests ⌘U", or the checks note (for example how to install pytest).
   When pytest or Ruff is missing, **Install pytest and Ruff** types the environment's own
@@ -47,7 +53,7 @@ From `src/modules/terminal` (index.ts):
 - **Rust** (`src-tauri/src/terminal.rs`): starts the person's login shell (`$SHELL -l`, zsh by
   default) in a pseudo-terminal with `portable-pty`, and streams its output to the UI.
 - **UI** (this folder): `api.ts` wraps the commands and events; `TerminalPanel.tsx` draws the
-  shell with xterm.js; `TerminalSheet.tsx` is the panel; `CheckPanes.tsx` the Tests and Problems
+  shell with xterm.js; `TerminalSheet.tsx` is the panel; `useShells.ts` its shells and their layout; `CheckPanes.tsx` the Tests and Problems
   tabs; `sheetText.ts` the small labels; `runReading.ts` + `useRunReading.ts` the mentor line.
 
 | Command or event | Input / payload | Output |

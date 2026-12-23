@@ -19,8 +19,8 @@ Chosen in the status bar and saved with the model settings.
 | Hint | A one-line `# comment` describing the next step. No code. |
 | Off | Nothing. |
 
-**Learning mode** (the per-project switch on the plan) never shows a whole line: Full line
-becomes Hint while it is on (`effectiveLevel`). Off stays off.
+**Learn mode** (the project's mode, on the plan) never shows a whole line: Full line becomes
+Hint while it is on (`effectiveLevel`). Off stays off. Build mode uses the level as chosen.
 
 At the end of a file the suffix is empty, and Ollama then skips fill-in-the-middle and answers
 in chat prose. `fimSuffix` sends a single line break instead, which keeps it writing code.
@@ -35,7 +35,7 @@ From `src/modules/ghost_text` (index.ts):
 | Name | What it does |
 | --- | --- |
 | `registerGhostText(monaco, deps)` | Turns ghost text on for Python. Returns a disposable. `deps`: `getLevel()`, `complete(prefix, suffix)`, `ask(messages)`, optional `onBusyChange(busy)`, and optional `onAccept(path, fullLine, suggested)`, told when Tab accepts a "Full line" suggestion (Monaco runs the item's command; the Map uses it for "you vs suggested"). |
-| `effectiveLevel(chosen, learningMode)` | The level that applies: Full line becomes Hint in learning mode. |
+| `effectiveLevel(chosen, learning)` | The level that applies: Full line becomes Hint in Learn mode. |
 
 ## Files
 

@@ -14,11 +14,12 @@ From `src/modules/prompts` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `mentorSystemPrompt(context, extras?)` | The Mentor's instructions plus the open file. Rule one: guide, don't take over; in learning mode (`extras.learningMode`) never write the finished code, even when asked. `extras` may also carry the task, test failures and recent terminal output. |
-| `hintLadderPrompt(request)` | Four graded hints as JSON. The last rung is said in words in learning mode; a fix must make the failing test pass. |
+| `mentorSystemPrompt(context, extras?)` | The Mentor's instructions plus the open file, in the project's mode (`extras.mode`). Build (default): a senior engineer pairing with the person, answering directly with working code fitted to their file and the function or module to look up. Learn: a tutor that never writes the finished code, even when asked. `extras` may also carry the task, test failures and recent terminal output. |
+| `hintLadderPrompt(request)` | Four graded hints as JSON. The last rung is said in words in Learn mode (`mode: "learn"`); a fix must make the failing test pass. |
 | `anotherWayPrompt(request)` | One better way to write lines just changed, as JSON. Never a bug fix; keeps every return. |
 | `planChatSystemPrompt`, `planJsonSystemPrompt`, `planChangeSystemPrompt`, `planJsonUserMessage` (planning.ts) | The Plan screen's spoken reply and its plan JSON. A first plan is asked for whole; a revision asks only for what changes. The JSON names a pytest test per task and follows what the chat just said. |
 | `lineNotesPrompt(request)`, `CODE_MAP_PROMPTS_VERSION` (codeMap.ts) | The Map page's line notes: a one-sentence summary of a function and a short note per line worth explaining, as JSON with real file line numbers. Never fixes the code. |
+| `HINT_LADDER_SCHEMA`, `ANOTHER_WAY_SCHEMA`, `LINE_NOTES_SCHEMA`, `PLAN_SCHEMA`, `PLAN_CHANGE_SCHEMA`, `NEW_TASK_SCHEMA`, `WRAP_UP_SCHEMA` (schemas.ts) | The JSON shape each JSON prompt asks for, sent as JSON mode (`ChatOptions.jsonSchema`) so the model server's grammar keeps out prose, fences and broken brackets. Change a prompt's JSON, its schema and its reader together. |
 | `plannerSystemPrompt(context)` | The Planner's instructions plus the open file: small scope, clear finish lines. |
 | `fileReminder(context)` | A line added to the newest question: the Mentor already has the file, so it must not ask for it. |
 | `estimateTokens(text)`, `questionRoom(contextTokens, answerTokens)`, `cutToTokens(text, max)`, `windowAround(lines, focus, max)` (budget.ts) | Fits a request into the model's context window: measures text (on the high side), says how much room a question has, and cuts text at the end or around one line, saying what is left out. |
@@ -48,4 +49,4 @@ const system = mentorSystemPrompt({ fileName: "habits.py", language: "Python", c
 
 ## Tests
 
-`prompts.test.ts`, `budget.test.ts`, `planning.test.ts`, `codeMap.test.ts`.
+`prompts.test.ts`, `budget.test.ts`, `planning.test.ts`, `codeMap.test.ts`, `schemas.test.ts` (each schema accepts its prompt's own example).

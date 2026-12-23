@@ -3,13 +3,19 @@
  * wrapUp.ts) once per project state, and remembers the answer while the app is open.
  *
  * The Mentor's own options are used, thinking included ("thinking per the role"), because a
- * final review is worth the wait. The key changes when the plan, tests, problems, git or the
+ * final review is worth the wait. JSON mode holds the answer to WRAP_UP_SCHEMA, and the length
+ * limit is raised to at least WRAP_UP_MIN_TOKENS, since thinking counts toward it and a cut
+ * answer has no verdict. The key changes when the plan, tests, problems, git or the
  * code change, so the review is asked again only then. Side effect: one model call per new key.
  */
 import { useEffect, useRef, useState } from "react";
 import { ModelSettingsHandle, chat } from "../../modules/model_settings";
+import { WRAP_UP_SCHEMA } from "../../modules/prompts";
 import type { ReviewState } from "./closeData";
 import { CodeFile, WrapUp, codeRoom, parseWrapUp, wrapUpPrompt } from "./wrapUp";
+
+/** Room for the thinking plus the JSON; the role's own limit (1,500 by default) can cut it off. */
+const WRAP_UP_MIN_TOKENS = 4000;
 
 /** Where the wrap-up is. */
 export type WrapUpAnswer =
@@ -47,7 +53,9 @@ export function useWrapUp(models: ModelSettingsHandle, facts: string | null, cod
       setVersion((v) => v + 1);
     };
     store({ state: "asking" });
-    chat(call.endpoint, call.model, wrapUpPrompt(facts, latestCode.current ?? [], codeRoom(call, wrapUpPrompt(facts, []))), call.options)
+    const options = { ...call.options, maxTokens: Math.max(call.options.maxTokens, WRAP_UP_MIN_TOKENS), jsonSchema: WRAP_UP_SCHEMA };
+    const room = codeRoom({ contextTokens: call.contextTokens, options }, wrapUpPrompt(facts, []));
+    chat(call.endpoint, call.model, wrapUpPrompt(facts, latestCode.current ?? [], room), options)
       .then((reply) => {
         const wrapUp = parseWrapUp(reply.text);
         store(wrapUp ? { state: "done", wrapUp } : { state: "failed", error: "The mentor's answer was not in the expected form." });

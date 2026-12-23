@@ -1,15 +1,20 @@
 /*
- * Settings page (⌘,): the page layout shared by its two parts, AppearanceSection (this folder)
- * and the Models settings (modules/model_settings/ModelsView.tsx, styles in models-view.css).
+ * Settings page (⌘,) and the Setup check screen: the page layout their sections share.
  *
- * The mockup has no Settings screen, so this carries its language over: a centred column like
- * the welcome, a serif 40/48 title, `.over` labels over an ink rule (`--line2`), and rows split
- * by light rules (`--line`) instead of boxes. Only design tokens, on the 4 px grid.
+ * The mockup has no Settings screen, so this carries its language over: `.over` labels over an
+ * ink rule (`--line2`), rows split by light rules (`--line`) instead of boxes, the serif only for
+ * the page's one title. Only design tokens; spacing on the 4 px grid; type 12 / 14 / 16 / 20.
+ * App-only styles (the design CSS is never edited), loaded by AppearanceSection.tsx and
+ * SettingsPage.tsx.
+ *
+ * Two layouts use the same rows:
+ * - Settings (SettingsPage.tsx): the whole window. A list of sections on the left, the chosen
+ *   section filling the rest, dense rows. Long sections (shortcuts) go in two columns.
+ * - The Setup check screen: one centred reading column (`.setp.set-top`), since it is read top
+ *   to bottom once.
  */
-.setp{width:min(760px,100%);margin:0 auto;padding:0 24px}
-.setp.set-top{padding-top:64px}
-.setp>h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
-.setp>.lead{color:var(--sub);font-size:16px;line-height:24px;margin:0 0 48px}
+
+/* ---------- Shared rows ---------- */
 
 /* One settings section: a label over an ink rule, then rows. */
 .sets{margin-bottom:48px}
@@ -21,6 +26,50 @@
 .setrow .grow{flex:1;min-width:0}
 .setrow b{display:block;font-weight:500;font-size:14px;line-height:20px}
 .setrow small{display:block;font-size:12px;line-height:16px;color:var(--mute)}
+
+/* ---------- The Setup check: a centred reading column ---------- */
+
+.setp{width:min(760px,100%);margin:0 auto;padding:0 24px}
+.setp.set-top{padding-top:64px}
+.setp>h1{font:400 40px/48px var(--serif);letter-spacing:-.02em;margin:0 0 8px}
+.setp>.lead{color:var(--sub);font-size:16px;line-height:24px;margin:0 0 48px}
+
+/* ---------- Settings: the whole window ---------- */
+
+/* The list on the left stays put; only the chosen section scrolls. */
+.set-page{display:grid;grid-template-columns:240px minmax(0,1fr);height:100%}
+
+.set-nav{display:flex;flex-direction:column;gap:4px;padding:24px 16px;border-right:1px solid var(--line);overflow:auto}
+.set-title{font:400 20px/28px var(--serif);letter-spacing:-.01em;margin:0 8px 12px}
+.set-nav>button{display:block;text-align:left;padding:8px;border:0;border-radius:6px;background:none;color:var(--ink);cursor:pointer;transition:background .2s var(--ease)}
+.set-nav>button:hover{background:var(--hover)}
+.set-nav>button.on{background:var(--sunk)}
+.set-nav>button b{display:block;font-weight:500;font-size:14px;line-height:20px}
+.set-nav>button small{display:block;font-size:12px;line-height:16px;color:var(--mute)}
+.set-nav>button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.set-nav-done{margin-top:auto;padding:16px 8px 0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.set-nav-done .kb{font-size:12px;line-height:16px;color:var(--mute)}
+
+/* The chosen section uses the width it has, up to a line length that still reads well. */
+.set-main{overflow:auto;padding:24px 32px 48px}
+.set-main .setp{width:auto;max-width:1200px;margin:0;padding:0}
+.set-main .sets{margin-bottom:32px}
+.set-main .setrow{padding:12px 0}
+
+/* Long sections in two columns where there is room: one row per cell, labels across both. */
+@media (min-width:1100px){
+  .set-main .kb-set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+  .set-main .kb-set>.over,.set-main .kb-set>.set-about,.set-main .kb-set>.set-hint{grid-column:1/-1}
+}
+
+/* A narrow window: the list becomes a row of tabs above the section. */
+@media (max-width:860px){
+  .set-page{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .set-nav{flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:12px 16px}
+  .set-title{margin:0 8px 0 0}
+  .set-nav>button small{display:none}
+  .set-nav-done{margin:0 0 0 auto;padding:0;flex-direction:row;align-items:center}
+}
 
 @media (prefers-reduced-motion: reduce){
   #v-settings .rise{animation:none}

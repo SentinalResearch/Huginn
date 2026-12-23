@@ -7,6 +7,7 @@
  * MentorSheet.tsx puts it in the sheet; MentorPanel.tsx shows it without one.
  */
 import { useEffect, useRef, useState } from "react";
+import { isLearning } from "../project_space";
 import { Composer } from "./Composer";
 import { MAX_MENTIONS, MentionedFile, mentionedPaths, parseCommand } from "./composerTokens";
 import { baseName } from "./context";
@@ -188,23 +189,26 @@ function FeedEntry(entry: { item: FeedItem; now: number; visible: boolean; lates
     case "idea": {
       const { idea } = item;
       const { onReveal } = props;
-      // Learning mode: no Apply. The person rewrites it themselves ("I'll rewrite it"), so they
+      // Learn mode: no Apply. The person rewrites it themselves ("I'll rewrite it"), so they
       // write and understand every line; the diff still shows what the other way looks like.
-      const onApply = props.plan?.learningMode ? undefined : props.onApply;
+      const onApply = isLearning(props.plan) ? undefined : props.onApply;
       const done = () => actions.ideas.dismiss(item.id);
       return (
         <IdeaCard
           idea={idea}
+          stale={!!item.stale}
           actions={{
             onReveal: onReveal && (() => onReveal(idea.path, idea.fromLine)),
             onRewrite: () => {
               done();
               onReveal?.(idea.path, idea.fromLine);
             },
-            onApply: onApply && (() => {
-              onApply(idea.path, idea.fromLine, idea.toLine, idea.newLines.join("\n"));
-              done();
-            }),
+            // The card closes only when the edit landed; lines changed since the save mark it stale.
+            onApply: onApply && !item.stale ? () => {
+              void onApply({ path: idea.path, oldLines: idea.oldLines, fromLine: idea.fromLine, newText: idea.newLines.join("\n") }).then((applied) =>
+                applied ? done() : actions.ideas.markStale(item.id),
+              );
+            } : undefined,
             onDismiss: done,
           }}
         />

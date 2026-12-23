@@ -7,7 +7,8 @@
  * (useModelSettings.ts), which saves them and talks to the servers.
  */
 import { useState } from "react";
-import { Endpoint, ROLES, formatSize, newEndpointId, offlineHint } from "./settings";
+import type { ServerModel } from "./api";
+import { Endpoint, ROLES, formatSize, formatTokens, newEndpointId, offlineHint } from "./settings";
 import { EndpointStatus, ModelSettingsHandle, jobKey } from "./useModelSettings";
 import { ROLE_INFO, SetProgress, useClock } from "./viewParts";
 
@@ -124,6 +125,20 @@ function FieldsRow({ dot, fields, onChange, placeholders = false, children }: { 
   );
 }
 
+/** What each job is called in its progress line. */
+const JOB_LABEL = { loading: "Loading into memory", unloading: "Unloading", fitting: "Finding the longest context that fits (a few loads)" };
+
+/**
+ * The context part of a model row: what it is loaded with, or what it will load with, out of
+ * what it was trained for. "" when the server says nothing about context (Ollama).
+ */
+function contextLine(model: ServerModel, chosen: number | undefined): string {
+  if (model.maxContext === null) return "";
+  const of = ` of ${formatTokens(model.maxContext)}`;
+  if (model.loaded && model.loadedContext !== null) return `context ${formatTokens(model.loadedContext)}${of}`;
+  return chosen ? `loads with ${formatTokens(chosen)} context${of}` : `loads with the server's default context${of}`;
+}
+
 /** A server's models with Load / Unload, and a progress line while one loads. */
 function ServerModels({ handle, endpoint, status }: { handle: ModelSettingsHandle; endpoint: Endpoint; status: Extract<EndpointStatus, { state: "online" }> }) {
   const canManage = status.info.kind !== "openai";
@@ -139,16 +154,25 @@ function ServerModels({ handle, endpoint, status }: { handle: ModelSettingsHandl
         const job = handle.jobs[jobKey(endpoint.id, m.id)];
         const working = Boolean(job && !job.error);
         const roles = usedBy(m.id);
-        const details = [formatSize(m.sizeBytes), m.kind === "embedding" ? "search model, can't chat" : "", roles.length ? `used by ${roles.join(", ")}` : ""];
+        const chosen = handle.settings.contextLengths[jobKey(endpoint.id, m.id)];
+        const context = m.kind === "embedding" ? "" : contextLine(m, chosen);
+        const details = [formatSize(m.sizeBytes), m.kind === "embedding" ? "search model, can't chat" : "", context, roles.length ? `used by ${roles.join(", ")}` : ""];
+        // Only LM Studio takes a context length at load time and says when it does not fit.
+        const canFit = status.info.kind === "lmstudio" && m.kind !== "embedding" && m.maxContext !== null;
         return (
           <li key={m.id}>
             <div className="grow">
               <span className="set-model">{m.id}</span>
               <small>{details.filter(Boolean).join(" · ")}</small>
-              {working && job && <SetProgress value={null} label={`${job.action === "loading" ? "Loading into memory" : "Unloading"}… ${Math.round((now - job.startedAt) / 1000)} s`} />}
+              {working && job && <SetProgress value={null} label={`${JOB_LABEL[job.action]}… ${Math.round((now - job.startedAt) / 1000)} s`} />}
               {job?.error && <small className="errc">{job.error}</small>}
             </div>
             <em className={m.loaded ? "okc" : undefined}>{m.loaded ? "loaded" : "not loaded"}</em>
+            {canFit && (
+              <button className="btn ghost set-sm" disabled={working} title="Loads the model a few times to find the longest context that fits next to what is loaded now" onClick={() => void handle.findContext(endpoint, m.id)}>
+                Find what fits
+              </button>
+            )}
             {canManage && (
               <button className="btn set-sm" disabled={working} onClick={() => handle.setLoaded(endpoint, m.id, !m.loaded)}>
                 {m.loaded ? "Unload" : "Load"}

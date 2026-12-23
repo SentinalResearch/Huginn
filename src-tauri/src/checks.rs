@@ -6,9 +6,10 @@
 //! it says what to run instead. Nothing here touches the network.
 //!
 //! Files: `tools.rs` finds the programs, `process.rs` runs them with a time limit, `junit.rs`
-//! reads pytest's report, `ruff.rs` reads Ruff's. Full module docs (both halves):
+//! reads pytest's report, `ruff.rs` reads Ruff's, `format.rs` formats code with `ruff format`. Full module docs (both halves):
 //! src/modules/checks/README.md.
 
+pub mod format;
 mod junit;
 mod process;
 mod ruff;
@@ -17,13 +18,19 @@ mod tools;
 use junit::{JunitCase, Outcome};
 // Shared with the `code_map` module, which runs the same Python to read the project's code.
 pub use process::{run_with_limit, ProcessOutput};
+// Shared with `setup_check`, which shows an install's output while it runs.
+pub use process::{run_with_lines, LineListener};
 pub use ruff::Problem;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tools::find_ruff;
 // Shared with `code_map` too: the map must read the code with the Python the tests use.
 pub use tools::{find_python, Python};
+// Shared with `language_server`, which finds basedpyright the way Ruff is found.
+pub use tools::find_project_tool;
+// Shared with `setup_check`, which reports where Ruff was found (the bundled copy, or the person's own),
+// looks for basedpyright without a project, and installs it into Huginn's tools environment.
+pub use tools::{bundled_program, find_on_search_path, find_ruff, huginn_tools_dir};
 
 /// Longest a test run may take before it is stopped. Learner projects finish in seconds;
 /// two minutes means something waits or loops forever.

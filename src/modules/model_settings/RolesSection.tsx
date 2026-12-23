@@ -3,23 +3,19 @@
  *
  * One block per role (Completions, Mentor, Planner): which model does it, and for the chat roles
  * how it answers (thinking level, longest answer, temperature). "Test" sends a short question
- * with the role's own options and shows how long it took and the start of the answer.
+ * with the role's own options (speedTest.ts) and shows how long it took and the start of the answer.
  * Side effects: the test makes one model call; choices are saved through the settings handle.
  */
 import { useState } from "react";
-import { ChatMessage, ModelReply, chat, completeCode } from "./api";
+import type { ModelReply } from "./api";
+import { formatMillis, runRoleTest } from "./speedTest";
 import { ROLES, Role, THINKING_LEVELS } from "./settings";
-import { ModelSettingsHandle, RoleCall } from "./useModelSettings";
+import { ModelSettingsHandle } from "./useModelSettings";
 import { ROLE_INFO, Segmented, THINKING_LABEL } from "./viewParts";
 
 /** Choices for "Max length". Tokens are about ¾ of a word. */
 const LENGTH_CHOICES = [64, 256, 800, 1500, 3000, 6000, 12000];
 
-/** The code the Completions test asks the model to finish, and the question the others get. */
-const CODE_TEST = { prefix: "def add(a, b):\n    ", suffix: "\n\n\nprint(add(2, 3))\n" };
-const CHAT_TEST: ChatMessage[] = [{ role: "user", content: "In one sentence, what is a Python dictionary?" }];
-/** Tokens the Completions test may use: one short line. */
-const CODE_TEST_TOKENS = 48;
 /** Characters of the test answer shown. */
 const ANSWER_PREVIEW_CHARS = 160;
 
@@ -33,13 +29,6 @@ function modelOptions(handle: ModelSettingsHandle): { value: string; label: stri
       return { value: `${endpoint.id}|${model}`, label: `${model} · ${endpoint.name}${loaded ? " · loaded" : ""}` };
     });
   });
-}
-
-/** Runs a short test of a role's model, using the role's own options. */
-function runRoleTest(role: Role, call: RoleCall): Promise<ModelReply> {
-  return role === "completions"
-    ? completeCode(call.endpoint, call.model, CODE_TEST.prefix, CODE_TEST.suffix, CODE_TEST_TOKENS)
-    : chat(call.endpoint, call.model, CHAT_TEST, call.options);
 }
 
 /** A role test: running, finished with a reply, or failed. */
@@ -133,7 +122,7 @@ function TestResultView({ result }: { result: TestResult | undefined }) {
   if (result.state === "running") return <p className="set-test">testing…</p>;
   if (result.state === "failed") return <p className="set-test errc" title={result.error}>Test failed: {result.error}</p>;
   const { millis, text, reasoning } = result.reply;
-  const time = millis < 1000 ? `${millis} ms` : `${(millis / 1000).toFixed(1)} s`;
+  const time = formatMillis(millis);
   return (
     <p className="set-test">
       <span className="okc">{time}</span>

@@ -1,7 +1,8 @@
 /**
- * Start screen concept art: the layout of one cycle (rows of tokens, milestone rings, links).
+ * Concept art (ui_kit): the layout of one cycle (rows of tokens, milestone rings, links).
  *
- * Pure: no canvas, no DOM. conceptArt.ts builds a scene for each cycle and conceptArtDraw.ts
+ * Drawn behind the Start screen and the Setup check's arrival view, each with its own four
+ * milestone names. Pure: no canvas, no DOM. conceptArt.ts builds a scene for each cycle and conceptArtDraw.ts
  * draws it at a moment in time. Ported number for number from the `Art` script in
  * docs/design/mentor-editor.html; tested in conceptArtScene.test.ts.
  */
@@ -20,8 +21,8 @@ const TOKEN_PAUSE_MS = 60;
 export const TIME_SCALE = 0.6;
 /** Drawn when the animation does not run: everything typed and filled. */
 export const STILL_EXTRA_MS = 2000;
-/** Generic milestone names (art only). */
-const MILESTONE_NAMES = ["Make it run", "Make it useful", "Make it yours", "Tests and README"];
+/** Generic milestone names (art only), the Start screen's. Any four names may be passed instead. */
+export const DEFAULT_MILESTONE_NAMES = ["Make it run", "Make it useful", "Make it yours", "Tests and README"];
 
 /** Syntax role of a token: keyword, string, number, name or comment. Sets its colour. */
 export type TokenKind = "kw" | "str" | "num" | "id" | "cm";
@@ -45,8 +46,11 @@ function seededRandom(seed: number): () => number {
   return () => (state = (state * 16807) % 2147483647) / 2147483647;
 }
 
-/** Lays out one cycle: rows of tokens with typing times, four rings and the mentor's links. */
-export function buildScene(width: number, height: number, cycle: number): Scene {
+/**
+ * Lays out one cycle: rows of tokens with typing times, four rings and the mentor's links.
+ * `names` labels the four rings (the Setup check's arrival uses its four stops).
+ */
+export function buildScene(width: number, height: number, cycle: number, names: string[] = DEFAULT_MILESTONE_NAMES): Scene {
   const random = seededRandom(11 + cycle * 97);
   const x0 = Math.max(48, width * 0.08);
   const top = 56;
@@ -75,7 +79,7 @@ export function buildScene(width: number, height: number, cycle: number): Scene 
     // A keyword line (def, for, if) opens a block; otherwise sometimes step back out.
     indent = kind < 0.18 ? Math.min(3, indent + 1) : random() < 0.25 ? Math.max(0, indent - 1) : indent;
   }
-  const rings = MILESTONE_NAMES.map((name, i) => ({ name, x: width * 0.8, y: top + 40 + i * (height * 0.13), at: (at * (i + 1)) / 4.2, radius: 10 }));
+  const rings = names.slice(0, 4).map((name, i) => ({ name, x: width * 0.8, y: top + 40 + i * (height * 0.13), at: (at * (i + 1)) / 4.2, radius: 10 }));
   return { rows, rings, links: mentorLinks(rows, rings), length: at + 1800 };
 }
 
