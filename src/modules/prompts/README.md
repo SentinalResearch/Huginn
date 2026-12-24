@@ -14,7 +14,7 @@ From `src/modules/prompts` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `mentorSystemPrompt(context, extras?)` | The Mentor's instructions plus the open file, in the project's mode (`extras.mode`). Build (default): a senior engineer pairing with the person, answering directly with working code fitted to their file and the function or module to look up. Learn: a tutor that never writes the finished code, even when asked. `extras` may also carry the task, test failures and recent terminal output. |
+| `mentorSystemPrompt(context, extras?)` | The Mentor's instructions plus the open file, in the project's mode (`extras.mode`). Build (default): a senior engineer pairing with the person, giving working code fitted to their file for "how do I" and "fix this", and one step in words for "where do I start?". Learn: a tutor that never writes the finished code, even when asked. `extras` may also carry the task, test failures and recent terminal output. |
 | `hintLadderPrompt(request)` | Four graded hints as JSON. The last rung is said in words in Learn mode (`mode: "learn"`); a fix must make the failing test pass. |
 | `anotherWayPrompt(request)` | One better way to write lines just changed, as JSON. Never a bug fix; keeps every return. |
 | `planChatSystemPrompt`, `planJsonSystemPrompt`, `planChangeSystemPrompt`, `planJsonUserMessage` (planning.ts) | The Plan screen's spoken reply and its plan JSON. A first plan is asked for whole; a revision asks only for what changes. The JSON names a pytest test per task and follows what the chat just said. |
@@ -24,6 +24,7 @@ From `src/modules/prompts` (index.ts):
 | `fileReminder(context)` | A line added to the newest question: the Mentor already has the file, so it must not ask for it. |
 | `estimateTokens(text)`, `questionRoom(contextTokens, answerTokens)`, `cutToTokens(text, max)`, `windowAround(lines, focus, max)` (budget.ts) | Fits a request into the model's context window: measures text (on the high side), says how much room a question has, and cuts text at the end or around one line, saying what is left out. |
 | `MAX_CODE_TOKENS` | The most of one file ever sent (4,000 tokens). Long files are cut around the cursor, to `context.maxTokens` when that is smaller. |
+| `directionReminder(question)` | Added after "where do I start?" and "what next?" (not shown in the chat): answer in words, no code. "" for other questions. |
 | `PROMPTS_VERSION` | Bump when a prompt's meaning changes. |
 
 `context` is `{ fileName, language, code, cursorLine?, maxTokens? }`, or `null` when no file is open.

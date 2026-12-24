@@ -10,7 +10,7 @@
  *
  * Pure functions; tested in conversation.test.ts.
  */
-import { CodeContext, MentorExtras, estimateTokens, fileReminder, mentorSystemPrompt, questionRoom } from "../prompts";
+import { CodeContext, MentorExtras, directionReminder, estimateTokens, fileReminder, mentorSystemPrompt, questionRoom } from "../prompts";
 import { MentionedFile, attachmentBlock } from "./composerTokens";
 
 /** One message in the chat panel. */
@@ -87,7 +87,7 @@ const HISTORY_SHARE = 1 / 3;
  */
 export function mentorMessages(ask: MentorQuestion): ApiMessage[] {
   const { question, files, earlier, context, extras } = ask;
-  const reminder = fileReminder(context);
+  const reminder = fileReminder(context) + directionReminder(question);
   const always = mentorSystemPrompt(null, extras) + question + reminder;
   let room = Math.max(0, questionRoom(ask.contextTokens, ask.answerTokens) - estimateTokens(always));
 
@@ -97,7 +97,7 @@ export function mentorMessages(ask: MentorQuestion): ApiMessage[] {
   room -= history.reduce((sum, turn) => sum + estimateTokens(turn.text), 0);
 
   const system = mentorSystemPrompt(context && { ...context, maxTokens: room }, extras);
-  // The model reads the files and the reminder with the question; the chat doesn't show them.
+  // The model reads the files and the reminders with the question; the chat doesn't show them.
   return [...buildMessages(system, history), { role: "user", content: question + attached + reminder }];
 }
 

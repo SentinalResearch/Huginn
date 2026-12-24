@@ -147,7 +147,7 @@ export function PlanChat(props: PlanChatProps) {
               className="tog"
               aria-pressed={props.mode === "build"}
               onClick={() => props.onMode("build")}
-              title="Build: answers straight from your code, whole-line suggestions, Apply, and tasks that tick themselves when their tests pass."
+              title="Build: working code when you ask how, whole-line suggestions, Apply, and tasks that tick themselves when their tests pass."
             >
               <i></i>Build
             </button>

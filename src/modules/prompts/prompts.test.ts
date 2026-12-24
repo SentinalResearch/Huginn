@@ -1,6 +1,6 @@
 /** Tests for prompts.ts. */
 import { describe, expect, it } from "vitest";
-import { anotherWayPrompt, hintLadderPrompt, mentorSystemPrompt, numberLines, plannerSystemPrompt } from "./prompts";
+import { directionReminder, anotherWayPrompt, hintLadderPrompt, mentorSystemPrompt, numberLines, plannerSystemPrompt } from "./prompts";
 
 describe("prompts", () => {
   const context = { fileName: "habits.py", language: "Python", code: "def add(): pass" };
@@ -62,6 +62,19 @@ describe("mentor extras", () => {
 
   it("never writes the finished code in Learn mode", () => {
     expect(mentorSystemPrompt(null, { mode: "learn" })).toContain("learning mode: never write the finished code");
+  });
+
+  it("points the way in words when asked where to start, in either mode", () => {
+    // Asked "Where should I start?", the Mentor used to write the whole task and its tests.
+    const build = mentorSystemPrompt(null, { mode: "build" });
+    expect(build).toContain("ask for direction, not for code");
+    expect(build).toContain("Write a whole file, a whole task or its tests only when they ask you to write it");
+    expect(mentorSystemPrompt(null, { mode: "learn" })).toContain("name one file and the first function");
+  });
+
+  it("repeats that beside the question, unless the person wants code", () => {
+    for (const question of ["Where should i start with data ? and other stuff.", "how do I begin?", "What should I do next?", "what's next", "What do I do now?"]) expect(directionReminder(question), question).toContain("no code");
+    for (const question of ["How do I save the habits?", "write data.py for me", "Where do I start? Show me the code", "What is the next() function?", "what is the first argument of open?", "why does line 4 fail"]) expect(directionReminder(question), question).toBe("");
   });
 
   it("answers directly with working code in Build mode, the default", () => {
