@@ -42,12 +42,20 @@ button.mtoast {
   text-align: left;
 }
 
-/* A file that could not be opened or saved, said quietly in the footer. */
-.sbar .cs-error {
+/* A file that could not be opened or saved: a note over the code's bottom right corner. */
+.cs-problem {
+  position: absolute;
+  z-index: 4;
+  right: calc(var(--rw) + 16px);
+  bottom: calc(var(--bw) + 16px);
+  max-width: 360px;
+  padding: 8px 12px;
+  border: 1px solid var(--err);
+  background: var(--surface);
   color: var(--err);
-  max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
 }
 
 /* The Milestones view before there is a plan with files. */
@@ -104,9 +112,6 @@ button.mtoast {
   margin-left: auto;
 }
 
-.fth .addf + .branch {
-  margin-left: 0;
-}
 
 
 /* Editor groups side by side (CodeArea.tsx, ui_kit SplitView). Each group is a column: its

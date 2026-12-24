@@ -2,22 +2,23 @@
  * Screen: Code, where people spend most of their time (mockup `#v-code` in
  * docs/design/mentor-editor.html). A full-width editor with panels docked around it:
  *
- *   ┌ header: … [▶ Run | 4/5 •] | (Mentor •)  ← HeaderControls, portalled into the header ┐
+ *   ┌ header: project ▾ ⎇ main ·3 | Plan Code … [ habits.py › streak ⌘P ] task | ▶ Run 4/5 | panels ┐
  *   ├────────┬──────────────────────────────────────────────┬──────────────┤
- *   │ Files  │ file tabs ……………………… project › file › function │ Mentor       │
+ *   │ Files  │ file tabs ………………………  Ln, Col  Python  ‹ ›  │ Mentor       │
  *   │ ⌘B     │ code (Monaco, ghost text)              (nudge)│ ⌘J           │
  *   │        ├──────────────────────────────────────────────┤              │
  *   │        │ Terminal ⌘`                                   │              │
- *   ├────────┴──────────────────────────────────────────────┴──────────────┤
- *   │ footer: Files  Terminal 1 failed          main  Python 3.12  Ln, Col  UTF-8 │
- *   └──────────────────────────────────────────────────────────────────────┘
+ *   └────────┴──────────────────────────────────────────────┴──────────────┘
+ *
+ * The header (HeaderControls) and the tab row (EditorStatus) carry everything a footer would, so
+ * the code runs to the bottom of the window.
  *
  * This file only wires the parts together; each part has its own file in this folder:
  * usePanels (room for panels), useOpenFiles (tabs, editor groups, save, apply), useNavigation
  * (Back and Forward), useFormatting (Ruff format), useProjectStatus (git and Python),
  * usePythonSmarts (basedpyright, from the language_server module), useMentorNote (pip, note,
  * nudge), useCodeKeys (shortcuts), CodeArea (editor groups, tabs, editor, nudge),
- * HeaderControls, StatusFooter, FilesPanel, useCodeRequest (links from other screens). The
+ * HeaderControls, EditorStatus, FilesPanel, useCodeRequest (links from other screens). The
  * Terminal, Mentor, Commit, quick open and Find in files panels come from their modules.
  *
  * The screen stays mounted when another screen shows (`active` false), so open panels, tabs,
@@ -52,7 +53,7 @@ import { laterMilestoneOf } from "./milestoneGroups";
 import { runFileCommand } from "./runCommand";
 import { CodeArea } from "./CodeArea";
 import { HeaderControls } from "./HeaderControls";
-import { StatusFooter } from "./StatusFooter";
+import { EditorStatus, ProblemNote } from "./EditorStatus";
 import { FilesPanel } from "./FilesPanel";
 import { NoProject } from "./EmptyStates";
 import "./codeScreen.css";
@@ -138,6 +139,8 @@ function ProjectCode(props: ProjectCodeProps) {
   const runText = current ? runFileCommand(current.path, root, status.python.interpreter, shellQuote) : null;
   const later = useMemo(() => (plan ? laterMilestoneOf(plan) : new Map<string, number>()), [plan]);
   const relative = (path: string) => relativePath(path, root);
+  // The function or class around the cursor, for the header.
+  const symbol = current?.path.endsWith(".py") ? enclosingSymbol(current.text, cursor.line) : null;
 
   // ⌘P in App and the header's search box bump this signal (its first value is not a request).
   const firstSignal = useRef(props.quickOpenSignal);
@@ -220,7 +223,7 @@ function ProjectCode(props: ProjectCodeProps) {
     return wasOpen;
   };
 
-  /** The cursor moved in a group's editor: the footer and Back follow the focused group only. */
+  /** The cursor moved in a group's editor: the status and Back follow the focused group only. */
   const onCursor = (groupId: string, path: string, line: number, column: number) => {
     if (groupId !== files.groups.focusedId) return;
     setCursor({ line, column });
@@ -240,6 +243,7 @@ function ProjectCode(props: ProjectCodeProps) {
     toggleFiles: () => toggle("files"),
     toggleTerminal: () => toggle("terminal"),
     toggleMentor,
+    toggleFocus: panelsHandle.toggleFocus,
     openQuickOpen: () => setQuickOpen(true),
     findInFiles: () => setFindOpen(true),
     runFile: () => void runFile(),
@@ -267,6 +271,7 @@ function ProjectCode(props: ProjectCodeProps) {
     { label: "Go forward", keys: "⌃⇧-", run: navigation.goForward },
     { label: "Toggle terminal", keys: keysOf("toggleTerminal"), run: () => toggle("terminal") },
     { label: "Toggle files", keys: keysOf("toggleFiles"), run: () => toggle("files") },
+    { label: "Just the code", keys: keysOf("toggleFocus"), run: panelsHandle.toggleFocus },
     { label: "Ask the mentor", keys: keysOf("toggleMentor"), run: askMentor },
   ];
 
@@ -297,9 +302,8 @@ function ProjectCode(props: ProjectCodeProps) {
       <CodeArea
         active={active}
         theme={theme}
-        projectName={project.name}
         files={files}
-        symbol={current?.path.endsWith(".py") ? enclosingSymbol(current.text, cursor.line) : null}
+        status={current && <EditorStatus cursor={cursor} python={status.python} smartsNote={smarts.state === "off" ? smarts.note : null} mode={plan?.mode ?? null} />}
         failuresOf={failuresOf}
         onCursor={onCursor}
         onFocusEditor={onFocusEditor}
@@ -312,9 +316,6 @@ function ProjectCode(props: ProjectCodeProps) {
       <FilesPanel
         open={active && panels.files}
         root={root}
-        projectName={project.name}
-        branch={status.branch}
-        ahead={status.ahead}
         plan={plan}
         activePath={files.tabs.activePath}
         onOpenFile={(path, planned) => void files.openFile(path, planned)}
@@ -364,21 +365,7 @@ function ProjectCode(props: ProjectCodeProps) {
         feedStorage={feedStorage}
         readProjectFile={readMentionFile}
       />
-      <StatusFooter
-        active={active}
-        filesOpen={panels.files}
-        terminalOpen={panels.terminal}
-        onToggleFiles={() => toggle("files")}
-        onToggleTerminal={() => toggle("terminal")}
-        failed={checks.tests?.failed ?? 0}
-        branch={status.branch}
-        pythonLabel={status.python.label}
-        interpreter={status.python.interpreter}
-        cursor={current ? cursor : null}
-        mode={plan?.mode ?? null}
-        error={files.error ?? formatting.note}
-        smartsNote={smarts.state === "off" ? smarts.note : null}
-      />
+      {active && <ProblemNote text={files.error ?? formatting.note} />}
       <div className={`scrim${active && (quickOpen || commitOpen || findOpen) ? " on" : ""}`} id="scrim" onClick={closeSheets} />
       <QuickOpen
         open={active && quickOpen}
@@ -416,9 +403,15 @@ function ProjectCode(props: ProjectCodeProps) {
         tests={checks.tests}
         testsRunning={checks.running}
         onShowTests={showTests}
-        mentorOpen={panels.mentor}
+        branch={status.branch}
+        changed={status.statuses?.length ?? 0}
+        ahead={status.ahead}
+        onCommit={() => setCommitOpen(true)}
+        place={current ? { file: relative(current.path), symbol } : null}
+        panels={panels}
+        onTogglePanel={(name) => (name === "mentor" ? toggleMentor() : toggle(name))}
+        onToggleFocus={panelsHandle.toggleFocus}
         mentorActivity={mentorActivity}
-        onToggleMentor={toggleMentor}
         note={note}
       />
     </>

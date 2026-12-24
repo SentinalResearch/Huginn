@@ -14,7 +14,7 @@ import { CSSProperties, useEffect, useMemo, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import type { ModelSettingsHandle, Role } from "../../modules/model_settings";
 import type { StartScreenProps } from "../types";
-import { useConceptArt } from "../../modules/ui_kit";
+import { HuginnMark, Icon, TitleText, useConceptArt } from "../../modules/ui_kit";
 import { NewProjectPanel } from "./NewProjectPanel";
 import { RecentPanel } from "./RecentPanel";
 import "./start.css";
@@ -55,8 +55,8 @@ export function StartScreen({ active, theme, models, recent, onOpenProject, onPr
         <canvas className="art" ref={canvas} aria-hidden="true" />
         <div className="veil" />
         <div className="hello">
-          <div className="logo rise"><i /></div>
-          <h1 className="rise" style={rise(1)}><span>{greeting}</span>.</h1>
+          <div className="rise"><HuginnMark /></div>
+          <h1 className="rise" style={rise(1)}><TitleText text={greeting} /></h1>
           <p className="lead rise" style={rise(2)}>Every program starts as a few lines.<br />What would you like to work on?</p>
           <p className="models rise" style={rise(3)}>
             <ModelLine label="Completions" role="completions" models={models} />
@@ -73,13 +73,13 @@ export function StartScreen({ active, theme, models, recent, onOpenProject, onPr
           </div>
           <div className="pick rise" style={rise(4)}>
             <button className={`opt${choice === "new" ? " on" : ""}`} aria-expanded={choice === "new"} onClick={() => toggle("new")}>
-              <span className="ic"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg></span>
+              <span className="ic"><Icon name="plus" /></span>
               <b>New project</b>
               <span>Start from an idea. We plan it together.</span>
               <kbd>⌘N</kbd>
             </button>
             <button className={`opt${choice === "open" ? " on" : ""}`} aria-expanded={choice === "open"} onClick={() => toggle("open")}>
-              <span className="ic"><svg viewBox="0 0 16 16"><path d="M2.5 4.5h4l1.5 1.5h5.5v6h-11z" /></svg></span>
+              <span className="ic"><Icon name="folder" /></span>
               <b>Existing project</b>
               <span>Continue one, or open a folder.</span>
               <kbd>⌘O</kbd>

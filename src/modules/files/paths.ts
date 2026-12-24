@@ -21,28 +21,6 @@ export function isInside(path: string, folder: string): boolean {
   return path === folder || path.startsWith(prefix);
 }
 
-/** The small colored badge shown before a file name in the tree, as in Xcode's navigator. */
-export interface FileBadge {
-  /** Up to 2 letters, for example "py". */
-  label: string;
-  /** Color family, matched by `.tree-ic.<kind>` in App.css. */
-  kind: "python" | "doc" | "data" | "other";
-}
-
-/** File extensions grouped by badge color. */
-const BADGE_KINDS: Record<string, FileBadge["kind"]> = {
-  py: "python", pyi: "python",
-  md: "doc", txt: "doc", rst: "doc",
-  json: "data", toml: "data", yaml: "data", yml: "data", cfg: "data", ini: "data", csv: "data",
-};
-
-/** Picks the badge for a file name from its extension. */
-export function fileBadge(name: string): FileBadge {
-  const dot = name.lastIndexOf(".");
-  const extension = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
-  return { label: extension.slice(0, 2) || "·", kind: BADGE_KINDS[extension] ?? "other" };
-}
-
 /**
  * Folders that hold tools' files, not the person's code. The tree shows them greyed out
  * (mockup: `.ign` on `.venv`) and does not open them; quick open never searches them.

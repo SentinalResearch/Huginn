@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import type { WrapUpAnswer } from "./useWrapUp";
 import { MarkedText } from "./MarkedText";
+import { TitleText } from "../../modules/ui_kit";
 
 /** Props for CloseTop. */
 export interface CloseTopProps {
@@ -48,7 +49,7 @@ export function CloseTop(props: CloseTopProps) {
     <div className="pjtop">
       <div className="pjhead">
         <p className="over rise">{props.overline}</p>
-        <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}>{props.headline}</h1>
+        <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}><TitleText text={props.headline} /></h1>
         <p className="lead rise" style={{ "--i": 2 } as React.CSSProperties}>
           {lead.sentence}
           {lead.concepts.length > 0 && (

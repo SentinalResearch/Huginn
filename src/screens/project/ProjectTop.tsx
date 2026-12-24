@@ -9,6 +9,7 @@ import { Plan, nextTask } from "../../modules/project_space";
 import { BRIEF_WORDS, briefSegments, clipWords } from "./brief";
 import { allMilestonesDone, headline, lead, overline } from "./projectText";
 import type { CachedAnswer } from "./useCachedAnswer";
+import { TitleText } from "../../modules/ui_kit";
 
 /** Props for ProjectTop. */
 export interface ProjectTopProps {
@@ -31,7 +32,7 @@ export function ProjectTop({ projectName, plan, checks, brief, onContinue, onWra
     <div className="pjtop">
       <div className="pjhead">
         <p className="over rise">{overline(projectName, plan)}</p>
-        <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}>{headline(plan)}</h1>
+        <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}><TitleText text={headline(plan)} /></h1>
         <p className="lead rise" style={{ "--i": 2 } as React.CSSProperties}>{lead(plan, checks.tests)}</p>
         <div className="pjgo rise" style={{ "--i": 3 } as React.CSSProperties}>
           {finished ? (

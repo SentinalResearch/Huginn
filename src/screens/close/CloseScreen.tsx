@@ -26,6 +26,7 @@ import { useCloseFacts } from "./useCloseFacts";
 import { reviewState, useWrapUp } from "./useWrapUp";
 import { codeRoom, wrapUpFacts } from "./wrapUp";
 import "./close.css";
+import { TitleText } from "../../modules/ui_kit";
 
 /** A test run younger than this counts as recent; an older one is run again when the page opens. */
 const RECENT_TESTS_MS = 10 * 60 * 1000;
@@ -165,7 +166,7 @@ function EmptyClose({ active, onPlan }: { active: boolean; onPlan: () => void })
     <section className={`view${active ? " on" : ""}`} id="v-close" aria-hidden={!active}>
       <div className="cl-empty">
         <p className="over rise">Wrap-up</p>
-        <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}>Nothing to wrap up yet.</h1>
+        <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}><TitleText text="Nothing to wrap up yet" /></h1>
         <p className="lead rise" style={{ "--i": 2 } as React.CSSProperties}>When a project's milestones are done, this page checks it, writes its report and helps you ship it.</p>
         <div className="rise" style={{ "--i": 3 } as React.CSSProperties}>
           <button className="btn pri" onClick={onPlan}>Plan a project →</button>

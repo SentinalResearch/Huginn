@@ -19,8 +19,9 @@
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_FIND_OPTIONS, FindOptions, TextMatch, buildPattern, replaceMatches } from "./findText";
 import { ProjectSearch, searchProject } from "./searchProject";
-import { fileBadge, relativePath } from "./paths";
+import { relativePath } from "./paths";
 import "./files.css";
+import { FileIcon } from "../ui_kit";
 
 /** What Find in files needs from its parent. */
 export interface FindInFilesProps {
@@ -222,7 +223,7 @@ function MatchRow({ hit, relative, fileCount, selected, onHover, onOpen }: Match
     <>
       {fileCount !== null && (
         <li className="sec fif-file">
-          <span className="fi">{fileBadge(name).label}</span>
+          <FileIcon name={name} />
           {relative}
           <small>{fileCount}</small>
         </li>

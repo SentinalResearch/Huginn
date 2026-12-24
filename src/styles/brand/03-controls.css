@@ -1,0 +1,261 @@
+/*
+ * The brand look, part 3: controls. Square corners and thin rules, as the website's playground;
+ * the main action is a block of ink.
+ */
+
+/* Icons: thin lines (modules/ui_kit/Icon.tsx). Some shapes fill themselves. */
+svg.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+:is(.ibtn, .tib, .sbar, .qs, .psw, .rg, .branch, .send, .opt) svg.icon,
+.term .tib:first-child svg.icon {
+  fill: none;
+  stroke-width: 1.1;
+}
+svg.icon [fill="currentColor"] {
+  fill: currentColor;
+  stroke: none;
+}
+
+.btn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 0;
+  border-color: var(--line2);
+  background: none;
+  font-weight: 600;
+  font-size: 13px;
+}
+.btn:hover {
+  border-color: var(--ink);
+}
+.btn.pri {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.btn.ghost:hover {
+  border-color: transparent;
+}
+.btn.sm,
+.btn.set-sm {
+  height: 24px;
+  padding: 0 8px;
+}
+.ibtn,
+.tib,
+.sbar button,
+.links button,
+.psw,
+.branch {
+  border-radius: 0;
+}
+.ibtn.on {
+  background: var(--sunk);
+}
+.tib {
+  color: var(--sub);
+}
+.send,
+.comp2 .send,
+.ideabox .send,
+.comp .send {
+  width: 28px;
+  height: 28px;
+  border-radius: 0;
+}
+
+/* Boxes you write in. */
+.comp2,
+.ideabox,
+.comp,
+.cmsg textarea,
+.cbox,
+.newt {
+  border-radius: 0;
+  border-color: var(--line2);
+}
+.comp2:focus-within,
+.ideabox:focus-within {
+  border-color: var(--ink);
+}
+.comp2 textarea,
+.ideabox textarea {
+  font-size: 14px;
+  line-height: 20px;
+}
+select,
+.set-sel,
+.envd select {
+  font-family: var(--sans);
+  border-radius: 0;
+}
+
+/* One of a few: words with a rule around them, the chosen one in ink. */
+.envs,
+.tv {
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+.envs button,
+.tv button {
+  padding: 3px 10px;
+  border-radius: 0;
+  font-size: 12px;
+  line-height: 20px;
+}
+.envs button.on,
+.tv button.on {
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: none;
+}
+
+/* File tabs: the front one is the same surface as the code under it. */
+.ftabs {
+  height: 34px;
+  padding: 0 4px 0 0;
+  gap: 0;
+  margin-bottom: 0;
+  background: var(--bg);
+}
+.ftabs .ftabs-strip {
+  gap: 0;
+}
+.ftabs .ftabs-strip button {
+  height: 34px;
+  padding: 0 8px 0 12px;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--mute);
+}
+.ftabs .ftabs-strip button.on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.cs-group.unfocused .ftabs .ftabs-strip button.on {
+  background: var(--surface);
+  box-shadow: none;
+}
+/* The setup journey draws its own single tab, without the strip. */
+.setupj .ftabs > button {
+  height: 34px;
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+/* The status at the end of the tab row (screens/code/EditorStatus.tsx). */
+.ftabs .crumbs {
+  /* One line high and wrapping: a fact that doesn't fit drops out whole, the last one first. */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  height: 16px;
+  max-width: 60%;
+  padding: 0 8px;
+  font: 400 11px/16px var(--mono);
+  color: var(--mute);
+}
+.setupj .ftabs .crumbs {
+  display: block;
+}
+.term .th {
+  height: 34px;
+}
+.ttabs button {
+  border-radius: 0;
+  font-weight: 600;
+}
+.ttabs button.on {
+  background: none;
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* Files: one row on top, then 26 px rows, so more of the project shows. */
+.fth {
+  flex-wrap: nowrap;
+  height: 34px;
+  padding: 0 4px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.fth .tv {
+  order: 0;
+  flex: none;
+  margin: 0;
+  border: 0;
+  gap: 4px;
+}
+.fth .tv button {
+  flex: none;
+  padding: 2px 4px;
+  font-weight: 600;
+}
+.fth .tv button.on {
+  background: none;
+  color: var(--ink);
+}
+.ftl {
+  padding: 4px 0;
+}
+.ftl li {
+  padding: 3px 12px;
+  border-radius: 0;
+}
+.ftl li.sel {
+  background: var(--sunk);
+  font-weight: 600;
+}
+img.fi,
+.fx li.hub img.fi,
+.docs img.fi {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 0;
+  background: none;
+}
+
+/* Small labels and chips. */
+.over,
+.lk2,
+.files .sec,
+.ftl .grp {
+  font: 400 11px/16px var(--mono);
+  letter-spacing: 0;
+  color: var(--mute);
+}
+.sugg button,
+.pthread .note,
+.tkst,
+.stcols li em,
+.todo .tag,
+.todo .tag2,
+.st,
+.chips span,
+kbd,
+code {
+  border-radius: 0;
+}
+.pthread .note {
+  padding: 4px 8px;
+  font: 400 11px/16px var(--mono);
+}
+.pthread .note::before {
+  background: none;
+  border: 1.5px solid var(--accent);
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+}
+.prog,
+.prog b,
+.stbar i {
+  border-radius: 0;
+}

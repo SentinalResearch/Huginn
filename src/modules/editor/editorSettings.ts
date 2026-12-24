@@ -10,7 +10,7 @@
 
 /** Everything the person can set about the editor. */
 export interface EditorSettings {
-  /** Code font size in px. Lines are twice as tall (the mockup's 14 px on 28 px lines). */
+  /** Code font size in px. Lines are 1.6 times as tall (CodeEditor.tsx). */
   fontSize: number;
   /** Spaces per indent level for new lines. Files that already indent differently keep theirs. */
   tabSize: number;

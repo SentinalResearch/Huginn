@@ -46,7 +46,7 @@ export interface CodeEditorProps {
   onChange: (text: string) => void;
   /** Called when the person presses ⌘S inside the editor, with the exact text at that moment. */
   onSave: (text: string) => void;
-  /** Called when the cursor moves, with 1-based line and column, for the footer and crumbs. */
+  /** Called when the cursor moves, with 1-based line and column, for the tab row and the header. */
   onCursorChange?: (line: number, column: number) => void;
   /** "light" or "dark": picks the mentor-light or mentor-dark theme. */
   theme: "light" | "dark";
@@ -70,11 +70,14 @@ const GUTTER_DELAY_MS = 150;
 /** How long a revealed line stays highlighted (ms); matches the fade in editor.css. */
 const FLASH_MS = 2400;
 
+/** Line height as a multiple of the font size. The mockup used 2, which showed a third fewer lines of code. */
+const LINE_HEIGHT = 1.6;
+
 /** Monaco options that make the editor look like the mockup. Kept together so they are easy to compare. */
 const OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
   fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace",
   fontSize: 14,
-  lineHeight: 28, // `pre.src`: 14px/28px.
+  lineHeight: 22, // See LINE_HEIGHT.
   // Line numbers: 5 digits of JetBrains Mono at 14 px is about the mockup's 40 px column, and
   // 22 px of decoration space after it brings the code to 64 px, where the mockup starts it.
   lineNumbersMinChars: 5,
@@ -100,15 +103,15 @@ const OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
 };
 
 /**
- * The mockup's options with the person's settings on top. Lines stay twice the font size (the
- * mockup's 14/28), so a bigger font keeps the same airy look. `@monaco-editor/react` passes
+ * The mockup's options with the person's settings on top. Lines grow with the font size
+ * (LINE_HEIGHT), so a bigger font keeps the same look. `@monaco-editor/react` passes
  * changed options to the live editor, so a new setting shows at once.
  */
 function optionsFor(settings: EditorSettings): monaco.editor.IStandaloneEditorConstructionOptions {
   return {
     ...OPTIONS,
     fontSize: settings.fontSize,
-    lineHeight: settings.fontSize * 2,
+    lineHeight: Math.round(settings.fontSize * LINE_HEIGHT),
     tabSize: settings.tabSize,
     wordWrap: settings.wordWrap ? "on" : "off",
   };
@@ -193,7 +196,7 @@ function useGutterMarks(editorRef: EditorRef, mounted: boolean, path: string, te
 
 /**
  * Reports the cursor once the editor shows another file. Monaco does not always send a cursor
- * event when it swaps files, and the footer and the Back history need to know where the
+ * event when it swaps files, and the tab row and the Back history need to know where the
  * cursor is in the file now in front.
  */
 function useReportCursorOnSwitch(editorRef: EditorRef, mounted: boolean, path: string, onCursorRef: RefObject<CodeEditorProps["onCursorChange"]>) {

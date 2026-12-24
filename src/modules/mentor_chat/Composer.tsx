@@ -8,8 +8,8 @@
  * Display and input only; MentorFeed.tsx owns what happens.
  */
 import { KeyboardEvent, RefObject } from "react";
-import { fileBadge } from "../files";
 import { useTokenMenu } from "./useTokenMenu";
+import { FileIcon, Icon } from "../ui_kit";
 
 /** What the composer shows and reports. */
 export interface ComposerProps {
@@ -75,7 +75,7 @@ export function Composer(props: ComposerProps) {
                 menu.pick(i);
               }}
             >
-              <span className="fi">{menu.kind === "@" ? fileBadge(row.value).label : "/"}</span>
+              {menu.kind === "@" ? <FileIcon name={row.value} /> : <span className="fi">/</span>}
               <span className="nm">{row.value}</span>
               {row.hint && <small>{row.hint}</small>}
             </li>
@@ -116,9 +116,7 @@ export function Composer(props: ComposerProps) {
             </button>
           )}
           <button className="send" aria-label="Send" onClick={onSend} disabled={!ready || busy || !draft.trim()}>
-            <svg viewBox="0 0 16 16" aria-hidden>
-              <path d="M8 13V3M4 7l4-4 4 4" />
-            </svg>
+            <Icon name="arrowUp" />
           </button>
         </div>
       </div>

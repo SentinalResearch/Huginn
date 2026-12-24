@@ -1,5 +1,5 @@
 /**
- * Tests for enclosingSymbol.ts: which function the crumbs name for a cursor line.
+ * Tests for enclosingSymbol.ts: which function the header names for a cursor line.
  */
 import { describe, expect, it } from "vitest";
 import { enclosingSymbol } from "./enclosingSymbol";

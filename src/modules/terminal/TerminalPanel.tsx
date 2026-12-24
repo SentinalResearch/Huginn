@@ -62,29 +62,27 @@ function readNewestLines(terminal: Terminal): string[] {
 }
 
 /**
- * The mockup's design tokens (src/styles/design/01-tokens.css) as xterm.js colours. xterm.js
- * draws on a canvas and cannot read CSS variables, so the values are copied here: keep them in
- * step with the tokens. Background is --surface (the panel), text and cursor --ink, and the
- * ANSI colours map to --err, --ok, --warn and --accent-fg so `pytest` output uses the design's
- * red and green. "white" maps to --sub in light mode, or it would vanish on the white panel.
- * The scrollbar uses --line2 (and --faint while hovered or dragged), like the app's other quiet
- * scrollbars, instead of xterm.js's default grey slab.
+ * The brand's colours (src/styles/brand/01-tokens.css) as xterm.js colours. xterm.js draws on a
+ * canvas and cannot read CSS variables, so the values are copied here: keep them in step with
+ * the tokens. Background is --bg (the panel), text and cursor --ink, and the ANSI colours map to
+ * --err, --ok, --warn and --accent-fg, so `pytest` output uses the app's own red and green.
+ * "white" maps to --sub in light mode, or it would vanish on the light panel.
  */
 const THEMES = {
   light: {
-    background: "#fdfcfa", foreground: "#1c1b19", cursor: "#1c1b19", cursorAccent: "#fdfcfa",
+    background: "#f7f6f2", foreground: "#0a0a0a", cursor: "#0a0a0a", cursorAccent: "#f7f6f2",
     selectionBackground: "rgba(42,68,224,.16)",
-    black: "#1c1b19", red: "#c0352b", green: "#2f7d4f", yellow: "#a5600f", blue: "#2a44e0",
-    magenta: "#8a4fb0", cyan: "#1f7a8c", white: "#5e5d58",
-    brightBlack: "#8d8c86", brightRed: "#c0352b", brightGreen: "#2f7d4f", brightYellow: "#a5600f",
-    brightBlue: "#2a44e0", brightMagenta: "#8a4fb0", brightCyan: "#1f7a8c", brightWhite: "#1c1b19",
+    black: "#0a0a0a", red: "#c0352b", green: "#2f7d4f", yellow: "#a5600f", blue: "#2a44e0",
+    magenta: "#8a4fb0", cyan: "#1f7a8c", white: "#4a4a46",
+    brightBlack: "#5e5e5a", brightRed: "#c0352b", brightGreen: "#2f7d4f", brightYellow: "#a5600f",
+    brightBlue: "#2a44e0", brightMagenta: "#8a4fb0", brightCyan: "#1f7a8c", brightWhite: "#0a0a0a",
     scrollbarSliderBackground: "#d6d5cf", scrollbarSliderHoverBackground: "#b9b8b2", scrollbarSliderActiveBackground: "#b9b8b2",
   },
   dark: {
-    background: "#1e1e1c", foreground: "#ecebe6", cursor: "#ecebe6", cursorAccent: "#1e1e1c",
+    background: "#0a0a0a", foreground: "#f2f2f0", cursor: "#f2f2f0", cursorAccent: "#0a0a0a",
     selectionBackground: "rgba(61,90,254,.3)",
     black: "#4a4945", red: "#ff7a6e", green: "#6cc48f", yellow: "#e0a458", blue: "#8c9eff",
-    magenta: "#c99ee8", cyan: "#7fc8d6", white: "#ecebe6",
+    magenta: "#c99ee8", cyan: "#7fc8d6", white: "#f2f2f0",
     brightBlack: "#77766f", brightRed: "#ff7a6e", brightGreen: "#6cc48f", brightYellow: "#e0a458",
     brightBlue: "#8c9eff", brightMagenta: "#c99ee8", brightCyan: "#7fc8d6", brightWhite: "#ffffff",
     scrollbarSliderBackground: "#3a3a36", scrollbarSliderHoverBackground: "#4a4945", scrollbarSliderActiveBackground: "#4a4945",

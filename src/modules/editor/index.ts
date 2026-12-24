@@ -5,7 +5,7 @@
 export { CodeEditor } from "./CodeEditor";
 export type { CodeEditorProps, RevealRequest } from "./CodeEditor";
 export { EditorTabs } from "./EditorTabs";
-export type { EditorTabsProps, TabCrumbs } from "./EditorTabs";
+export type { EditorTabsProps } from "./EditorTabs";
 export { EMPTY_OPEN_FILES, activeFile, diskChangeFor, isDirty, openFilesReducer } from "./openFiles";
 export type { DiskChange, OpenFile, OpenFilesAction, OpenFilesState } from "./openFiles";
 export { languageFor } from "./languages";

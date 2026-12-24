@@ -1,0 +1,149 @@
+/*
+ * The brand look, part 4: titles and content on each page. Titles are the website's: bold,
+ * tight, large, with a blue full stop (modules/ui_kit/TitleText.tsx).
+ */
+.stop {
+  color: var(--accent);
+}
+.start h1,
+.hello h1,
+.proj h1,
+.close h1,
+.pjc h1,
+.phead h2,
+.setp > h1,
+.cs-empty h1,
+.setupj .jhello h1 {
+  font: 700 48px/48px var(--sans);
+  letter-spacing: -0.055em;
+}
+.hello h1,
+.setupj .jhello h1 {
+  font-size: 64px;
+  line-height: 60px;
+  margin-bottom: 16px;
+}
+.hello .hmark,
+.setupj .jhello .hmark {
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 16px;
+}
+/* Room for a two-line greeting beside the actions. */
+.hello,
+.setupj .jhello {
+  max-width: 560px;
+}
+.hello .lead,
+.start .lead,
+.proj .lead,
+.pjc .lead,
+.setp > .lead,
+.close .lead,
+.setupj .jhello .lead {
+  font-size: 15px;
+  line-height: 22px;
+}
+.mhead .lk2,
+.set-title {
+  font: 700 28px/32px var(--sans);
+  letter-spacing: -0.045em;
+  color: var(--ink);
+}
+.corner .opt b,
+.setupj .jcorner .opt b {
+  font: 700 24px/28px var(--sans);
+  letter-spacing: -0.035em;
+}
+.tact,
+.pstart,
+.next {
+  font: 600 16px/24px var(--sans);
+  letter-spacing: -0.01em;
+}
+.spine b,
+.nexts b {
+  font: 700 18px/24px var(--sans);
+  letter-spacing: -0.025em;
+}
+.learned b,
+.clstats b {
+  font: 700 40px/40px var(--sans);
+  letter-spacing: -0.05em;
+}
+.setupj .scode > .gnext {
+  padding: 6px 10px 6px 14px;
+  border-radius: 0;
+  font: 600 14px/20px var(--sans);
+}
+
+/* Less empty room around the plan and the project, so more of both shows. */
+.pcanvas {
+  padding: 32px 48px 88px;
+}
+.pbody {
+  margin-top: 32px;
+}
+.pjc {
+  padding-top: 32px;
+}
+
+/* Conversations. */
+.m,
+.pthread .m,
+.mentor .m,
+.pthread .u,
+.mentor .u.you {
+  font-size: 14px;
+  line-height: 21px;
+}
+.u,
+.pthread .u,
+.mentor .u.you {
+  border-radius: 10px;
+}
+.mentor .m pre.md-code,
+.udiff,
+.set-code {
+  border-left: 2px solid var(--line2);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+/* Boxes become ruled sections. */
+.card,
+.pjbrief,
+.pjneed .need li,
+.docs li,
+.nexts a,
+.map .mcanvas,
+.blk,
+.cfiles label,
+.corner .panel {
+  border-radius: 0;
+}
+.pjbrief {
+  border-width: 1px 0 0;
+  border-color: var(--ink);
+  background: none;
+  padding: 12px 0 0;
+}
+.mnode,
+.road .cur {
+  border-radius: 0;
+}
+
+/* Settings: bold words in the list, a blue rule beside the current one. */
+.set-nav > button {
+  border-radius: 0;
+}
+.set-nav > button b,
+.setrow b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.set-nav > button.on {
+  background: none;
+  box-shadow: inset 2px 0 0 var(--accent);
+}

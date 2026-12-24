@@ -27,7 +27,7 @@ From `src/modules/files` (index.ts):
 | `readFile(path)` / `writeFile(path, text)` | Read or save a text file. |
 | `watchFolder(path)`, `unwatchFolder(path)`, `onFilesChanged(handler)` | Watch the open project for changes made outside the app (git pull, Finder, scripts). `handler(root)` runs at most about every half second, after changes that can alter the tree or git markers. The Code screen's `useProjectStatus` uses these to refresh the tree. |
 | `createDir(path)`, `renamePath(from, to)`, `trashPath(path)`, `revealInFinder(path)` | Make a folder, rename (never overwrites), move to the Trash (recoverable), show in Finder. |
-| `baseName(path)`, `isInside(path, folder)`, `relativePath(path, root)`, `fileBadge(name)`, `isIgnoredFolder(name)`, `isHiddenName(name)` | Path helpers; `fileBadge` gives the tree's two-letter file badge. |
+| `baseName(path)`, `isInside(path, folder)`, `relativePath(path, root)`, `isIgnoredFolder(name)`, `isHiddenName(name)` | Path helpers. |
 
 ## The two halves
 
