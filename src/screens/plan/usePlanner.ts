@@ -26,8 +26,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatMessage, ModelSettingsHandle, RoleCall, streamChat, useStreamedAnswer } from "../../modules/model_settings";
-import { Plan, PlanDraft, parsePlanReply, planSummary, planToDraftJson } from "../../modules/project_space";
-import { PLAN_SCHEMA, planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage } from "../../modules/prompts";
+import { Plan, PlanDraft, parsePlanReply, planForRevision, planSummary } from "../../modules/project_space";
+import { PLAN_CHANGE_SCHEMA, PLAN_SCHEMA, estimateTokens, planChangeSystemPrompt, planChatSystemPrompt, planJsonSystemPrompt, planJsonUserMessage, questionRoom } from "../../modules/prompts";
 import { visibleAnswer } from "./text";
 
 /** One item in the thread: a mentor message, the person's message, a note chip, or typing dots. */
@@ -72,7 +72,10 @@ export const LINES = {
   revisit:
     "Here is your plan. Tell me what changed, for example \"we're tokenizing characters, not words\", and I'll update the milestones and tasks. Finished work stays finished.",
   noModel: "To plan together I need a Planner model. Pick one in **Models** (⌘,), then send your message again.",
-  noAnswer: "I couldn't reach the Planner model just now. Check it in **Models** (⌘,) and try again, or press **Skip planning** in the header to start coding without a plan.",
+  /** `why` is the server's own message, so a wrong model or a full context window is not mistaken for a server that is off. */
+  noAnswer: (why: string) =>
+    `The Planner model didn't answer${why ? `: ${why}` : "."}\n\nCheck it in **Models** (⌘,) and try again, or press **Skip planning** in the header to start coding without a plan.`,
+  onlyThought: "The Planner model used its whole answer for thinking. In **Models** (⌘,), choose less **Thinking** or a longer **Max length** for the Planner, then try again.",
   noPlan: "I couldn't turn that into a plan this time. Try saying it another way, or add a little more detail.",
 };
 
@@ -89,20 +92,50 @@ const PLAN_JSON_ATTEMPTS = 2;
 const RETRY_NUDGE = "\n\nYour last answer was not a JSON object. Reply with the JSON object only, starting with {.";
 /** JSON needs steady output more than variety. */
 const PLAN_TEMPERATURE = 0.2;
-/** Small local models have small context windows: only the latest messages go to the JSON call. */
+/** Most messages sent to either call: small local models have small context windows. */
 const MAX_HISTORY = 12;
 
-/** The thread as chat messages for the model (notes and typing dots left out). */
-function historyOf(items: ThreadItem[]): ChatMessage[] {
-  return items
-    .filter((item) => item.kind === "m" || item.kind === "u")
-    .slice(-MAX_HISTORY)
-    .map((item) => ({ role: item.kind === "u" ? "user" : "assistant", content: item.text }));
+/**
+ * The thread as chat messages for the model, used by both the chat reply and the plan JSON.
+ *
+ * A long thread is cut to MAX_HISTORY messages: the person's first message, then the latest
+ * ones. The first is always kept because it says what they want to build; without it the
+ * Planner forgot the idea after about six exchanges and planned from the small talk that followed.
+ *
+ * @param items The thread, oldest first. Notes and typing dots are left out.
+ * @returns At most MAX_HISTORY messages, oldest first.
+ */
+export function historyOf(items: ThreadItem[]): ChatMessage[] {
+  const talk = items.filter((item) => item.kind === "m" || item.kind === "u");
+  const latest = talk.slice(-MAX_HISTORY);
+  const idea = talk.find((item) => item.kind === "u");
+  // The idea takes the place of the oldest of the latest messages, so the size stays the same.
+  const kept = idea && !latest.includes(idea) ? [idea, ...latest.slice(1)] : latest;
+  return kept.map((item) => ({ role: item.kind === "u" ? "user" : "assistant", content: item.text }));
 }
 
 /** The thread as plain lines for the JSON prompt. */
 function conversationText(history: ChatMessage[]): string {
   return history.map((m) => `${m.role === "user" ? "Student" : "Planner"}: ${m.content}`).join("\n");
+}
+
+/**
+ * Room for the answer to a revision: the changes only, far less than a whole plan. Used to decide
+ * how much of the plan fits in the question.
+ */
+const REVISION_ANSWER_TOKENS = 1200;
+
+/**
+ * The two messages of the plan JSON call: for a first plan, or for changes to `plan`. A plan too
+ * long for the model's context window goes without what each task does.
+ */
+function planJsonMessages(call: RoleCall, history: ChatMessage[], plan: Plan | null): { system: string; request: string } {
+  const conversation = conversationText(history);
+  if (!plan) return { system: planJsonSystemPrompt(), request: planJsonUserMessage(conversation, null) };
+  const system = planChangeSystemPrompt();
+  const whole = planJsonUserMessage(conversation, planForRevision(plan, true));
+  const fits = estimateTokens(system + whole) <= questionRoom(call.contextTokens, REVISION_ANSWER_TOKENS);
+  return { system, request: fits ? whole : planJsonUserMessage(conversation, planForRevision(plan, false)) };
 }
 
 /**
@@ -114,18 +147,19 @@ function conversationText(history: ChatMessage[]): string {
  * Side effect: up to two model calls.
  */
 export async function requestDraft(call: RoleCall, history: ChatMessage[], plan: Plan | null, running = new Set<() => void>()): Promise<PlanDraft | null> {
-  const request = planJsonUserMessage(conversationText(history), plan ? planToDraftJson(plan) : null);
+  const { system, request } = planJsonMessages(call, history, plan);
+  const revising = plan !== null;
   const options = {
     ...call.options,
     reasoningEffort: PLAN_JSON_THINKING,
     maxTokens: Math.max(call.options.maxTokens, MIN_PLAN_TOKENS),
     temperature: PLAN_TEMPERATURE,
     // JSON mode: the server holds the answer to the plan's shape, so prose and fences can't get in.
-    jsonSchema: PLAN_SCHEMA,
+    jsonSchema: revising ? PLAN_CHANGE_SCHEMA : PLAN_SCHEMA,
   };
   for (let attempt = 1; attempt <= PLAN_JSON_ATTEMPTS; attempt++) {
     const messages: ChatMessage[] = [
-      { role: "system", content: planJsonSystemPrompt() },
+      { role: "system", content: system },
       { role: "user", content: attempt === 1 ? request : request + RETRY_NUDGE },
     ];
     const stream = streamChat(call.endpoint, call.model, messages, options, () => undefined);
@@ -133,7 +167,7 @@ export async function requestDraft(call: RoleCall, history: ChatMessage[], plan:
     const reply = await stream.done.catch(() => null).finally(() => running.delete(stream.stop));
     if (!reply || reply.finish === "cancelled") return null;
     // A model that thinks anyway may have left the JSON only in its thinking.
-    const draft = parsePlanReply(reply.text) ?? parsePlanReply(reply.reasoning);
+    const draft = parsePlanReply(reply.text, revising) ?? parsePlanReply(reply.reasoning, revising);
     if (draft) return draft;
   }
   return null;
@@ -141,7 +175,7 @@ export async function requestDraft(call: RoleCall, history: ChatMessage[], plan:
 
 /** Holds the planning conversation. */
 export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Planner {
-  const { state: stream, start: startStream, stop: stopStream } = useStreamedAnswer();
+  const { state: stream, start: startStream, stop: stopStream, lastError } = useStreamedAnswer();
   const [items, setItems] = useState<ThreadItem[]>([]);
   const [streamingId, setStreamingId] = useState<number | null>(null);
   const [drafting, setDrafting] = useState(false);
@@ -212,9 +246,12 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
         const reply = await startStream(call.endpoint, call.model, [system, ...history], call.options);
         if (id !== request.current) return;
         const words = visibleAnswer(reply?.text ?? "");
-        add("m", words || LINES.noAnswer, replyId);
+        const onlyThought = reply?.finish === "length" && !words;
+        add("m", words || (onlyThought ? LINES.onlyThought : LINES.noAnswer(lastError())), replyId);
         setStreamingId(null);
-        // No reply means the model is down: the JSON call would fail too, and "couldn't reach" was said.
+        // The server loaded the model for this call, so it can now say how large its context window is.
+        models.recheck(call.endpoint);
+        // Without a reply the JSON call would most likely fail too, and the reason was just said.
         if (!words) return setDrafting(false);
 
         // 2. The plan, written after (and from) what was just said.
@@ -225,7 +262,7 @@ export function usePlanner({ models, currentPlan, onDraft }: PlannerInput): Plan
         else say(LINES.noPlan);
       })();
     },
-    [add, busy, models, say, startStream],
+    [add, busy, lastError, models, say, startStream],
   );
 
   // Clear pending timers and stop plan calls when the screen goes away.

@@ -1,6 +1,6 @@
 /** Tests for prompts.ts. */
 import { describe, expect, it } from "vitest";
-import { MAX_CONTEXT_CHARS, anotherWayPrompt, hintLadderPrompt, mentorSystemPrompt, numberLines, plannerSystemPrompt, trimCode } from "./prompts";
+import { anotherWayPrompt, hintLadderPrompt, mentorSystemPrompt, numberLines, plannerSystemPrompt } from "./prompts";
 
 describe("prompts", () => {
   const context = { fileName: "habits.py", language: "Python", code: "def add(): pass" };
@@ -19,11 +19,22 @@ describe("prompts", () => {
   });
 });
 
-describe("trimCode", () => {
-  it("leaves short files alone and marks cut long ones", () => {
-    expect(trimCode("x = 1")).toBe("x = 1");
-    const long = trimCode("x".repeat(MAX_CONTEXT_CHARS + 50));
-    expect(long.endsWith("(rest of the file not shown)")).toBe(true);
+describe("a file too long for the model", () => {
+  const code = Array.from({ length: 900 }, (_, i) => `value_${i + 1} = compute(${i + 1})`).join("\n");
+
+  it("is cut around the cursor, saying what is left out", () => {
+    const prompt = mentorSystemPrompt({ fileName: "a.py", language: "Python", code, cursorLine: 850, maxTokens: 500 });
+    expect(prompt).toContain("850| value_850 =");
+    expect(prompt).toContain("… (lines 1 to ");
+    expect(prompt).not.toContain("value_100 =");
+  });
+
+  it("shows the lines just changed when looking for another way", () => {
+    expect(anotherWayPrompt({ fileName: "a.py", code, changed: { from: 850, to: 852 } })[1].content).toContain("852| value_852 =");
+  });
+
+  it("is only named when there is no room at all", () => {
+    expect(mentorSystemPrompt({ fileName: "a.py", language: "Python", code, maxTokens: 0 })).toContain("no room to show it");
   });
 });
 

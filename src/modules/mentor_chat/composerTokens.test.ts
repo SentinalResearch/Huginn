@@ -1,6 +1,6 @@
 /** Tests for composerTokens.ts: what "@" and "/" do in the Mentor's composer. */
 import { describe, expect, it } from "vitest";
-import { MAX_MENTION_CHARS, attachmentBlock, mentionedPaths, parseCommand, replaceTrigger, triggerAt } from "./composerTokens";
+import { attachmentBlock, mentionedPaths, parseCommand, replaceTrigger, triggerAt } from "./composerTokens";
 
 describe("triggerAt", () => {
   it("sees a file mention being typed", () => {
@@ -44,8 +44,9 @@ describe("parseCommand", () => {
 
 describe("attachmentBlock", () => {
   it("adds each file in a code block and cuts very long ones", () => {
-    const block = attachmentBlock([{ path: "a.py", text: "x".repeat(MAX_MENTION_CHARS + 5) }]);
+    const block = attachmentBlock([{ path: "a.py", text: "x = 1\n".repeat(500) }], 300);
     expect(block).toContain("The file a.py that I mentioned:");
-    expect(block).toContain("rest of the file not shown");
+    expect(block).toContain("the rest is not shown");
+    expect(attachmentBlock([{ path: "a.py", text: "x = 1" }], 0)).toContain("no room to include it");
   });
 });

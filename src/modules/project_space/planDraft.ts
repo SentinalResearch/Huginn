@@ -3,19 +3,20 @@
  *
  * The Plan screen asks the Planner for JSON (prompt in src/modules/prompts/planning.ts). Small
  * local models often wrap the JSON in prose or ``` fences, add thinking tags, leave trailing
- * commas, or use a slightly different field name. This file finds the JSON object anyway,
- * checks every field, and drops what it cannot use, so the screen never draws garbage.
+ * commas, or use a slightly different field name. The JSON is found
+ * and repaired in modelJson.ts; this file checks every field, and drops what it cannot use, so the screen never draws garbage.
  * `planMerge.ts` then turns a draft into a full `Plan`.
  *
  * Pure functions only; tested in planDraft.test.ts.
  */
+import { extractJsonObject } from "./modelJson";
 import type { Plan } from "./plan";
 
 /** One task as the model wrote it, cleaned. */
 export interface DraftTask {
   /**
-   * The id the model copied from the current plan ("T-3"), or "" for a new task. Revisions send
-   * each task's id, so the merge can keep its status and ticked steps even if the title changed.
+   * The id the model copied from the current plan ("T-3"), or "" for a new task. Revisions name
+   * each task by its id, so the merge can keep its status and ticked steps even if the title changed.
    */
   id: string;
   title: string;
@@ -46,6 +47,8 @@ export interface PlanDraft {
   /** Plain relative paths, folders ending in "/". */
   layout: string[];
   suggestions: string[];
+  /** Ids, names or file paths a revision takes out of the plan. Anything else it leaves out stays. */
+  remove: string[];
 }
 
 /** Limits that keep a confused model from drawing a wall of text. */
@@ -55,55 +58,6 @@ const MAX_SUGGESTIONS = 3;
 /** Chips are short; a longer "suggestion" is usually a sentence that belongs in the chat. */
 const MAX_SUGGESTION_CHARS = 48;
 const MAX_SESSIONS = 60;
-
-/**
- * Finds the first JSON object in a model's reply and parses it.
- *
- * @param reply The model's whole answer text.
- * @returns The parsed object, or null if no JSON object could be read.
- */
-export function extractJsonObject(reply: string): Record<string, unknown> | null {
-  // Thinking models sometimes put their thinking inline in <think> tags; it may contain braces.
-  const text = reply.replace(/<think>[\s\S]*?<\/think>/g, "");
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
-  for (const candidate of [fenced?.[1], text]) {
-    const block = candidate ? firstBalancedObject(candidate) : null;
-    const parsed = block ? parseLoosely(block) : null;
-    if (parsed) return parsed;
-  }
-  return null;
-}
-
-/** The first `{ … }` with balanced braces, ignoring braces inside strings. Null if none closes. */
-function firstBalancedObject(text: string): string | null {
-  const start = text.indexOf("{");
-  if (start === -1) return null;
-  let depth = 0;
-  let inString = false;
-  for (let i = start; i < text.length; i++) {
-    const char = text[i];
-    if (inString) {
-      if (char === "\\") i++; // Skip the escaped character, which may be a quote.
-      else if (char === '"') inString = false;
-    } else if (char === '"') inString = true;
-    else if (char === "{") depth++;
-    else if (char === "}" && --depth === 0) return text.slice(start, i + 1);
-  }
-  return null;
-}
-
-/** JSON.parse, then once more without trailing commas (a common small-model slip). */
-function parseLoosely(block: string): Record<string, unknown> | null {
-  for (const attempt of [block, block.replace(/,\s*([}\]])/g, "$1")]) {
-    try {
-      const value: unknown = JSON.parse(attempt);
-      if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
-    } catch {
-      // Try the next, repaired attempt.
-    }
-  }
-  return null;
-}
 
 /** A trimmed string from a string or number; "" for anything else. */
 function text(value: unknown): string {
@@ -148,14 +102,18 @@ export function splitMarks(raw: string): { text: string; marks: string[] } {
   return { text: plain.replace(/\*/g, "").trim(), marks };
 }
 
-/** One task from a string ("Add a habit") or an object. Null if it has no title. */
+/**
+ * One task from a string ("Add a habit") or an object. Null if it has neither a title nor an id
+ * (with only an id, it changes some fields of a task the plan already has).
+ */
 function readTask(raw: unknown): DraftTask | null {
   const item = (typeof raw === "string" ? { title: raw } : raw) as Record<string, unknown> | null;
   if (!item || typeof item !== "object") return null;
   const title = text(item.title ?? item.name);
-  if (!title) return null;
+  const id = text(item.id);
+  if (!title && !id) return null;
   return {
-    id: text(item.id),
+    id,
     title,
     what: text(item.what ?? item.description),
     doneWhen: list(item.doneWhen ?? item.done_when),
@@ -165,16 +123,17 @@ function readTask(raw: unknown): DraftTask | null {
   };
 }
 
-/** One milestone. Null if it has no name. */
+/** One milestone. Null if it has neither a name nor an id (see readTask). */
 function readMilestone(raw: unknown): DraftMilestone | null {
   if (!raw || typeof raw !== "object") return null;
   const item = raw as Record<string, unknown>;
   const name = text(item.name ?? item.title ?? item.goal);
-  if (!name) return null;
+  const id = text(item.id);
+  if (!name && !id) return null;
   const learn = splitMarks(text(item.learn ?? item.teaches));
   const marks = [...new Set([...learn.marks, ...list(item.mark ?? item.marks)])].filter((m) => learn.text.includes(m));
   const tasks = (Array.isArray(item.tasks) ? item.tasks : []).map(readTask).filter((t): t is DraftTask => t !== null);
-  return { id: text(item.id), name, learn: learn.text, marks, files: paths(item.files), tasks: tasks.slice(0, MAX_TASKS) };
+  return { id, name, learn: learn.text, marks, files: paths(item.files), tasks: tasks.slice(0, MAX_TASKS) };
 }
 
 /** A whole number of sessions, or null. Accepts "6" and "about 6". */
@@ -188,48 +147,61 @@ function readSessions(value: unknown): number | null {
  * Reads a model's plan reply into a draft.
  *
  * @param reply The model's whole answer text.
- * @returns The draft, or null when there is no JSON object or it has no usable milestone.
+ * @param revising True when a plan exists: then a reply that only renames the plan, or only
+ *   removes things, is usable too.
+ * @returns The draft, or null when there is no JSON object or nothing usable in it.
  *   The layout falls back to the files the milestones name when the model left it out.
  */
-export function parsePlanReply(reply: string): PlanDraft | null {
+export function parsePlanReply(reply: string, revising = false): PlanDraft | null {
   const raw = extractJsonObject(reply);
   if (!raw) return null;
   // Some models nest everything under "plan".
   const root = raw.plan && typeof raw.plan === "object" ? (raw.plan as Record<string, unknown>) : raw;
   const source = Array.isArray(root.milestones) ? root.milestones : Array.isArray(root.goals) ? root.goals : [];
-  const milestones = source.map(readMilestone).filter((m): m is DraftMilestone => m !== null).slice(0, MAX_MILESTONES);
-  if (milestones.length === 0) return null;
+  const milestones = source.map(readMilestone).filter((m): m is DraftMilestone => m !== null && (revising || m.name !== "")).slice(0, MAX_MILESTONES);
+  const title = splitMarks(text(root.title)).text;
+  const remove = list(root.remove);
+  const usable = milestones.length > 0 || (revising && (title !== "" || remove.length > 0));
+  if (!usable) return null;
   const named = milestones.flatMap((m) => [...m.files, ...m.tasks.flatMap((t) => t.files)]);
   const layout = paths(root.layout ?? root.files);
   return {
-    title: splitMarks(text(root.title)).text,
+    title,
     sessions: readSessions(root.sessions),
     milestones,
     layout: layout.length ? layout : [...new Set(named)],
     suggestions: list(root.suggestions)
       .filter((s) => s.length <= MAX_SUGGESTION_CHARS)
       .slice(0, MAX_SUGGESTIONS),
+    remove,
   };
 }
 
 /**
- * The current plan in the same JSON shape the model writes, to send back when revising.
- * Key words are marked with ** again so the model keeps them. Ids and task statuses are
- * included, so the model can see which work is finished and copy the ids back (the merge
- * matches by id first). Ticked steps are not sent: the merge keeps them by id.
+ * The current plan as plain lines, for the model to point at when revising:
+ *
+ *   M-2 Check in each day
+ *     T-3 (done) Save a check-in: When I run checkin, today's date is saved.
+ *
+ * Text and not JSON on purpose. Shown the plan as JSON, small models copied it all back (slow,
+ * and with mistakes) instead of writing the one change; with lines, the prompt's examples are
+ * the only JSON they see. A revision keeps every field it leaves out (planMerge.ts), so steps
+ * and checks need not be shown.
  *
  * @param plan The current plan.
- * @returns Compact JSON text.
+ * @param withDetails False leaves out what each task does, for a plan too long for the model.
+ * @returns The lines, starting with the title and the planned files.
  */
-export function planToDraftJson(plan: Plan): string {
-  const milestones = plan.milestones.map((m) => ({
-    id: m.id,
-    name: m.name,
-    learn: (m.learnMarks ?? []).reduce((learn, word) => learn.replace(word, `**${word}**`), m.learn),
-    files: m.files,
-    tasks: m.tasks.map((t) => ({ id: t.id, status: t.status, title: t.title, what: t.what, doneWhen: t.doneWhen, steps: t.steps, learn: t.learn, files: t.files })),
-  }));
-  return JSON.stringify({ title: plan.title, sessions: plan.sessions, milestones, layout: plan.layoutFiles ?? [], suggestions: plan.suggestions ?? [] });
+export function planForRevision(plan: Plan, withDetails: boolean): string {
+  const lines = [`Title: ${plan.title}`, `Files: ${(plan.layoutFiles ?? []).join(", ") || "none yet"}`];
+  for (const milestone of plan.milestones) {
+    lines.push(`${milestone.id} ${milestone.name}`);
+    for (const task of milestone.tasks) {
+      const done = task.status === "done" ? " (done)" : "";
+      lines.push(`  ${task.id}${done} ${task.title}${withDetails && task.what ? `: ${task.what}` : ""}`);
+    }
+  }
+  return lines.join("\n");
 }
 
 /**

@@ -112,6 +112,13 @@ export function parseSettings(json: string | null): ModelSettings {
   }
 }
 
+/**
+ * The context window assumed when the server doesn't say how large it is (the model is not loaded
+ * yet, or the server can't tell): Ollama's smallest default. Too low only means less code is
+ * sent; too high means the server refuses the question.
+ */
+export const DEFAULT_CONTEXT_TOKENS = 4096;
+
 /** Keeps only whole, positive token counts from a saved contextLengths map; anything else reads as {}. */
 function cleanContextLengths(value: unknown): Record<string, number> {
   if (!value || typeof value !== "object") return {};

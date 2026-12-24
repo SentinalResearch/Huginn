@@ -6,6 +6,9 @@
  * 2. app.css: the few overrides the real Mac window needs.
  * Screens and modules may add their own small stylesheets for states the mockup doesn't show
  * (for example empty states); those import themselves and use the same tokens.
+ *
+ * The brand look (src/styles/brand/) goes on top of all of these. main.tsx loads it last,
+ * after the screens' and modules' own stylesheets, so it can restyle those too.
  */
 @import "./design/01-tokens.css";
 @import "./design/02-window-shared.css";

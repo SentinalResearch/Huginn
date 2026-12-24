@@ -35,8 +35,8 @@ export const DOCS: DocSpec[] = [
   },
 ];
 
-/** The messages asking the Mentor to draft `doc` for this project, as plain Markdown. */
-export function docPrompt(doc: DocSpec, plan: Plan, files: CodeFile[]): ChatMessage[] {
+/** The messages asking the Mentor to draft `doc` for this project, as plain Markdown, with at most `maxCodeTokens` of code. */
+export function docPrompt(doc: DocSpec, plan: Plan, files: CodeFile[], maxCodeTokens?: number): ChatMessage[] {
   const milestones = plan.milestones.map((m, i) => `${i + 1}. ${m.name}${m.doneAt ? " (done)" : ""}: ${m.tasks.map((t) => t.title).join("; ")}`);
   const system =
     `You write ${doc.ask}. Answer with the Markdown file only, no code fence around it, no notes before or after. ` +
@@ -47,7 +47,7 @@ export function docPrompt(doc: DocSpec, plan: Plan, files: CodeFile[]): ChatMess
     `Milestones:\n${milestones.join("\n")}`,
     `Finished: ${builtList(plan).join("; ") || "nothing yet"}`,
     `Concepts learned: ${plan.learned.join(", ") || "none recorded"}`,
-    `Code:${codeBlock(files)}`,
+    `Code:${codeBlock(files, maxCodeTokens)}`,
   ].join("\n\n");
   return [
     { role: "system", content: system },

@@ -24,8 +24,9 @@ import { DOCS, DocSpec, docPrompt } from "./docs";
 import { REPORT_FILE, reportMarkdown } from "./report";
 import { useCloseFacts } from "./useCloseFacts";
 import { reviewState, useWrapUp } from "./useWrapUp";
-import { wrapUpFacts } from "./wrapUp";
+import { codeRoom, wrapUpFacts } from "./wrapUp";
 import "./close.css";
+import { TitleText } from "../../modules/ui_kit";
 
 /** A test run younger than this counts as recent; an older one is run again when the page opens. */
 const RECENT_TESTS_MS = 10 * 60 * 1000;
@@ -98,7 +99,8 @@ function WrapUpPage({ active, plan, root, name, models, checks, navigate, openIn
     if (exists) return facts.refresh();
     mark("drafting");
     try {
-      const reply = await chat(call.endpoint, call.model, docPrompt(doc, plan, facts.code ?? []), call.options);
+      const messages = docPrompt(doc, plan, facts.code ?? [], codeRoom(call, docPrompt(doc, plan, [])));
+      const reply = await chat(call.endpoint, call.model, messages, call.options);
       const text = stripCodeFence(reply.text);
       if (!text) throw new Error("empty draft");
       await writeFile(path, text);
@@ -164,7 +166,7 @@ function EmptyClose({ active, onPlan }: { active: boolean; onPlan: () => void })
     <section className={`view${active ? " on" : ""}`} id="v-close" aria-hidden={!active}>
       <div className="cl-empty">
         <p className="over rise">Wrap-up</p>
-        <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}>Nothing to wrap up yet.</h1>
+        <h1 className="rise" style={{ "--i": 1 } as React.CSSProperties}><TitleText text="Nothing to wrap up yet" /></h1>
         <p className="lead rise" style={{ "--i": 2 } as React.CSSProperties}>When a project's milestones are done, this page checks it, writes its report and helps you ship it.</p>
         <div className="rise" style={{ "--i": 3 } as React.CSSProperties}>
           <button className="btn pri" onClick={onPlan}>Plan a project →</button>

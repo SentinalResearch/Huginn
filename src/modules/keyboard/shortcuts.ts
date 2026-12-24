@@ -16,7 +16,7 @@
 import { KeyCombo, combo, formatCombo, sameCombo } from "./keys";
 
 /** The Code screen actions that have a shortcut (see useCodeKeys.ts). */
-export type CodeAction = "toggleFiles" | "toggleTerminal" | "toggleMentor" | "runFile" | "runTests" | "save" | "findInFiles";
+export type CodeAction = "toggleFiles" | "toggleTerminal" | "toggleMentor" | "toggleFocus" | "runFile" | "runTests" | "save" | "findInFiles";
 
 /** One rebindable shortcut. */
 export interface ActionShortcut {
@@ -35,6 +35,7 @@ export const CODE_ACTIONS: ActionShortcut[] = [
   { id: "toggleFiles", label: "Show or hide Files", defaultKeys: combo("b") },
   { id: "toggleTerminal", label: "Show or hide the Terminal", defaultKeys: combo("`") },
   { id: "toggleMentor", label: "Ask the Mentor (show or hide it)", defaultKeys: combo("j") },
+  { id: "toggleFocus", label: "Just the code (close or bring back the panels)", defaultKeys: combo("shift+b") },
 ];
 
 /** A shortcut that cannot be changed here. `keys` is shown as written; `combo` (when it is a ⌘ shortcut) guards against reuse. */

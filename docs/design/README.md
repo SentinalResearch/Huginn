@@ -1,13 +1,16 @@
 # Design reference
 
-`mentor-editor.html` is the **"Mentor editor, new design"** mockup. The app must look and
-behave exactly like it. Open it in a browser to see every screen (Start, Plan, Code, Mentor,
-Terminal, Files, Project, Close) in light and dark.
+`mentor-editor.html` is the **"Mentor editor, new design"** mockup. The app must behave like it,
+and takes its page structure from it. How it looks (colours, type, panels, controls) follows
+our website; see "The brand look" below. Open the mockup in a browser to see every screen (Start,
+Plan, Code, Mentor, Terminal, Files, Project, Close) in light and dark.
 
-When the mockup and the app differ, the mockup wins, unless the difference comes from real data
-(the mockup shows sample content; the app shows the person's real project).
+When the mockup and the app differ in what they do, the mockup wins, unless the difference comes
+from real data (the mockup shows sample content; the app shows the person's real project).
 
 ## The rules (from the top of the mockup's stylesheet)
+
+The brand look replaces the type, radius, colour and voice rows; grid and focus still hold.
 
 | Rule | Value |
 | --- | --- |
@@ -20,8 +23,9 @@ When the mockup and the app differ, the mockup wins, unless the difference comes
 
 ## Where it lives in the code
 
-- `src/styles/tokens.css`: every colour, font and shared piece, copied from the mockup.
-- `src/shell/`: the header (changes per screen) and the footer bar.
+- `src/styles/design/`: every colour, font and shared piece, copied from the mockup.
+- `src/styles/brand/`: the look on top of it.
+- `src/shell/`: the header (changes per screen).
 - `src/screens/<screen>/`: one folder per screen, each with its own stylesheet.
 - Panels called up over the code (Files, Terminal, Mentor, Commit, Ticket, quick open) live in
   the module that owns their feature.
@@ -37,3 +41,45 @@ and its facts on the right. Its CSS is copied into `src/styles/design/14-map.css
 few scoping changes listed at the top of that file). That mockup uses a violet brand colour;
 the app keeps the blue of `mentor-editor.html`, so `src/styles/app.css` points the Map's
 `--brand` tokens at `--accent`.
+
+## The brand look
+
+`src/styles/brand/` gives the app the look of [sentinalresearch.com](https://sentinalresearch.com):
+warm paper, near-black ink, one blue, bold tight Archivo titles with a blue full stop, small
+JetBrains Mono labels, square corners, and thin rules instead of boxes and shadows.
+
+| File | What it is |
+| --- | --- |
+| `01-tokens.css` | The mockup's variables (`--bg`, `--ink`, `--accent`…) with the website's values, light and dark. |
+| `02-window.css` | The header, the panels, dialogs and menus. |
+| `03-controls.css` | Buttons, fields, tabs, the file list, icons, labels. |
+| `04-pages.css` | Titles, conversations and sections on each page. |
+
+`src/main.tsx` loads the layer last, so it wins over the design files and the modules' own CSS
+without editing them. Monaco and xterm.js can't read CSS variables, so their colours are repeated
+in `editor/monacoSetup.ts` and `terminal/TerminalPanel.tsx`: change them together.
+
+| Rule | Value |
+| --- | --- |
+| Type | Archivo: 13 px controls, 14 px conversations, 48 px page titles (700, tracking -0.055em). JetBrains Mono 11 px for labels and facts. |
+| Corners | Square. Only message bubbles are rounded (10 px). |
+| Colour | Ink on paper. Blue marks one thing at a time: the current page, the front tab, the full stop. |
+| Mark | `HuginnMark` (ui_kit): the ink disc with the blue one behind it. |
+
+### Room for the code
+
+The mockup spent a header, a tab row and a footer on the Code screen, and lines twice the font
+size. Now the header is the only bar, and the code is the brightest surface on screen:
+
+- The header holds the branch and changed files (opens Commit), the open file and function (opens
+  search), the current task, Run and tests, and one button per panel.
+- "Just the code" (⇧⌘B) closes every panel, and brings the same ones back.
+- The cursor's place, Python and the mode sit at the end of the tab row; there is no footer.
+- Panels touch, with one rule between them. Files is 220 px wide, the Mentor 360 px.
+- Code lines are 1.6 times the font size.
+
+### Icons
+
+The line icons (`ui_kit/Icon.tsx`) and file-type icons (`ui_kit/fileIcons/`) come from
+[opencode](https://github.com/anomalyco/opencode) (commit 325012a1) under its MIT licence, kept in
+`ui_kit/LICENSE-opencode`.

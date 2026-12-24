@@ -6,12 +6,13 @@
  *
  * Styles in codeScreen.css, using the design tokens.
  */
+import { TitleText } from "../../modules/ui_kit";
 
 /** Shown instead of the editor when no project is open. */
 export function NoProject({ onStart }: { onStart: () => void }) {
   return (
     <div className="cs-empty">
-      <h1 className="serif">No project open</h1>
+      <h1><TitleText text="No project open" /></h1>
       <p>Open a project, or start a new one, and its code will be here.</p>
       <button className="btn pri" onClick={onStart}>
         Go to Start

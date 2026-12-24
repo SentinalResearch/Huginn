@@ -19,8 +19,9 @@ import { KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { DirEntry } from "./api";
 import { listAllFiles } from "./allFiles";
 import { rankByQuery } from "./fuzzy";
-import { fileBadge, relativePath } from "./paths";
+import { relativePath } from "./paths";
 import "./files.css";
+import { FileIcon } from "../ui_kit";
 
 /** One command in the list. */
 export interface QuickCommand {
@@ -166,7 +167,7 @@ function RowItem({ row, index, rows, selected, label, onHover, onRun }: RowItemP
       <li className={selected ? "sel" : ""} role="option" aria-selected={selected} onMouseMove={onHover} onClick={onRun}>
         {row.kind === "file" ? (
           <>
-            <span className="fi">{fileBadge(row.file.name).label}</span>
+            <FileIcon name={row.file.name} />
             {row.relative}
             {label && <small>{label}</small>}
           </>

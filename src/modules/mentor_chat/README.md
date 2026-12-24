@@ -80,7 +80,9 @@ The `.ref` chip and "The cursor is on line N" need `cursorLine` in the `CodeCont
 - `MentorFeed.tsx`: wires the hooks to the feed and composer.
 - `FeedItems.tsx`: the look of each feed item (mockup markup). `Composer.tsx`: the composer.
 - `useMentorFeed.ts`: the feed list, and test-run and milestone events.
-- `useMentorChat.ts`: questions and streamed answers. `conversation.ts`: what history is sent.
+- `useMentorChat.ts`: questions and streamed answers. `conversation.ts`: the messages for a
+  question, cut to fit the model's context window (rules, question and failures whole; then
+  mentioned files, recent turns, and the open file around the cursor).
 - `useHints.ts` / `hints.ts`: the hint ladder and reading its JSON.
 - `useIdeas.ts` / `ideas.ts`: when to look for "Another way", and trusting the model's JSON.
 - `feed.ts`: the feed item types, relative times, finished-milestone detection.
@@ -137,7 +139,7 @@ asking for pasted code.
 ## "@" files and "/" commands
 
 In the composer, **@** opens a list of the project's files (fuzzy search; ↑ ↓, Enter or Tab to
-pick, Esc to close). Mentioned files (up to 3, 6,000 characters each) are sent with the
+pick, Esc to close). Mentioned files (up to 3, cut to share about a third of the free room) are sent with the
 question, hidden from the chat. A leading **/** lists commands:
 
 | Command | What it does |

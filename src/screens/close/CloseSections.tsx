@@ -7,6 +7,7 @@
  */
 import type { DocSpec } from "./docs";
 import type { WrapUpAnswer } from "./useWrapUp";
+import { FileIcon } from "../../modules/ui_kit";
 
 /** A doc's state on disk and while drafting. */
 export type DocState = "exists" | "missing" | "drafting" | "failed";
@@ -33,7 +34,7 @@ export function DocsSection({ docs, states, onOpen, onDraft }: DocsSectionProps)
           const state = states[doc.path];
           return (
             <li key={doc.path}>
-              <span className="fi">md</span>
+              <FileIcon name="doc.md" />
               <div><b>{doc.title}</b><small>{doc.about}</small></div>
               <em className={state === "exists" ? "okc" : undefined}>{state ? DOC_NOTE[state] : "…"}</em>
               {state === "exists" && <a href="#" onClick={(e) => (e.preventDefault(), onOpen(doc))}>Open</a>}

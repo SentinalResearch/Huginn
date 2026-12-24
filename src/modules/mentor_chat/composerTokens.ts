@@ -6,9 +6,10 @@
  *   /review             reviews the open file           /tests      runs the tests, then explains
  *   /clear              clears the conversation
  *
- * Pure functions only (no React, no Tauri); tested in composerTokens.test.ts. Composer.tsx shows
+ * Pure functions only (no React, no Tauri; `prompts` for cutting files to size); tested in composerTokens.test.ts. Composer.tsx shows
  * the pop-up list; MentorFeed.tsx carries out a command or reads the mentioned files.
  */
+import { cutToTokens } from "../prompts";
 
 /** One "/" command, as listed in the pop-up. */
 export interface SlashCommand {
@@ -74,17 +75,27 @@ export function parseCommand(text: string): { name: SlashCommand["name"]; rest: 
   return command ? { name: command.name, rest: match[2].trim() } : null;
 }
 
-/** The most file text attached per mentioned file, so a few mentions still fit a small model. */
-export const MAX_MENTION_CHARS = 6_000;
+/** The most tokens of one mentioned file, so a few mentions still leave room for the open file. */
+export const MAX_MENTION_TOKENS = 2_000;
 /** The most files one message attaches. */
 export const MAX_MENTIONS = 3;
 
-/** The attached files as one block added to the question the model receives (not shown in the chat). */
-export function attachmentBlock(files: { path: string; text: string }[]): string {
+/** A project file mentioned with "@", with its text. */
+export interface MentionedFile {
+  path: string;
+  text: string;
+}
+
+/**
+ * The attached files as one block added to the question the model receives (not shown in the
+ * chat). Together they take about `maxTokens` at most, shared equally; a longer file is cut.
+ */
+export function attachmentBlock(files: MentionedFile[], maxTokens: number): string {
+  const share = Math.min(MAX_MENTION_TOKENS, Math.floor(maxTokens / Math.max(1, files.length)));
   return files
     .map(({ path, text }) => {
-      const cut = text.length > MAX_MENTION_CHARS ? text.slice(0, MAX_MENTION_CHARS) + "\n# … (rest of the file not shown)" : text;
-      return `\n\nThe file ${path} that I mentioned:\n\`\`\`\n${cut}\n\`\`\``;
+      const shown = cutToTokens(text, share);
+      return shown ? `\n\nThe file ${path} that I mentioned:\n\`\`\`\n${shown}\n\`\`\`` : `\n\n(I also mentioned ${path}, but there was no room to include it.)`;
     })
     .join("");
 }

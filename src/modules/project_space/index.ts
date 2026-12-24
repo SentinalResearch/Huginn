@@ -4,7 +4,8 @@
 export { DEFAULT_MODE, PLAN_VERSION, applyPlanChange, isLearning, currentMilestoneIndex, emptyPlan, milestoneProgress, nextTask, parsePlan, planToMarkdown } from "./plan";
 export type { Milestone, Plan, PlanChange, ProjectMode, Task } from "./plan";
 export { PLAN_JSON, PLAN_MD, PlanUnreadableError, loadPlan, savePlan, setBrokenPlanAside } from "./api";
-export { extractJsonObject, parsePlanReply, planSummary, planToDraftJson } from "./planDraft";
+export { extractJsonObject } from "./modelJson";
+export { parsePlanReply, planForRevision, planSummary } from "./planDraft";
 export type { DraftMilestone, DraftTask, PlanDraft } from "./planDraft";
 export { mergeDraft } from "./planMerge";
 export { hasUnsavedChanges, rebaseDraft } from "./planRebase";

@@ -48,7 +48,8 @@ pub struct ServerModel {
     /// The longest context the model was trained for, in tokens, when the server says
     /// (LM Studio does). How much of it fits in memory is another matter: see model_context.rs.
     pub max_context: Option<u64>,
-    /// The context the model is loaded with now, in tokens, when it is loaded and the server says.
+    /// The context the model is loaded with now, in tokens, when it is loaded and the server says
+    /// (LM Studio and Ollama do). The UI cuts long questions to this size.
     pub loaded_context: Option<u64>,
 }
 
@@ -156,7 +157,9 @@ fn parse_lm_studio_models(body: &Value) -> Vec<ServerModel> {
                 .map(|list| list.iter().filter_map(|o| o.as_str().map(str::to_string)).collect())
                 .unwrap_or_default();
             let max_context = m["max_context_length"].as_u64();
-            let loaded_context = m["loaded_instances"][0]["config"]["context_length"].as_u64();
+            // Several copies can be loaded with different contexts; the smallest is safe for all.
+            let instances = m["loaded_instances"].as_array().unwrap_or(&empty);
+            let loaded_context = instances.iter().filter_map(|i| i["config"]["context_length"].as_u64()).min();
             Some(ServerModel { id, loaded, size_bytes: m["size_bytes"].as_u64(), kind, thinking_options, max_context, loaded_context })
         })
         .collect()
@@ -178,7 +181,7 @@ pub(crate) fn lm_studio_instances(body: &Value, model: &str) -> Vec<String> {
 /// Reads Ollama's installed models (`/api/tags`) and marks those running (`/api/ps`) as loaded.
 fn parse_ollama_models(tags: &Value, running: &Value) -> Vec<ServerModel> {
     let empty = vec![];
-    let loaded: Vec<&str> = running["models"].as_array().unwrap_or(&empty).iter().filter_map(|m| m["name"].as_str()).collect();
+    let in_memory = running["models"].as_array().unwrap_or(&empty);
     tags["models"]
         .as_array()
         .unwrap_or(&empty)
@@ -187,14 +190,15 @@ fn parse_ollama_models(tags: &Value, running: &Value) -> Vec<ServerModel> {
             let id = m["name"].as_str()?.to_string();
             // Ollama has no model type field; embedding models say so in their name or family.
             let is_embedding = id.contains("embed") || m["details"]["family"].as_str().is_some_and(|f| f.contains("bert"));
+            let running = in_memory.iter().find(|r| r["name"] == id.as_str());
             Some(ServerModel {
-                loaded: loaded.contains(&id.as_str()),
+                loaded: running.is_some(),
+                loaded_context: running.and_then(|r| r["context_length"].as_u64()),
                 size_bytes: m["size"].as_u64(),
                 kind: if is_embedding { "embedding" } else { "llm" }.into(),
                 thinking_options: vec![],
-                // Ollama tells these only per model (`/api/show`), not in the list.
+                // Ollama tells this only per model (`/api/show`), not in the list.
                 max_context: None,
-                loaded_context: None,
                 id,
             })
         })
@@ -233,10 +237,11 @@ mod tests {
     #[test]
     fn ollama_models_are_loaded_when_running() {
         let tags = json!({ "models": [{ "name": "qwen2.5-coder:1.5b", "size": 9 }, { "name": "nomic-embed-text" }] });
-        let running = json!({ "models": [{ "name": "qwen2.5-coder:1.5b" }] });
+        let running = json!({ "models": [{ "name": "qwen2.5-coder:1.5b", "context_length": 4096 }] });
         let models = parse_ollama_models(&tags, &running);
         assert!(models[0].loaded);
         assert_eq!(models[0].size_bytes, Some(9));
         assert_eq!(models[1].kind, "embedding");
+        assert_eq!((models[0].loaded_context, models[1].loaded_context), (Some(4096), None));
     }
 }

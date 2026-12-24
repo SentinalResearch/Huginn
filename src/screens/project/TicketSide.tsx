@@ -4,6 +4,7 @@
  * Display only; TicketSheet.tsx passes in what ticket.ts worked out.
  */
 import type { Plan, Task } from "../../modules/project_space";
+import { FileIcon } from "../../modules/ui_kit";
 import type { FileLine, LinkLine } from "./ticket";
 
 /** Props for TicketSide. */
@@ -12,13 +13,6 @@ export interface TicketSideProps {
   task: Task;
   files: FileLine[];
   links: LinkLine[];
-}
-
-/** The short badge for a file: "py", "md", "{}" for JSON, "··" for anything else (as the mockup draws them). */
-function badge(path: string): string {
-  const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
-  if (extension === "json") return "{}";
-  return ["py", "md", "txt", "toml", "csv"].includes(extension) ? extension : "··";
 }
 
 /** Files, connected tasks and concepts. */
@@ -32,7 +26,7 @@ export function TicketSide({ plan, task, files, links }: TicketSideProps) {
         <ul className="fx">
           {files.map((file) => (
             <li key={file.path} className={file.hub ? "hub" : file.data ? "nt" : undefined}>
-              <span className="fi">{badge(file.path)}</span>
+              <FileIcon name={file.path.split("/").pop() ?? file.path} />
               <div>
                 {file.path}
                 <small>{file.about}</small>

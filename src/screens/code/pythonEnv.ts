@@ -1,5 +1,5 @@
 /**
- * Code screen: which Python runs the person's files, and the footer label for it
+ * Code screen: which Python runs the person's files, and the label for it in the tab row
  * ("Python 3.12 (.venv)" in the mockup's `#sbar`).
  *
  * Pure functions, tested in pythonEnv.test.ts. usePythonEnv.ts reads the files and calls these.
@@ -18,7 +18,7 @@ import { shellQuote } from "../../modules/terminal";
 export interface PythonEnv {
   /** The program to run files with: an absolute path, or "python3" to use the shell's. */
   interpreter: string;
-  /** Footer label, e.g. "Python 3.12 (.venv)" or "Python 3". */
+  /** Tab row label, e.g. "Python 3.12 (.venv)" or "Python 3". */
   label: string;
   /**
    * The command a new terminal types first so the project's environment is active, as the

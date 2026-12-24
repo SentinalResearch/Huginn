@@ -28,10 +28,10 @@ From `src/modules/project_space` (index.ts):
 | `planToMarkdown(plan)`, `parsePlan(json)` | Convert to and from saved text. |
 | `loadPlan(root)`, `savePlan(root, plan)` | Read and write the two files. Saves of one project run one after another, so `PLAN.md` always matches the JSON. `loadPlan` gives null when there is no plan file, and throws `PlanUnreadableError` when there is one it can't read: a damaged plan must never look like "no plan yet", or the next save would replace it. |
 | `setBrokenPlanAside(root, now)` | Renames an unreadable plan file to `project.plan.broken-<date>.json`, so planning can start again without losing it. App.tsx does this when opening a project, and tells the person. |
-| `parsePlanReply(text)` | Reads the Planner's JSON reply into a `PlanDraft`, even with prose, fences, thinking tags or trailing commas around it. Null if nothing usable. |
-| `extractJsonObject(text)` | Finds and parses the first JSON object in a model reply. |
-| `planToDraftJson(plan)`, `planSummary(plan)` | The current plan in the model's JSON shape (sent back when revising), or as one line per milestone (for the chat prompt). |
-| `mergeDraft(previous, draft, context)` | Builds a `Plan` from a draft, keeping ids, task statuses, ticked steps, notes and history of the plan so far. Milestones and tasks match by id first (the model copies them back), then by name or title. A finished task the model dropped is put back. |
+| `parsePlanReply(text, revising?)` | Reads the Planner's JSON reply into a `PlanDraft`, even with prose, fences, thinking tags or trailing commas around it. Null if nothing usable. With `revising`, a reply that only renames the plan or removes something is usable too. |
+| `extractJsonObject(text)` | Finds and parses the first JSON object in a model reply, repairing trailing commas and missing closing brackets. |
+| `planForRevision(plan, withDetails)`, `planSummary(plan)` | The current plan as text for the Planner: lines with ids, to point at when revising, or one line per milestone (for the chat prompt). |
+| `mergeDraft(previous, draft, context)` | Builds a `Plan` from a draft, keeping ids, task statuses, ticked steps, notes and history of the plan so far. Milestones and tasks match by id first (the model copies them back), then by name or title. What a revision leaves out stays; only what it lists in `remove` goes, and finished tasks never do. |
 | `rebaseDraft(draft, base, latest)`, `hasUnsavedChanges(draft, base)` | Keeps an unsaved plan revision when the saved plan changed elsewhere meanwhile: a three-way merge that keeps the revision's shape and takes the latest task progress, new tasks, notes and learned (`planRebase.ts`). |
 | `layoutLines(rootName, paths)` | Draws planned paths as the tree in `layout` ("├ main.py"). |
 | `plannedFiles(plan)`, `fileBrief(plan, path)`, `fileHeader(path, brief)`, `languageOf(path)`, `stripCodeFence(reply)` | What new files start with when the person starts coding. |
@@ -81,8 +81,11 @@ through revisions. A new plan starts with the first task of milestone 1 as "doin
 The Planner writes a smaller shape (`PlanDraft` in `planDraft.ts`; prompt in
 `src/modules/prompts/planning.ts`): `title`, `sessions`, `milestones[]` with `name`, `learn`
 (key words in `**stars**`), `files` and `tasks[]`, plus `layout` (plain paths) and `suggestions`.
-When revising, the current plan goes back with each milestone's and task's `id` and each task's
-`status`, so the model can see finished work and copy the ids; an id the old plan never had is
+That is the whole plan only the first time. A revision holds just what changes: existing items by
+`id` with the changed fields, new items in full, and `remove` (ids, names or file paths to drop).
+Everything left out stays.
+When revising, the current plan goes along as plain lines with ids, with finished tasks marked, so
+the model can point at what changes; an id the old plan never had is
 ignored. Each task's first "Done when" line names a pytest test ("test_add_habit: …") so a
 passing test can tick it on the Project page.
 
@@ -111,5 +114,5 @@ if (draft) plan = mergeDraft(plan, draft, { idea, rootName: "habit-tracker", now
 
 ## Tests
 
-`api.test.ts` (with the Tauri commands faked), `plan.test.ts`, `planDraft.test.ts`, `planMerge.test.ts` (also covers `layoutTree.ts`), `planRebase.test.ts`,
+`api.test.ts` (with the Tauri commands faked), `plan.test.ts`, `planDraft.test.ts`, `modelJson.test.ts`, `planMerge.test.ts` (also covers `layoutTree.ts`), `planRebase.test.ts`,
 `starterFiles.test.ts`.

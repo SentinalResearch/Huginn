@@ -16,6 +16,6 @@ export type { FindOptions, FindPattern, TextMatch } from "./findText";
 export { searchProject } from "./searchProject";
 export type { FileMatches, ProjectSearch } from "./searchProject";
 export { fuzzyScore, rankByQuery } from "./fuzzy";
-export { baseName, fileBadge, isHiddenName, isIgnoredFolder, isInside, relativePath } from "./paths";
+export { baseName, isHiddenName, isIgnoredFolder, isInside, relativePath } from "./paths";
 export { checkNewFilePath } from "./newName";
 export type { TreeActions } from "./treeState";

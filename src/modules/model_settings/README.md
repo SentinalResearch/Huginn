@@ -20,6 +20,8 @@ Mentor chat and the Planner all go through it.
 Each role has its own **thinking** level (Off, Low, Medium, High, Auto), **max length** (tokens),
 and **temperature**, set on the Models screen. Thinking is controlled with the
 `reasoning_effort` field, which Ollama and LM Studio both accept; `"none"` switches it off.
+A model that cannot think refuses any level (Ollama: 400 "does not support thinking"); Rust then
+asks once more without one, so such models work in every role.
 Measured on qwen3.8-27b: 0.3 s with thinking off against 0.9 s with it on, for the same answer.
 
 On first launch, each role without a model gets a suggestion from the first endpoint that
@@ -56,6 +58,12 @@ by itself with only 8,192 tokens. Load models from the Models screen first. Olla
 length per request on the server (`OLLAMA_CONTEXT_LENGTH`), which its OpenAI-compatible API
 cannot change, so Ollama rows show no context and no Find button.
 
+`choiceFor(role)` includes `contextTokens`: the context the server reports for a loaded model
+(LM Studio, and Ollama through `/api/ps`), else `DEFAULT_CONTEXT_TOKENS` (4,096, Ollama's default
+on a machine with less than about 24 GB of GPU memory). Callers cut long files to it with
+`prompts/budget.ts`, because Ollama refuses a question that is too long. A length saved by "Find
+what fits" is not used until the model is loaded with it.
+
 ## Downloading models (Ollama only)
 
 The Setup check's **Get models** downloads models into Ollama: `pullModel(baseUrl, model,
@@ -83,6 +91,9 @@ Roles section's **Test** and the Setup check (after Get models) both use it, and
 
 ## Streaming answers
 
+An answer counts as whole only when the server says so (a finish reason or `[DONE]`). An error sent
+in the middle, or a connection closed too soon, makes the call fail with "The answer stopped early".
+
 Long answers stream: Rust reads the server's event stream and emits `model-stream` events
 (`{ requestId, kind: "reasoning" | "text", text }`). `useStreamedAnswer` collects them, and
 `streamProgress.ts` turns the state into a phase (waiting, thinking, writing, done, stopped,
@@ -98,9 +109,9 @@ From `src/modules/model_settings` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `useModelSettings()` | Hook, used once in App.tsx. Returns `settings`, `statuses`, `jobs`, `update`, `updateRole`, `recheck`, `setLoaded(endpoint, model, load)`, `choiceFor(role)` (endpoint, model, choice, request options), `isLoaded(role)`. |
+| `useModelSettings()` | Hook, used once in App.tsx. Returns `settings`, `statuses`, `jobs`, `update`, `updateRole`, `recheck`, `setLoaded(endpoint, model, load)`, `choiceFor(role)` (endpoint, model, choice, request options, `contextTokens`), `isLoaded(role)`. |
 | `ModelsView` | The Models part of the Settings page (⌘,): ghost-text help level (Line / Hint / Off), model servers, roles, and a try box. Props: `handle` (from the hook), `onDone`. Uses the page layout classes from `src/shell/settings.css`. |
-| `useStreamedAnswer()` | Hook for one streaming answer: `state`, `now`, `start(endpoint, model, messages, options)`, `stop()`. |
+| `useStreamedAnswer()` | Hook for one streaming answer: `state`, `now`, `start(endpoint, model, messages, options)`, `stop()`, `lastError()`. |
 | `describeProgress`, `progressOf`, `isActive`, `tokensSoFar` | Read a stream's state for display. |
 | `streamChat`, `chat`, `completeCode` | Calls: streamed chat, whole chat, fill-in-the-middle code. |
 | `serverInfo`, `loadModel`, `unloadModel` | Server management. |

@@ -13,6 +13,7 @@
  *   HINT_LADDER_SCHEMA → mentor_chat/hints.ts       ANOTHER_WAY_SCHEMA → mentor_chat/ideas.ts
  *   LINE_NOTES_SCHEMA  → code_map/lineNotes.ts      PLAN_SCHEMA        → project_space/planDraft.ts
  *   NEW_TASK_SCHEMA    → screens/project/newTask.ts WRAP_UP_SCHEMA     → screens/close/wrapUp.ts
+ *   PLAN_CHANGE_SCHEMA → project_space/planDraft.ts (a revision)
  * Change a prompt's JSON, its schema here, and its reader together.
  *
  * Plain data only, so this module still depends on nothing; tested in schemas.test.ts.
@@ -60,11 +61,10 @@ export const LINE_NOTES_SCHEMA: AnswerSchema = {
   schema: object({ summary: text, notes: { type: "array", items: object({ line: whole, note: text }, ["line", "note"]) } }, ["summary", "notes"]),
 };
 
-/** One task of a plan. `id` and `status` only appear when a revision copies them back. */
-const planTask = object(
-  { id: text, status: { type: "string", enum: ["todo", "doing", "done"] }, title: text, what: text, doneWhen: texts, steps: texts, learn: texts, files: texts },
-  ["title", "what", "doneWhen", "steps", "learn", "files"],
-);
+/** The fields of one task of a plan. `id` and `status` only matter in a revision. */
+const planTaskFields = { id: text, status: { type: "string", enum: ["todo", "doing", "done"] }, title: text, what: text, doneWhen: texts, steps: texts, learn: texts, files: texts };
+/** One task of a first plan: everything but `id` and `status` must be there. */
+const planTask = object(planTaskFields, ["title", "what", "doneWhen", "steps", "learn", "files"]);
 
 /** The whole plan, as planJsonSystemPrompt's example shows it. */
 export const PLAN_SCHEMA: AnswerSchema = {
@@ -78,6 +78,29 @@ export const PLAN_SCHEMA: AnswerSchema = {
       suggestions: texts,
     },
     ["title", "sessions", "milestones", "layout", "suggestions"],
+  ),
+};
+
+/** A task in a revision: the same fields, but none has to be there (what is left out stays). */
+const changedTask = object(planTaskFields, []);
+
+/**
+ * Changes to an existing plan, as planChangeSystemPrompt's examples show them. Nothing is
+ * required: with PLAN_SCHEMA's required fields the model would have to write the whole plan again,
+ * and leaving part of it out is how small models used to wipe it.
+ */
+export const PLAN_CHANGE_SCHEMA: AnswerSchema = {
+  name: "plan_changes",
+  schema: object(
+    {
+      title: text,
+      sessions: whole,
+      milestones: { type: "array", items: object({ id: text, name: text, learn: text, files: texts, tasks: { type: "array", items: changedTask } }, []) },
+      layout: texts,
+      remove: texts,
+      suggestions: texts,
+    },
+    [],
   ),
 };
 

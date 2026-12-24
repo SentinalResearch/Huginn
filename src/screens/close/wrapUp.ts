@@ -10,11 +10,12 @@
  * content). useWrapUp.ts sends the call.
  */
 import type { Problem, TestRun } from "../../modules/checks";
-import type { ChatMessage } from "../../modules/model_settings";
+import type { ChatMessage, RoleCall } from "../../modules/model_settings";
 import { Plan, extractJsonObject, milestoneProgress } from "../../modules/project_space";
+import { cutToTokens, estimateTokens, questionRoom } from "../../modules/prompts";
 
-/** Most code sent with the review, in characters, so a small model's context is not overrun. */
-export const MAX_REVIEW_CODE_CHARS = 12_000;
+/** Most code sent with the review, in tokens, even to a model with room for more. */
+const MAX_REVIEW_CODE_TOKENS = 4_000;
 /** Most reasons and ideas kept from the reply. */
 const MAX_REASONS = 4;
 const MAX_IDEAS = 2;
@@ -55,19 +56,35 @@ export function wrapUpFacts(plan: Plan, tests: TestRun | null, problems: Problem
   ].join("\n");
 }
 
-/** The code, file by file, cut at MAX_REVIEW_CODE_CHARS (the cut is said, so the model knows). */
-export function codeBlock(files: CodeFile[]): string {
+/**
+ * The code, file by file, in at most `maxTokens`. A file that doesn't fit is cut (the cut is
+ * said, so the model knows) instead of left out: a project with one long file used to be
+ * reviewed without any code at all.
+ */
+export function codeBlock(files: CodeFile[], maxTokens = MAX_REVIEW_CODE_TOKENS): string {
+  let room = Math.min(maxTokens, MAX_REVIEW_CODE_TOKENS);
   let block = "";
   for (const file of files) {
-    const part = `\n--- ${file.path} ---\n${file.text}\n`;
-    if (block.length + part.length > MAX_REVIEW_CODE_CHARS) return `${block}\n(more files not shown)`;
-    block += part;
+    const title = `\n--- ${file.path} ---\n`;
+    const text = cutToTokens(file.text, room - estimateTokens(title));
+    if (!text) return `${block}\n(more files not shown)`;
+    block += `${title}${text}\n`;
+    room -= estimateTokens(title + text);
   }
   return block || "(no Python files)";
 }
 
-/** The messages asking the Mentor for the wrap-up. */
-export function wrapUpPrompt(facts: string, files: CodeFile[]): ChatMessage[] {
+/**
+ * The room for code in a request to `call`, in tokens.
+ * @param rest The request's messages without any code.
+ */
+export function codeRoom(call: Pick<RoleCall, "contextTokens" | "options">, rest: ChatMessage[]): number {
+  const used = estimateTokens(rest.map((message) => message.content).join("\n"));
+  return Math.max(0, questionRoom(call.contextTokens, call.options.maxTokens) - used);
+}
+
+/** The messages asking the Mentor for the wrap-up, with at most `maxCodeTokens` of code. */
+export function wrapUpPrompt(facts: string, files: CodeFile[], maxCodeTokens?: number): ChatMessage[] {
   const system =
     "You are a senior programming mentor doing the final review of a student's small Python project. " +
     "Answer with one JSON object only, no other text, in exactly this shape:\n" +
@@ -78,7 +95,7 @@ export function wrapUpPrompt(facts: string, files: CodeFile[]): ChatMessage[] {
     "exactly 2 next ideas, each a small step up from what they learned. Do not invent facts.";
   return [
     { role: "system", content: system },
-    { role: "user", content: `${facts}\n\nCode:${codeBlock(files)}` },
+    { role: "user", content: `${facts}\n\nCode:${codeBlock(files, maxCodeTokens)}` },
   ];
 }
 

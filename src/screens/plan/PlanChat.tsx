@@ -9,6 +9,7 @@ import { KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { ProjectMode } from "../../modules/project_space";
 import type { ThreadItem } from "./usePlanner";
 import { paragraphs, starSegments } from "./text";
+import { Icon } from "../../modules/ui_kit";
 
 /** Props for PlanChat. */
 export interface PlanChatProps {
@@ -29,6 +30,8 @@ export interface PlanChatProps {
   onToggleStarterFiles: () => void;
   /** Sends a message (typed, or a chip). */
   onSend: (text: string) => void;
+  /** Takes back the planner's latest change to the plan; null when there is none to take back. */
+  onUndo: (() => void) | null;
 }
 
 /** The mentor's typing dots, inside a mentor message. */
@@ -110,6 +113,11 @@ export function PlanChat(props: PlanChatProps) {
           {[...items, ...(pending ? [{ id: pending.id, kind: pending.text ? "m" : "typing", text: pending.text } as ThreadItem] : [])].map((item) => (
             <Item key={item.id} item={item} />
           ))}
+          {props.onUndo && (
+            <button className="pundo" onClick={props.onUndo} title="Go back to the plan as it was before this change">
+              Undo this change
+            </button>
+          )}
         </div>
       </div>
       <div className="pdock">
@@ -156,9 +164,7 @@ export function PlanChat(props: PlanChatProps) {
               <i></i>Starter files
             </button>
             <button className="send" aria-label="Send" onClick={send} disabled={busy || !draft.trim()}>
-              <svg viewBox="0 0 16 16">
-                <path d="M8 13V3M4 7l4-4 4 4" />
-              </svg>
+              <Icon name="arrowUp" />
             </button>
           </div>
         </div>

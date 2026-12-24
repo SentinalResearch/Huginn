@@ -35,7 +35,7 @@ import {
   currentMilestoneIndex,
   isLearning,
   loadPlan,
-  milestoneProgress,
+  milestoneProgress, nextTask,
   savePlan,
   setBrokenPlanAside,
 } from "./modules/project_space";
@@ -279,6 +279,7 @@ export default function App() {
         projectName={project?.name ?? ""}
         milestones={milestones}
         currentMilestone={plan ? currentMilestoneIndex(plan) + 1 : 0}
+        currentTask={(plan && nextTask(plan)?.title) ?? ""}
         hasPlan={!!plan && plan.milestones.length > 0}
         onNavigate={navigate}
         onSwitchProject={() => navigate("start")}

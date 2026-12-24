@@ -14,5 +14,5 @@ export type { ChatMessage, ChatStream, ContextFit, ModelPull, ModelReply, PullEv
 export { EMPTY_PULL, addPullEvent, pullFraction, pullLabel } from "./pullProgress";
 export type { PullState } from "./pullProgress";
 export { formatMillis, runRoleTest } from "./speedTest";
-export { DEFAULT_SETTINGS, ROLES, ROLE_DEFAULTS, THINKING_LEVELS, chatOptionsFor, formatSize, formatTokens, isOtherDevice, offlineHint, parseSettings, suggestModel } from "./settings";
+export { DEFAULT_CONTEXT_TOKENS, DEFAULT_SETTINGS, ROLES, ROLE_DEFAULTS, THINKING_LEVELS, chatOptionsFor, formatSize, formatTokens, isOtherDevice, offlineHint, parseSettings, suggestModel } from "./settings";
 export type { ChatOptions, Endpoint, JsonSchema, HelpLevel, ModelSettings, Role, RoleChoice, Thinking } from "./settings";

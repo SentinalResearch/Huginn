@@ -4,9 +4,9 @@
  * cancels; a problem (bad name, already exists) shows under it and the field stays open.
  */
 import { KeyboardEvent, useEffect, useRef, useState } from "react";
-import { fileBadge } from "./paths";
 import { checkNewFilePath } from "./newName";
 import { Editing, useTree } from "./treeState";
+import { FileIcon } from "../ui_kit";
 
 export function NameField({ editing, indent }: { editing: Editing; indent: number }) {
   const tree = useTree();
@@ -56,7 +56,7 @@ export function NameField({ editing, indent }: { editing: Editing; indent: numbe
   return (
     <li className="namerow" style={{ paddingLeft: indent }}>
       <div className="namefield">
-        {isFolder ? <span className="car">▸</span> : <span className="fi">{fileBadge(name || "x").label}</span>}
+        {isFolder ? <span className="car">▸</span> : <FileIcon name={name || "x"} />}
         <input
           ref={inputRef}
           value={name}

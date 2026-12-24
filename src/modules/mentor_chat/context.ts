@@ -3,6 +3,7 @@
  *
  * - terminalSummary: the latest test failures and problems, as short lines ("Include terminal").
  * - taskLine: the task the person is on, from the plan.
+ * - withCodeRoom: the open file with the room it may take in a prompt.
  * - refLabel: the "habits.py:16" chip on the person's question.
  *
  * Pure functions only; tested in context.test.ts.
@@ -11,6 +12,7 @@ import type { ChecksState, Problem } from "../checks";
 import type { Plan } from "../project_space";
 import { nextTask } from "../project_space";
 import type { CodeContext } from "../prompts";
+import { estimateTokens, questionRoom } from "../prompts";
 
 /** At most this many failed tests and problems are sent: enough to help, small enough for a local model. */
 export const MAX_TERMINAL_LINES = 8;
@@ -47,6 +49,17 @@ export function taskLine(plan: Plan | null | undefined): string {
   const task = nextTask(plan);
   if (!task) return "";
   return `${task.id} ${task.title}${task.what ? `: ${task.what}` : ""}`;
+}
+
+/**
+ * The open file, allowed to fill what is left of the model's context window.
+ *
+ * @param rest Everything else in the request, as text.
+ * @param contextTokens The model's context window.
+ * @param answerTokens The longest answer allowed.
+ */
+export function withCodeRoom(context: CodeContext | null, rest: string, contextTokens: number, answerTokens: number): CodeContext | null {
+  return context && { ...context, maxTokens: Math.max(0, questionRoom(contextTokens, answerTokens) - estimateTokens(rest)) };
 }
 
 /** The chip on a question: "habits.py:16", "habits.py" without a cursor line, or "" with no file. */

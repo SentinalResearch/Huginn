@@ -5,6 +5,7 @@
 import { toolRows } from "./rows";
 import type { JourneyFacts } from "./journeyTypes";
 import type { Journey } from "./useJourney";
+import { TitleText } from "../ui_kit";
 
 /** One thing Huginn needs: its words, whether it is fine, and the line that finds it. */
 export interface Fact {
@@ -46,7 +47,7 @@ export function FinishCard({ journey, onStart }: { journey: Journey; onStart: ()
   return (
     <div className={`fin${journey.finished ? " on" : ""}`} inert={!journey.finished}>
       <p className="over">Setup · 4 of 4</p>
-      <h2>{waiting.length === 0 ? "Your workshop is ready." : "Ready to look around."}</h2>
+      <h2><TitleText text={waiting.length === 0 ? "Your workshop is ready" : "Ready to look around"} /></h2>
       <p>{waiting.length === 0 ? <>Every line in <code>setup.py</code> checked out.{said}</> : `Still to finish: ${waiting.map((fact) => fact.text).join(", ")}.`}</p>
       <ul>{facts.map((fact) => <li key={fact.line} className={fact.state === "ok" ? "" : "w"}><i />{fact.text}</li>)}</ul>
       <div className="row"><small>Settings ▸ Setup check opens this again</small><button className="btn pri" onClick={onStart}>Start <kbd>⏎</kbd></button></div>

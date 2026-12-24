@@ -104,13 +104,32 @@ export function metaLine(plan: Plan, python: string | null): string {
 /**
  * The note chip in the chat after drawing: "Plan drawn · 4 milestones, 7 files".
  *
+ * When a change removed something, the chip names it ("Removed: Print a report"), because small
+ * models sometimes remove more than was asked, and the person should notice while Undo is there.
+ *
  * @param plan The plan just drawn.
- * @param revised True when this redraw changed an existing plan.
+ * @param previous The plan before this change, or null when it is the first drawing.
  * @returns The chip's text.
  */
-export function noteText(plan: Plan, revised: boolean): string {
+export function noteText(plan: Plan, previous: Plan | null): string {
   const files = (plan.layoutFiles ?? []).length;
-  return `Plan ${revised ? "updated" : "drawn"} · ${count(plan.milestones.length, "milestone")}, ${count(files, "file")}`;
+  const summary = `Plan ${previous ? "updated" : "drawn"} · ${count(plan.milestones.length, "milestone")}, ${count(files, "file")}`;
+  const removed = previous ? removedNames(previous, plan) : [];
+  return removed.length ? `${summary} · Removed: ${removed.join(", ")}` : summary;
+}
+
+/** The names of milestones that are gone, and the titles of tasks gone from milestones that stayed. */
+function removedNames(previous: Plan, plan: Plan): string[] {
+  const kept = new Set(plan.milestones.flatMap((m) => [m.id, ...m.tasks.map((t) => t.id)]));
+  return previous.milestones.flatMap((m) => (kept.has(m.id) ? m.tasks.filter((t) => !kept.has(t.id)).map((t) => t.title) : [m.name]));
+}
+
+/** How many changes Undo can take back; more would only hold old plans in memory. */
+const MAX_UNDO = 20;
+
+/** `plans` with `previous` added as the newest one to go back to, keeping the last MAX_UNDO. */
+export function rememberPlan(plans: Plan[], previous: Plan): Plan[] {
+  return [...plans, previous].slice(-MAX_UNDO);
 }
 
 /**

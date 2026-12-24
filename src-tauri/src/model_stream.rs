@@ -20,7 +20,7 @@
 //! Full module docs: src/modules/model_settings/README.md.
 
 use crate::model_client::{
-    chat_request_body, elapsed_millis, endpoint_url, reasoning_of, rejected_json_mode, send_with_key, without_json, ChatMessage, ChatOptions, ModelReply, CHAT_TIMEOUT,
+    chat_request_body, elapsed_millis, endpoint_url, error_message, reasoning_of, refuses_thinking, rejected_json_mode, send_with_key, without_json, ChatMessage, ChatOptions, ModelReply, CHAT_TIMEOUT,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -131,12 +131,31 @@ async fn stream_answer(
     messages: &[ChatMessage],
     options: &ChatOptions,
 ) -> Result<ModelReply, String> {
-    let body = chat_request_body(model, messages, options, true);
-    let request = stream_client(SILENCE_LIMIT)?.post(endpoint_url(base_url, "chat/completions")).json(&body);
-    read_stream(request, api_key, stop, |kind, text| {
+    let url = endpoint_url(base_url, "chat/completions");
+    ask_and_stream(&url, api_key, stop, model, messages, options, |kind, text| {
         let _ = app.emit(STREAM_EVENT, StreamEvent { request_id: request_id.to_string(), kind, text: text.to_string() });
     })
     .await
+}
+
+/// Asks the server and streams the answer to `on_piece`; asks once more without a thinking level
+/// when the model cannot think (see `refuses_thinking`). Kept apart from the Tauri app for tests.
+async fn ask_and_stream(
+    url: &str,
+    api_key: Option<String>,
+    stop: &AtomicBool,
+    model: &str,
+    messages: &[ChatMessage],
+    options: &ChatOptions,
+    mut on_piece: impl FnMut(&'static str, &str),
+) -> Result<ModelReply, String> {
+    let client = stream_client(SILENCE_LIMIT)?;
+    let request = |options: &ChatOptions| client.post(url).json(&chat_request_body(model, messages, options, true));
+    match read_stream(request(options), api_key.clone(), stop, &mut on_piece).await {
+        // Refused before any word was sent, so nothing shows twice.
+        Err(error) if refuses_thinking(&error) => read_stream(request(&options.without_thinking()), api_key, stop, &mut on_piece).await,
+        result => result,
+    }
 }
 
 /// An HTTP client for streamed answers: a limit on connecting and on silence between pieces,
@@ -168,6 +187,8 @@ async fn read_stream(
     let mut response = sent?;
     // Bytes received but not yet split into complete lines.
     let mut pending = String::new();
+    // True once the server said it was done, with a finish reason or `[DONE]`.
+    let mut finished = false;
 
     loop {
         // Dropping `response` (by leaving the loop) closes the connection, so the server stops too.
@@ -177,22 +198,32 @@ async fn read_stream(
         };
         let chunk = match next {
             Ok(Some(chunk)) => chunk,
-            Ok(None) => break, // The server closed the stream: the answer is complete.
+            Ok(None) => break, // The server closed the stream; `finished` says whether it was done.
             Err(error) => return Err(describe_stream_error(&error)),
         };
         pending.push_str(&String::from_utf8_lossy(&chunk));
         for data in take_sse_data(&mut pending) {
             if data == "[DONE]" {
+                finished = true;
                 continue;
             }
             let Ok(json) = serde_json::from_str::<Value>(&data) else { continue };
+            // A server that fails halfway has already sent "200 OK", so it reports the problem
+            // as one more event. Skipping it made half an answer look like a whole one.
+            if !json["error"].is_null() {
+                return Err(format!("The answer stopped early: {}", error_message(&json)));
+            }
             let piece = parse_delta(&json);
             if !piece.finish.is_empty() {
+                finished = true;
                 reply.finish = piece.finish;
             }
             add_piece("reasoning", piece.reasoning, &mut reply.reasoning, &mut on_piece);
             add_piece("text", piece.text, &mut reply.text, &mut on_piece);
         }
+    }
+    if !finished && reply.finish.is_empty() {
+        return Err("The answer stopped early: the model server closed the connection before it was done.".to_string());
     }
     reply.millis = elapsed_millis(started);
     Ok(reply)
@@ -334,6 +365,68 @@ mod tests {
         let (result, took) = stream_from(&url, Duration::from_secs(30), Some(Duration::from_millis(300)));
         assert_eq!(result.unwrap().finish, "cancelled");
         assert!(took < Duration::from_secs(2), "Stop took {took:?}");
+    }
+
+    /// Runs `read_stream` against a server that answers with `events` and closes the connection.
+    /// Returns the outcome and the text shown until then.
+    fn stream_of(events: &'static str) -> (Result<ModelReply, String>, String) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let _ = socket.read(&mut [0u8; 8192]);
+            let _ = socket.write_all(format!("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{events}").as_bytes());
+        });
+        let mut shown = String::new();
+        let stop = AtomicBool::new(false);
+        let request = reqwest::Client::new().get(url);
+        let outcome = tauri::async_runtime::block_on(read_stream(request, None, &stop, |_, text| shown.push_str(text)));
+        (outcome, shown)
+    }
+
+    #[test]
+    fn an_error_in_the_middle_of_an_answer_is_reported() {
+        let (outcome, shown) = stream_of(concat!(
+            "data: {\"choices\":[{\"delta\":{\"content\":\"Half an ans\"}}]}\n\n",
+            "data: {\"error\":{\"message\":\"out of memory\"}}\n\ndata: [DONE]\n\n",
+        ));
+        assert_eq!(shown, "Half an ans");
+        assert_eq!(outcome.unwrap_err(), "The answer stopped early: out of memory");
+    }
+
+    #[test]
+    fn an_answer_is_whole_only_when_the_server_says_so() {
+        let cut = stream_of("data: {\"choices\":[{\"delta\":{\"content\":\"Half\"}}]}\n\n");
+        assert!(cut.0.unwrap_err().contains("before it was done"));
+        let whole = stream_of("data: {\"choices\":[{\"delta\":{\"content\":\"All\"},\"finish_reason\":\"stop\"}]}\n\n");
+        assert_eq!(whole.0.unwrap().text, "All");
+    }
+
+    #[test]
+    fn a_model_that_cannot_think_is_asked_again_without_thinking() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/v1/chat/completions", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let refusal = "HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"\\\"m\\\" does not support thinking\"}}";
+            let answer = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}\n\ndata: [DONE]\n\n";
+            for reply in [refusal, answer] {
+                let (mut socket, _) = listener.accept().unwrap();
+                // Read to the end of the JSON body, so closing the socket doesn't reset it.
+                let mut request = Vec::new();
+                while request.last() != Some(&b'}') {
+                    let mut chunk = [0u8; 8192];
+                    let size = socket.read(&mut chunk).unwrap();
+                    request.extend_from_slice(&chunk[..size]);
+                }
+                socket.write_all(reply.as_bytes()).unwrap();
+            }
+        });
+        let options = ChatOptions { max_tokens: 10, temperature: None, reasoning_effort: Some("medium".into()), json_schema: None };
+        let mut shown = String::new();
+        let stop = AtomicBool::new(false);
+        let answer = ask_and_stream(&url, None, &stop, "m", &[], &options, |_, text| shown.push_str(text));
+        assert_eq!(tauri::async_runtime::block_on(answer).unwrap().text, "Hi");
+        assert_eq!(shown, "Hi");
     }
 
     #[test]

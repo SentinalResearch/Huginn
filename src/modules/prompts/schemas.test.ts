@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { HINT_STEPS } from "./prompts";
-import { ANOTHER_WAY_SCHEMA, HINT_LADDER_SCHEMA, LINE_NOTES_SCHEMA, NEW_TASK_SCHEMA, PLAN_SCHEMA, WRAP_UP_SCHEMA } from "./schemas";
-import { planJsonSystemPrompt } from "./planning";
+import { ANOTHER_WAY_SCHEMA, HINT_LADDER_SCHEMA, LINE_NOTES_SCHEMA, NEW_TASK_SCHEMA, PLAN_CHANGE_SCHEMA, PLAN_SCHEMA, WRAP_UP_SCHEMA } from "./schemas";
+import { planChangeSystemPrompt, planJsonSystemPrompt } from "./planning";
 
 /** True when `value` fits `schema` (type, required, items, enum, array size). */
 function fits(value: unknown, schema: Record<string, unknown>): boolean {
@@ -37,6 +37,15 @@ describe("JSON-mode schemas", () => {
     const prompt = planJsonSystemPrompt();
     const example = JSON.parse(prompt.slice(prompt.indexOf("{")));
     expect(fits(example, PLAN_SCHEMA.schema)).toBe(true);
+  });
+
+  it("the plan change schema accepts each of the change prompt's examples, which name only what changes", () => {
+    const examples = planChangeSystemPrompt().split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));
+    for (const example of examples) {
+      expect(fits(example, PLAN_CHANGE_SCHEMA.schema)).toBe(true);
+      const known = PLAN_CHANGE_SCHEMA.schema.properties as Record<string, unknown>;
+      expect(Object.keys(example).every((key) => key in known)).toBe(true);
+    }
   });
 
   it("the hint ladder needs exactly HINT_STEPS hints", () => {

@@ -10,7 +10,7 @@
  * Stop ends the download running now; Ollama keeps what it has, so Get models resumes.
  */
 import { useCallback, useRef, useState } from "react";
-import { EMPTY_PULL, ModelPull, ModelSettingsHandle, PullState, Role, addPullEvent, chatOptionsFor, pullModel, runRoleTest } from "../model_settings";
+import { EMPTY_PULL, ModelPull, ModelSettingsHandle, PullState, Role, addPullEvent, DEFAULT_CONTEXT_TOKENS, chatOptionsFor, pullModel, runRoleTest } from "../model_settings";
 import type { Endpoint } from "../model_settings";
 
 /** One model's part of the job. */
@@ -83,7 +83,7 @@ export function useGetModels(handle: ModelSettingsHandle): GetModelsHandle {
       handle.recheck(endpoint);
       for (const step of list) {
         const choice = { ...handle.settings.roles[step.role], endpointId: endpoint.id, model: step.model };
-        const reply = await runRoleTest(step.role, { endpoint, model: step.model, choice, options: chatOptionsFor(choice) }).catch(() => null);
+        const reply = await runRoleTest(step.role, { endpoint, model: step.model, choice, options: chatOptionsFor(choice), contextTokens: DEFAULT_CONTEXT_TOKENS }).catch(() => null);
         if (reply) change(step.role, { millis: reply.millis });
       }
     },

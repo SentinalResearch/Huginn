@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { ModelSettingsHandle, chat } from "../../modules/model_settings";
 import { WRAP_UP_SCHEMA } from "../../modules/prompts";
 import type { ReviewState } from "./closeData";
-import { CodeFile, WrapUp, parseWrapUp, wrapUpPrompt } from "./wrapUp";
+import { CodeFile, WrapUp, codeRoom, parseWrapUp, wrapUpPrompt } from "./wrapUp";
 
 /** Room for the thinking plus the JSON; the role's own limit (1,500 by default) can cut it off. */
 const WRAP_UP_MIN_TOKENS = 4000;
@@ -53,11 +53,9 @@ export function useWrapUp(models: ModelSettingsHandle, facts: string | null, cod
       setVersion((v) => v + 1);
     };
     store({ state: "asking" });
-    chat(call.endpoint, call.model, wrapUpPrompt(facts, latestCode.current ?? []), {
-      ...call.options,
-      maxTokens: Math.max(call.options.maxTokens, WRAP_UP_MIN_TOKENS),
-      jsonSchema: WRAP_UP_SCHEMA,
-    })
+    const options = { ...call.options, maxTokens: Math.max(call.options.maxTokens, WRAP_UP_MIN_TOKENS), jsonSchema: WRAP_UP_SCHEMA };
+    const room = codeRoom({ contextTokens: call.contextTokens, options }, wrapUpPrompt(facts, []));
+    chat(call.endpoint, call.model, wrapUpPrompt(facts, latestCode.current ?? [], room), options)
       .then((reply) => {
         const wrapUp = parseWrapUp(reply.text);
         store(wrapUp ? { state: "done", wrapUp } : { state: "failed", error: "The mentor's answer was not in the expected form." });

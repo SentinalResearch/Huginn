@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isLearning } from "../project_space";
 import { Composer } from "./Composer";
-import { MAX_MENTIONS, attachmentBlock, mentionedPaths, parseCommand } from "./composerTokens";
+import { MAX_MENTIONS, MentionedFile, mentionedPaths, parseCommand } from "./composerTokens";
 import { baseName } from "./context";
 import type { FeedItem } from "./feed";
 import { HintCard, IdeaCard, MentorText, MilestoneEvent, TestsEvent, YouBubble } from "./FeedItems";
@@ -98,8 +98,8 @@ export function MentorFeed(props: MentorSheetProps) {
   async function askWithMentions(question: string) {
     const paths = mentionedPaths(question).filter((p) => projectFiles.includes(p)).slice(0, MAX_MENTIONS);
     const files = await Promise.all(paths.map(async (path) => ({ path, text: (await readProjectFile?.(path).catch(() => null)) ?? null })));
-    const readable = files.filter((f): f is { path: string; text: string } => f.text !== null);
-    await chat.ask(question, attachmentBlock(readable));
+    const readable = files.filter((f): f is MentionedFile => f.text !== null);
+    await chat.ask(question, readable);
   }
 
   /** The "/" commands. Each one is plain words sent to the same Mentor, or a local action. */

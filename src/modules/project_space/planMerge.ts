@@ -3,21 +3,29 @@
  * person already has.
  *
  * Used by the Plan screen after every planner reply. On the first reply there is no plan yet;
- * on later replies ("make streaks optional") the model sends back a whole new draft, and this
+ * on later replies ("make streaks optional") the model sends back only what changes, and this
  * file matches it against the current plan so that ids, task statuses, ticked steps, notes and
  * what was learned survive the revision. The current plan is sent with its ids (planDraft.ts,
- * `planToDraftJson`), so milestones and tasks match by id first; when the model left an id out,
+ * `planForRevision`), so milestones and tasks match by id first; when the model left an id out,
  * they match by name or title (ignoring case and spaces). An id the old plan never had is
  * ignored, so a model cannot claim another task's id by inventing one.
  *
- * Finished work stays finished (the Plan screen promises it): a done task the model left out
- * is put back, in its old milestone if that is still there, or else in the first one.
+ * What a revision leaves out stays: milestones, tasks, and empty fields of the ones it does send.
+ * Only what the model lists in `remove` goes. It used to be the other way round (the draft was
+ * the whole new plan), and small models asked to rename one milestone sent just that one, which
+ * wiped the rest (3 of 3 tries, Qwen2.5 3B and Gemma 3 4B). There is no "start over" flag on
+ * purpose: in testing, a small model set one when asked for a rename.
+ *
+ * Finished work stays finished (the Plan screen promises it): a done task is never removed. If its
+ * milestone goes, it moves to the first one.
  *
  * Pure functions only; tested in planMerge.test.ts.
  */
 import { layoutLines } from "./layoutTree";
 import { Milestone, Plan, Task, emptyPlan } from "./plan";
 import type { DraftMilestone, DraftTask, PlanDraft } from "./planDraft";
+import { withOmitted } from "./planOrder";
+import { plannedFiles } from "./starterFiles";
 
 /** What the merge needs besides the draft. */
 export interface MergeContext {
@@ -60,34 +68,93 @@ function claimOld<T extends { id: string }>(id: string, name: string, byId: Map<
   return found;
 }
 
-/** A task from the draft, keeping the id, status, ticked steps and tag of the old task it stands for. */
+/**
+ * True when a new milestone was given an existing milestone's id by mistake: another name, and
+ * only tasks the plan never had. Small models do this ("Email reminders" came back as M-5, the
+ * weekly report). Read as a new milestone, nothing is lost; read as a change, M-5's name would be.
+ */
+function borrowsId(draft: DraftMilestone, old: Milestone | undefined, tasksById: Map<string, Task>, tasksByTitle: Map<string, Task>): boolean {
+  if (!old || !draft.name || key(draft.name) === key(old.name)) return false;
+  return draft.tasks.length > 0 && draft.tasks.every((t) => !tasksById.has(t.id) && !tasksByTitle.has(key(t.title)));
+}
+
+/** The draft's list, or the old one when the draft left it empty. */
+function listOr(drawn: string[], old: string[] | undefined): string[] {
+  return drawn.length ? drawn : (old ?? []);
+}
+
+/**
+ * A task from the draft, keeping the id, status, ticked steps and tag of the old task it stands
+ * for, and the old text of every field the draft left empty.
+ */
 function mergeTask(draft: DraftTask, old: Task | undefined, newId: () => string): Task {
+  const steps = listOr(draft.steps, old?.steps);
   // Ticked steps stay ticked; a revision that shortened the steps can't leave more ticked than exist.
-  const stepsDone = old?.stepsDone ? Math.min(old.stepsDone, draft.steps.length) : 0;
+  const stepsDone = old?.stepsDone ? Math.min(old.stepsDone, steps.length) : 0;
   return {
     id: old?.id ?? newId(),
-    title: draft.title,
-    what: draft.what,
-    doneWhen: draft.doneWhen,
-    steps: draft.steps,
-    files: draft.files,
-    learn: draft.learn,
+    title: draft.title || (old?.title ?? ""),
+    what: draft.what || (old?.what ?? ""),
+    doneWhen: listOr(draft.doneWhen, old?.doneWhen),
+    steps,
+    files: listOr(draft.files, old?.files),
+    learn: listOr(draft.learn, old?.learn),
     status: old?.status ?? "todo",
     ...(old?.tag ? { tag: old.tag } : {}),
     ...(stepsDone ? { stepsDone } : {}),
   };
 }
 
+/** A milestone from the draft with its merged tasks, keeping what the draft left empty from the old one. */
+function mergeMilestone(draft: DraftMilestone, old: Milestone | undefined, tasks: Task[], newId: () => string): Milestone {
+  const files = listOr(draft.files, old?.files);
+  return {
+    id: old?.id ?? newId(),
+    name: draft.name || (old?.name ?? ""),
+    learn: draft.learn || (old?.learn ?? ""),
+    learnMarks: draft.learn ? draft.marks : (old?.learnMarks ?? []),
+    files: files.length ? files : [...new Set(tasks.flatMap((t) => t.files))],
+    tasks,
+    ...(old?.doneAt ? { doneAt: old.doneAt } : {}),
+  };
+}
+
 /**
- * Puts back finished tasks the draft left out: each one goes to the new milestone that has its
- * old milestone's id, or to the first milestone when that one is gone. Finished tasks go first,
- * in their old order, because they were done first.
+ * Puts back the milestones and tasks a revision left out, except what it asked to remove.
+ *
+ * @param drawn The milestones the model sent, merged.
+ * @param previous The milestones before the revision.
+ * @param remove Ids and names from the draft, as `key` writes them.
  */
-function keepFinishedTasks(milestones: Milestone[], previous: Milestone[], used: Set<string>): Milestone[] {
+function keepOmitted(drawn: Milestone[], previous: Milestone[], remove: Set<string>): Milestone[] {
+  const inDraft = new Set(drawn.flatMap((m) => [m.id, ...m.tasks.map((t) => t.id)]));
+  // Something the model both sent and listed in `remove` stays: it is not "omitted".
+  const stays = (id: string, name: string) => !inDraft.has(id) && !remove.has(key(id)) && !remove.has(key(name));
+  const omittedTasks = (old: Milestone) => old.tasks.filter((t) => stays(t.id, t.title));
+
+  const filled = drawn.map((m) => {
+    const old = previous.find((p) => p.id === m.id);
+    return old ? { ...m, tasks: withOmitted(m.tasks, old.tasks, omittedTasks(old)) } : m;
+  });
+  const omitted = previous
+    .filter((m) => stays(m.id, m.name))
+    .map((m) => ({ ...m, tasks: omittedTasks(m) }))
+    // A milestone whose tasks were all moved elsewhere or removed has nothing left to do.
+    .filter((m) => m.tasks.length > 0);
+  return withOmitted(filled, previous, omitted);
+}
+
+/**
+ * Puts back finished tasks that are gone from the plan: each one goes to the milestone that has
+ * its old milestone's id, or to the first milestone when that one is gone. Finished tasks go
+ * first, in their old order, because they were done first.
+ */
+function keepFinishedTasks(milestones: Milestone[], previous: Milestone[]): Milestone[] {
   if (milestones.length === 0) return milestones;
+  const present = new Set(milestones.flatMap((m) => m.tasks.map((t) => t.id)));
   const extra = new Map<number, Task[]>();
   for (const oldMilestone of previous) {
-    const dropped = oldMilestone.tasks.filter((t) => t.status === "done" && !used.has(t.id));
+    const dropped = oldMilestone.tasks.filter((t) => t.status === "done" && !present.has(t.id));
     if (dropped.length === 0) continue;
     const home = Math.max(0, milestones.findIndex((m) => m.id === oldMilestone.id));
     extra.set(home, [...(extra.get(home) ?? []), ...dropped]);
@@ -96,12 +163,38 @@ function keepFinishedTasks(milestones: Milestone[], previous: Milestone[], used:
 }
 
 /**
- * A milestone with no tasks gets one task with its own name, so the Project page always has a
- * ticket to work on. Small models sometimes leave tasks out.
+ * A new milestone with no tasks gets one task with its own name, so the Project page always has
+ * a ticket to work on. Small models sometimes leave tasks out. An old milestone sent without
+ * tasks just keeps the ones it has.
  */
-function tasksOf(draft: DraftMilestone): DraftTask[] {
-  if (draft.tasks.length) return draft.tasks;
+function tasksOf(draft: DraftMilestone, isNew: boolean, tasksById: Map<string, Task>): DraftTask[] {
+  // A task without a title that is not in the plan is a slip of the model's: nothing to show.
+  const usable = draft.tasks.filter((t) => t.title || tasksById.has(t.id));
+  if (usable.length || !isNew) return usable;
   return [{ id: "", title: draft.name, what: draft.learn, doneWhen: [], steps: [], learn: draft.marks, files: draft.files }];
+}
+
+/** The id in "M-5 Print a report": models sometimes copy the whole line of the plan. "M-5" alone stays. */
+const LEADING_ID = /^[MT]-\d+[\s:.]+(?=\S)/i;
+
+/**
+ * What a revision removes, as `key` writes ids and names, or nothing when it can't be believed:
+ * dropping more than half of the milestones while adding none is a confused model, not a wish.
+ * (Asked for a rename, a small model once listed every milestone here.) For a different project
+ * the model sends new milestones too, and then the old ones may all go.
+ */
+function believedRemovals(draft: PlanDraft, drawn: Milestone[], previous: Milestone[]): Set<string> {
+  const remove = new Set(draft.remove.map((entry) => key(entry.replace(LEADING_ID, ""))));
+  const dropped = previous.filter((m) => remove.has(key(m.id)) || remove.has(key(m.name))).length;
+  const addsNew = drawn.some((m) => !previous.some((p) => p.id === m.id));
+  return dropped * 2 > previous.length && !addsNew ? new Set() : remove;
+}
+
+/** The plan's files after a revision: the old ones and any new ones, without the removed ones. */
+function mergeLayout(previous: Plan | null, draft: PlanDraft, remove: Set<string>): string[] {
+  if (!previous) return draft.layout;
+  const old = previous.layoutFiles ?? plannedFiles(previous);
+  return [...new Set([...old, ...draft.layout])].filter((path) => !remove.has(key(path)));
 }
 
 /** When nothing has been started, the first task of the first milestone becomes "doing". */
@@ -118,7 +211,8 @@ function markFirstTaskDoing(milestones: Milestone[]): Milestone[] {
  * history from `previous`.
  *
  * @param previous The current plan, or null for the first draft.
- * @param draft What the model just wrote, from `parsePlanReply`.
+ * @param draft What the model just wrote, from `parsePlanReply`: a whole plan the first time,
+ *   only the changes after that.
  * @param context The idea, project folder name and time.
  * @returns A new plan; `previous` is not changed.
  */
@@ -134,29 +228,31 @@ export function mergeDraft(previous: Plan | null, draft: PlanDraft, context: Mer
   const usedMilestones = new Set<string>();
   const usedTasks = new Set<string>();
 
-  const drawn = draft.milestones.map((d): Milestone => {
-    const old = claimOld(d.id, d.name, milestonesById, milestonesByName, usedMilestones);
-    const tasks = tasksOf(d).map((t) => mergeTask(t, claimOld(t.id, t.title, tasksById, tasksByTitle, usedTasks), newTaskId));
-    const files = d.files.length ? d.files : [...new Set(tasks.flatMap((t) => t.files))];
-    return {
-      id: old?.id ?? newMilestoneId(),
-      name: d.name,
-      learn: d.learn,
-      learnMarks: d.marks,
-      files,
-      tasks,
-      ...(old?.doneAt ? { doneAt: old.doneAt } : {}),
-    };
+  const drawn = draft.milestones.flatMap((d): Milestone[] => {
+    const id = borrowsId(d, milestonesById.get(d.id), tasksById, tasksByTitle) ? "" : d.id;
+    const old = claimOld(id, d.name, milestonesById, milestonesByName, usedMilestones);
+    // An item with an unknown id and no name is a slip of the model's: there is nothing to show.
+    if (!old && !d.name) return [];
+    const tasks = tasksOf(d, !old, tasksById).flatMap((t) => {
+      const oldTask = claimOld(t.id, t.title, tasksById, tasksByTitle, usedTasks);
+      // Without a title only an old task counts, and the draft may have named it twice.
+      return oldTask || t.title ? [mergeTask(t, oldTask, newTaskId)] : [];
+    });
+    return [mergeMilestone(d, old, tasks, newMilestoneId)];
   });
-  const milestones = keepFinishedTasks(drawn, base.milestones, usedTasks);
+  const remove = believedRemovals(draft, drawn, base.milestones);
+  const kept = keepOmitted(drawn, base.milestones, remove);
+  // Nothing left (its tasks were all removed one by one): keep the old plan, not an empty one.
+  const milestones = kept.length ? keepFinishedTasks(kept, base.milestones) : base.milestones;
+  const layout = mergeLayout(previous, draft, remove);
 
   return {
     ...base,
     idea: base.idea || context.idea,
     title: draft.title || base.title,
     milestones: markFirstTaskDoing(milestones),
-    layout: layoutLines(context.rootName, draft.layout),
-    layoutFiles: draft.layout,
+    layout: layoutLines(context.rootName, layout),
+    layoutFiles: layout,
     sessions: draft.sessions ?? base.sessions,
     suggestions: draft.suggestions,
   };

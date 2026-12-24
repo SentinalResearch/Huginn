@@ -14,9 +14,9 @@ import type { ModelSettingsHandle, StreamedAnswer } from "../model_settings";
 import { isActive, useStreamedAnswer } from "../model_settings";
 import type { Plan } from "../project_space";
 import type { CodeContext } from "../prompts";
-import { fileReminder, mentorSystemPrompt } from "../prompts";
 import { refLabel, taskLine, terminalSummary } from "./context";
-import { ChatTurn, buildMessages } from "./conversation";
+import type { MentionedFile } from "./composerTokens";
+import { ChatTurn, mentorMessages } from "./conversation";
 import { FeedItem, newItemId } from "./feed";
 import type { MentorFeedHandle } from "./useMentorFeed";
 
@@ -40,11 +40,11 @@ export interface MentorChat {
   /** True while an answer streams. */
   streaming: boolean;
   /**
-   * Sends a question. `attached` (optional) is extra text the model gets with it but the chat
-   * doesn't show, e.g. files mentioned with "@". Does nothing when the question is blank, no
+   * Sends a question. `files` (optional) are files mentioned with "@": the model gets them
+   * with the question, but the chat doesn't show them. Does nothing when the question is blank, no
    * Mentor model is chosen, or an answer is streaming.
    */
-  ask: (question: string, attached?: string) => Promise<void>;
+  ask: (question: string, files?: MentionedFile[]) => Promise<void>;
 }
 
 /** The past conversation, from the feed, in the shape buildMessages wants. Events are left out. */
@@ -80,25 +80,23 @@ export function useMentorChat({ models, feed, getContext, checks, plan, includeT
   }, [phase, error, text, add]);
 
   const ask = useCallback(
-    async (question: string, attached = "") => {
+    async (question: string, files: MentionedFile[] = []) => {
       const call = models.choiceFor("mentor");
       if (!question.trim() || !call || streaming) return;
       const context = getContext();
-      const asked: FeedItem = { id: newItemId(), at: Date.now(), kind: "you", text: question.trim(), ref: refLabel(context) };
-      const history = turnsFrom([...itemsRef.current, asked]);
+      const asked = { id: newItemId(), at: Date.now(), kind: "you" as const, text: question.trim(), ref: refLabel(context) };
+      const earlier = turnsFrom(itemsRef.current);
       add(asked);
 
-      const system = mentorSystemPrompt(context, {
+      const extras = {
         task: taskLine(plan),
         terminal: includeTerminal ? terminalSummary(checks) : "",
         terminalOutput: includeTerminal ? (getTerminalOutput?.() ?? "") : "",
         mode: plan?.mode,
-      });
-      const messages = buildMessages(system, history);
-      // Remind the model, in the newest message only, that it already has the file (not shown in the chat).
-      const last = messages[messages.length - 1];
-      if (last?.role === "user") last.content += attached + fileReminder(context);
-      const reply = await answer.start(call.endpoint, call.model, messages, call.options);
+      };
+      const { contextTokens, options } = call;
+      const messages = mentorMessages({ question: asked.text, files, earlier, context, extras, contextTokens, answerTokens: options.maxTokens });
+      const reply = await answer.start(call.endpoint, call.model, messages, options);
       models.recheck(call.endpoint);
       if (!reply) return; // The effect above adds the error.
       add({ id: newItemId(), at: Date.now(), kind: "mentor", text: reply.text, reasoning: reply.reasoning, note: finishNote(reply.finish) });
