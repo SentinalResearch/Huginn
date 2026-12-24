@@ -4,7 +4,7 @@
 # self-contained module; see AGENTS.md, section 3, and the README next to each module.
 [package]
 name = "learn-editor"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 
 [lib]
@@ -19,6 +19,8 @@ objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSNotification", "NSOperation", "NSString", "NSGeometry", "NSObject", "NSArray", "NSTimer", "NSDate", "block2"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWindow", "NSView", "NSResponder", "NSButton", "NSControl", "NSColor", "NSScreen", "NSApplication", "NSMenu", "NSToolbar"] }
 block2 = "0.6"
+# The macOS Keychain, for the OpenRouter key (src/cloud_key.rs). Already used by native-tls.
+security-framework = "3"
 
 [build-dependencies]
 # Reads tauri.conf.json at build time and generates the app context.
@@ -36,9 +38,10 @@ serde_json = "1"
 portable-pty = "0.9"
 # Git status for the file tree (libgit2). Network features are off: we only read local repos.
 git2 = { version = "0.20", default-features = false }
-# HTTP calls to local model servers (Ollama, LM Studio). TLS is left out on purpose: models run
-# on this Mac or the local network over plain http, and nothing goes to the internet.
-reqwest = { version = "0.13", default-features = false, features = ["json"] }
+# HTTP calls to model servers: plain http to the person's own (Ollama, LM Studio), and https to
+# OpenRouter once they turn it on; src/cloud.rs refuses https to anywhere else. "native-tls" uses
+# macOS's own encryption and certificates, so none are bundled.
+reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls"] }
 # Reads the JUnit XML report pytest writes, for the Tests tab. pytest's printed output changes
 # between versions; its XML report is a stable format. Already used inside Tauri, so it adds
 # no new code to the build.

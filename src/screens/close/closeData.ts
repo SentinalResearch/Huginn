@@ -28,7 +28,7 @@ export function shortDay(iso: string | undefined): string {
 }
 
 /** The large-model review's state, as the final checks show it. */
-export type ReviewState = "asking" | "passed" | "needs work" | "no model" | "failed" | "waiting";
+export type ReviewState = "asking" | "passed" | "needs work" | "no model" | "failed" | "waiting" | "ask first";
 
 /** What the final checks are worked out from. */
 export interface CheckInputs {

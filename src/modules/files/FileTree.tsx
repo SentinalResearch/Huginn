@@ -23,7 +23,7 @@ import { NameField } from "./NameField";
 import { TreeMenu } from "./TreeMenu";
 import { Editing, MenuAt, TreeActions, TreeContext, TreeState, useTree } from "./treeState";
 import "./files.css";
-import { FileIcon } from "../ui_kit";
+import { FileIcon, Icon } from "../ui_kit";
 
 /** What the tree needs from its parent. */
 export interface FileTreeProps {
@@ -182,7 +182,7 @@ function TreeItem(props: LevelProps & { entry: DirEntry }) {
     return (
       <>
         <li className="dir" style={indent} role="treeitem" aria-expanded={expanded} tabIndex={0} onClick={activate} onKeyDown={onKeyDown} onContextMenu={onContextMenu}>
-          <span className="car">{expanded ? "▾" : "▸"}</span>
+          <span className="car"><Icon name={expanded ? "chevronDown" : "chevronRight"} /></span>
           {entry.name}
           {marker === FOLDER_DOT && <i className="gd" aria-label="has changes" />}
         </li>

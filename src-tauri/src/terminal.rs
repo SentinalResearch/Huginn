@@ -10,15 +10,17 @@
 //! Full module docs (both halves): src/modules/terminal/README.md.
 //! All portable-pty calls are in this one file.
 //!
-//! Later, the `run_records` module will hook in here to record each command and its result.
+//! shell_integration.rs makes zsh say when each command starts and ends, for the tags.
+//! Later, the `run_records` module can use the same marks to record each command and its result.
 
+use crate::shell_integration;
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Name of the event that carries shell output to the UI. The UI listens for this exact name.
 pub const OUTPUT_EVENT: &str = "terminal-output";
@@ -73,12 +75,21 @@ pub fn terminal_open(
         .map_err(|e| format!("Cannot open a terminal: {e}"))?;
 
     let shell = shell_path();
-    let mut command = CommandBuilder::new(shell);
+    let mut command = CommandBuilder::new(&shell);
     // `-l` makes it a login shell, so the person's PATH (Homebrew, uv, pyenv) is loaded.
     command.arg("-l");
     command.cwd(cwd);
-    // Tells programs they can use colors.
+    // Tells programs they can use colors: TERM for most, COLORTERM for full color, CLICOLOR for
+    // macOS's own tools (without it `ls` prints folders and files alike).
     command.env("TERM", "xterm-256color");
+    command.env("COLORTERM", "truecolor");
+    command.env("CLICOLOR", "1");
+    // Without this, a Huginn started from Terminal.app passes that name on, and macOS's zsh files
+    // then save and restore Terminal.app's sessions from here.
+    command.env("TERM_PROGRAM", "Huginn");
+    for (name, value) in integration_variables(&app, &shell) {
+        command.env(name, value);
+    }
 
     let child = pair
         .slave
@@ -138,6 +149,19 @@ pub fn terminal_close(sessions: State<'_, TerminalSessions>, id: u32) -> Result<
 #[tauri::command]
 pub fn terminal_shell_name() -> String {
     shell_name(&shell_path())
+}
+
+/// The variables for the tags on each command (see shell_integration.rs). A problem there is only
+/// logged: a terminal without tags is better than no terminal.
+fn integration_variables(app: &AppHandle, shell: &str) -> Vec<(&'static str, String)> {
+    let folder = app.path().app_data_dir().map(|folder| folder.join("shell-integration").join("zsh"));
+    folder
+        .map_err(|e| e.to_string())
+        .and_then(|folder| shell_integration::prepare(&shell_name(shell), &folder, std::env::var("ZDOTDIR").ok()))
+        .unwrap_or_else(|error| {
+            eprintln!("Terminal tags are off: {error}");
+            vec![]
+        })
 }
 
 /// The person's shell from `$SHELL`, or zsh when it is not set.

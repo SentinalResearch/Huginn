@@ -10,15 +10,15 @@
  *   │        │ Terminal ⌘`                                   │              │
  *   └────────┴──────────────────────────────────────────────┴──────────────┘
  *
- * The header (HeaderControls) and the tab row (EditorStatus) carry everything a footer would, so
- * the code runs to the bottom of the window.
+ * The header (HeaderControls) holds what you reach for while coding; the footer (StatusFooter)
+ * holds the panel buttons and the quiet facts.
  *
  * This file only wires the parts together; each part has its own file in this folder:
  * usePanels (room for panels), useOpenFiles (tabs, editor groups, save, apply), useNavigation
  * (Back and Forward), useFormatting (Ruff format), useProjectStatus (git and Python),
  * usePythonSmarts (basedpyright, from the language_server module), useMentorNote (pip, note,
  * nudge), useCodeKeys (shortcuts), CodeArea (editor groups, tabs, editor, nudge),
- * HeaderControls, EditorStatus, FilesPanel, useCodeRequest (links from other screens). The
+ * HeaderControls, StatusFooter, FilesPanel, useCodeRequest (links from other screens). The
  * Terminal, Mentor, Commit, quick open and Find in files panels come from their modules.
  *
  * The screen stays mounted when another screen shows (`active` false), so open panels, tabs,
@@ -53,7 +53,7 @@ import { laterMilestoneOf } from "./milestoneGroups";
 import { runFileCommand } from "./runCommand";
 import { CodeArea } from "./CodeArea";
 import { HeaderControls } from "./HeaderControls";
-import { EditorStatus, ProblemNote } from "./EditorStatus";
+import { ProblemNote, StatusFooter } from "./StatusFooter";
 import { FilesPanel } from "./FilesPanel";
 import { NoProject } from "./EmptyStates";
 import "./codeScreen.css";
@@ -303,7 +303,6 @@ function ProjectCode(props: ProjectCodeProps) {
         active={active}
         theme={theme}
         files={files}
-        status={current && <EditorStatus cursor={cursor} python={status.python} smartsNote={smarts.state === "off" ? smarts.note : null} mode={plan?.mode ?? null} />}
         failuresOf={failuresOf}
         onCursor={onCursor}
         onFocusEditor={onFocusEditor}
@@ -396,6 +395,22 @@ function ProjectCode(props: ProjectCodeProps) {
         checks={checks}
         onCommitted={() => void afterCommit()}
       />
+      <StatusFooter
+        active={active}
+        panels={panels}
+        onTogglePanel={toggle}
+        onToggleFocus={panelsHandle.toggleFocus}
+        failed={checks.tests?.failed ?? 0}
+        branch={status.branch}
+        changed={status.statuses?.length ?? 0}
+        ahead={status.ahead}
+        onCommit={() => setCommitOpen(true)}
+        plan={plan}
+        onOpenProject={() => props.navigate("project")}
+        cursor={current ? cursor : null}
+        python={status.python}
+        smartsNote={smarts.state === "off" ? smarts.note : null}
+      />
       <HeaderControls
         active={active}
         runName={runText && current ? baseName(current.path) : null}
@@ -403,14 +418,9 @@ function ProjectCode(props: ProjectCodeProps) {
         tests={checks.tests}
         testsRunning={checks.running}
         onShowTests={showTests}
-        branch={status.branch}
-        changed={status.statuses?.length ?? 0}
-        ahead={status.ahead}
-        onCommit={() => setCommitOpen(true)}
         place={current ? { file: relative(current.path), symbol } : null}
-        panels={panels}
-        onTogglePanel={(name) => (name === "mentor" ? toggleMentor() : toggle(name))}
-        onToggleFocus={panelsHandle.toggleFocus}
+        mentorOpen={panels.mentor}
+        onToggleMentor={toggleMentor}
         mentorActivity={mentorActivity}
         note={note}
       />

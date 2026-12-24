@@ -3,20 +3,35 @@
  * the main action is a block of ink.
  */
 
-/* Icons: thin lines (modules/ui_kit/Icon.tsx). Some shapes fill themselves. */
-svg.icon {
+/* Icons (modules/ui_kit/iconArt.tsx): one line weight and square ends everywhere. `#win` outranks
+   the design files, which set a different weight and round ends for each kind of button. */
+#win svg.icon {
   width: 16px;
   height: 16px;
   flex: none;
-}
-:is(.ibtn, .tib, .sbar, .qs, .psw, .rg, .branch, .send, .opt) svg.icon,
-.term .tib:first-child svg.icon {
   fill: none;
-  stroke-width: 1.1;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
 }
-svg.icon [fill="currentColor"] {
+#win svg.icon .solid {
   fill: currentColor;
   stroke: none;
+}
+#win svg.icon .accent {
+  fill: var(--accent-fg);
+  stroke: none;
+}
+/* A panel's button shows which part of the window it opens; that part is filled while it is open. */
+#win svg.icon .pane {
+  stroke: none;
+}
+#win [aria-pressed="true"] > svg.icon .pane {
+  fill: var(--accent-fg);
+}
+#win .rg.run svg.icon {
+  color: var(--ok);
 }
 
 .btn {
@@ -149,21 +164,13 @@ select,
   background: var(--surface);
   box-shadow: inset 0 2px 0 var(--accent);
 }
-/* The status at the end of the tab row (screens/code/EditorStatus.tsx). */
-.ftabs .crumbs {
-  /* One line high and wrapping: a fact that doesn't fit drops out whole, the last one first. */
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px 12px;
+/* The setup journey names its file at the end of its tab row. */
+.setupj .ftabs .crumbs {
   height: 16px;
   max-width: 60%;
   padding: 0 8px;
   font: 400 11px/16px var(--mono);
   color: var(--mute);
-}
-.setupj .ftabs .crumbs {
-  display: block;
 }
 .term .th {
   height: 34px;
@@ -212,14 +219,33 @@ select,
   background: var(--sunk);
   font-weight: 600;
 }
-img.fi,
-.fx li.hub img.fi,
-.docs img.fi {
-  width: 16px;
-  height: 16px;
-  flex: none;
+/* File icons: quiet, except Python, the code the person writes here. */
+#win svg.icon.fi {
   border-radius: 0;
   background: none;
+  color: var(--mute);
+}
+#win svg.icon.fi-python {
+  color: var(--accent-fg);
+}
+/* Small marks inside a row: the × on a tab, the arrow before a folder. */
+#win .ftabs-strip svg.icon,
+#win .ftabs-list button svg.icon:not(.fi),
+#win .tshelltitle svg.icon,
+#win .car svg.icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 1.6; /* 1.25 in a 16 px icon looks the same as 1.6 shrunk to 12 px */
+}
+#win .ftabs-strip svg.icon.fi {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.25;
+}
+.ftl .car {
+  display: grid;
+  place-items: center;
+  color: var(--mute);
 }
 
 /* Small labels and chips. */

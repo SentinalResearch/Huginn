@@ -6,7 +6,7 @@
 import { KeyboardEvent, useEffect, useRef, useState } from "react";
 import { checkNewFilePath } from "./newName";
 import { Editing, useTree } from "./treeState";
-import { FileIcon } from "../ui_kit";
+import { FileIcon, Icon } from "../ui_kit";
 
 export function NameField({ editing, indent }: { editing: Editing; indent: number }) {
   const tree = useTree();
@@ -56,7 +56,7 @@ export function NameField({ editing, indent }: { editing: Editing; indent: numbe
   return (
     <li className="namerow" style={{ paddingLeft: indent }}>
       <div className="namefield">
-        {isFolder ? <span className="car">▸</span> : <FileIcon name={name || "x"} />}
+        {isFolder ? <span className="car"><Icon name="chevronRight" /></span> : <FileIcon name={name || "x"} />}
         <input
           ref={inputRef}
           value={name}

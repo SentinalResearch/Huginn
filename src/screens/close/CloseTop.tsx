@@ -5,6 +5,7 @@
  * "Close project" closes at once when every final check passes; otherwise the first press asks
  * ("Close anyway?") and the second one closes, so unfinished work is never closed by accident.
  */
+import { AskCloudButton } from "../../modules/model_settings";
 import { useEffect, useState } from "react";
 import type { WrapUpAnswer } from "./useWrapUp";
 import { MarkedText } from "./MarkedText";
@@ -78,6 +79,7 @@ export function CloseTop(props: CloseTopProps) {
 /** The brief, then the review's reasons; or a calm line while waiting. */
 function WrapUpBrief({ answer }: { answer: WrapUpAnswer }) {
   if (answer.state === "no model") return <p className="cl-quiet">Choose a Mentor model in Settings (⌘,) for a final review.</p>;
+  if (answer.state === "ask first") return <AskCloudButton label="Review the project" sends="your plan, test results and code" error={answer.error} onAsk={answer.ask} />;
   if (answer.state === "failed") return <p className="cl-quiet">The review did not come through. It tries again next time you open this page.</p>;
   if (answer.state !== "done") return <p className="cl-quiet cl-wait">The mentor is reviewing the project…</p>;
   const { brief, reasons, verdict } = answer.wrapUp;

@@ -207,6 +207,7 @@ export function PlanScreen({ active, project, plan, onPlanChange, models, naviga
       <div className="plan2">
         <PlanChat
           path={project ? tildePath(project.root) : ""}
+          call={models.choiceFor("planner")}
           items={planner.items}
           pending={planner.pending}
           busy={planner.busy}

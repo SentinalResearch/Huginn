@@ -3,7 +3,7 @@
  * See README.md in this folder.
  */
 export { Icon } from "./Icon";
-export type { IconName } from "./Icon";
+export type { IconName } from "./iconArt";
 export { HuginnMark } from "./HuginnMark";
 export { TitleText } from "./TitleText";
 export { FileIcon } from "./FileIcon";

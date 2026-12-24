@@ -13,6 +13,7 @@
  * whose stylesheet (src/shell/settings.css) gives the shared page layout (`.setp`, `.sets`,
  * `.setrow`); this view's own styles are in models-view.css. All changes go through `handle`.
  */
+import { CloudSection } from "./CloudSection";
 import { EndpointsSection } from "./EndpointsSection";
 import { RolesSection } from "./RolesSection";
 import type { HelpLevel } from "./settings";
@@ -45,6 +46,7 @@ export function ModelsView({ handle, onDone }: ModelsViewProps) {
     <div className="setp set-bottom">
       <HelpLevelSection handle={handle} />
       <EndpointsSection handle={handle} />
+      <CloudSection handle={handle} />
       <RolesSection handle={handle} />
       <TrySection handle={handle} />
       {onDone && (

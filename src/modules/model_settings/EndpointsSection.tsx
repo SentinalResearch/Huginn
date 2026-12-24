@@ -1,14 +1,15 @@
 /**
  * `model_settings` module: the "Model servers" part of the Models settings view.
  *
- * Lists each endpoint (a model server such as Ollama or LM Studio) with its status, and lets the
- * person add, edit, re-check or remove one. An online endpoint can show its models, each with
+ * Lists each local endpoint (OpenRouter is in CloudSection.tsx) (a model server such as Ollama or LM Studio) with its status, and lets the
+ * person add (with common local servers filled in on a click), edit, re-check or remove one. An online endpoint can show its models, each with
  * Load / Unload and a progress line while it works. All changes go through the settings handle
  * (useModelSettings.ts), which saves them and talks to the servers.
  */
 import { useState } from "react";
 import type { ServerModel } from "./api";
-import { Endpoint, ROLES, formatSize, formatTokens, newEndpointId, offlineHint } from "./settings";
+import { isCloud, isCloudAddress } from "./cloud";
+import { Endpoint, ROLES, SERVER_PRESETS, formatSize, formatTokens, newEndpointId, offlineHint, presetsToOffer } from "./settings";
 import { EndpointStatus, ModelSettingsHandle, jobKey } from "./useModelSettings";
 import { ROLE_INFO, SetProgress, useClock } from "./viewParts";
 
@@ -46,9 +47,12 @@ export function EndpointsSection({ handle }: EndpointsSectionProps) {
   // The endpoint being edited, and its fields while editing.
   const [editing, setEditing] = useState<{ id: string; fields: EndpointDraft } | null>(null);
 
+  // Shown while the add row holds a server that always needs a key.
+  const keyHint = SERVER_PRESETS.find((preset) => preset.baseUrl === draft.baseUrl)?.keyHint;
+
   /** Saves the edited fields and checks the endpoint again at its (maybe new) address. */
   function saveEdit() {
-    if (!editing || !editing.fields.baseUrl.trim()) return;
+    if (!editing || !editing.fields.baseUrl.trim() || isCloudAddress(editing.fields.baseUrl)) return;
     const endpoints = settings.endpoints.map((e) =>
       e.id === editing.id ? { ...e, name: editing.fields.name.trim() || e.name, baseUrl: editing.fields.baseUrl.trim(), apiKey: editing.fields.apiKey } : e,
     );
@@ -60,7 +64,7 @@ export function EndpointsSection({ handle }: EndpointsSectionProps) {
 
   /** Adds the draft as a new endpoint and checks it. An address is required; the name defaults to it. */
   function addEndpoint() {
-    if (!draft.baseUrl.trim()) return;
+    if (!draft.baseUrl.trim() || isCloudAddress(draft.baseUrl)) return;
     const name = draft.name.trim() || draft.baseUrl.trim();
     const endpoint: Endpoint = { id: newEndpointId(name, settings.endpoints), name, baseUrl: draft.baseUrl.trim(), apiKey: draft.apiKey };
     update({ ...settings, endpoints: [...settings.endpoints, endpoint] });
@@ -71,7 +75,7 @@ export function EndpointsSection({ handle }: EndpointsSectionProps) {
   return (
     <section className="sets rise" style={{ "--i": 5 } as React.CSSProperties}>
       <p className="over">Model servers</p>
-      {settings.endpoints.map((endpoint) => {
+      {settings.endpoints.filter((e) => !isCloud(e)).map((endpoint) => {
         const status = statuses[endpoint.id];
         if (editing?.id === endpoint.id) {
           const set = (changes: Partial<EndpointDraft>) => setEditing({ ...editing, fields: { ...editing.fields, ...changes } });
@@ -108,6 +112,15 @@ export function EndpointsSection({ handle }: EndpointsSectionProps) {
       <FieldsRow dot="set-dot" fields={draft} onChange={(changes) => setDraft({ ...draft, ...changes })} placeholders>
         <button className="btn set-sm" onClick={addEndpoint}>Add</button>
       </FieldsRow>
+      {/* A key typed here is saved in a plain file, so OpenRouter has its own part of the page. */}
+      {isCloudAddress(editing?.fields.baseUrl ?? draft.baseUrl) && <p className="set-hint set-keyhint">OpenRouter has its own place below, under Cloud models. It keeps your key in the macOS Keychain.</p>}
+      {keyHint && !draft.apiKey && <p className="set-hint set-keyhint">{keyHint}</p>}
+      <div className="set-presets">
+        <span>Fill in for</span>
+        {presetsToOffer(settings.endpoints).map(({ name, baseUrl }) => (
+          <button key={name} className="btn ghost set-sm" onClick={() => setDraft({ name: `${name} · this Mac`, baseUrl, apiKey: "" })}>{name}</button>
+        ))}
+      </div>
     </section>
   );
 }
@@ -130,10 +143,11 @@ const JOB_LABEL = { loading: "Loading into memory", unloading: "Unloading", fitt
 
 /**
  * The context part of a model row: what it is loaded with, or what it will load with, out of
- * what it was trained for. "" when the server says nothing about context (Ollama).
+ * what it was trained for. "" when the server says nothing about context.
  */
 function contextLine(model: ServerModel, chosen: number | undefined): string {
-  if (model.maxContext === null) return "";
+  // Ollama and vLLM only say what a model runs with, not the longest it could take.
+  if (model.maxContext === null) return model.loadedContext === null ? "" : `context ${formatTokens(model.loadedContext)}`;
   const of = ` of ${formatTokens(model.maxContext)}`;
   if (model.loaded && model.loadedContext !== null) return `context ${formatTokens(model.loadedContext)}${of}`;
   return chosen ? `loads with ${formatTokens(chosen)} context${of}` : `loads with the server's default context${of}`;

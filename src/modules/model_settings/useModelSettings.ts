@@ -10,7 +10,8 @@
  * longest context a model fits with ("Find what fits"), and tracks which ones are busy.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ServerInfo, fitContext, loadModel, loadSettingsText, saveSettingsText, serverInfo, unloadModel } from "./api";
+import { ServerInfo, fitContext, loadModel, loadSettingsText, saveSettingsText, serverInfo, unloadModel, deleteCloudKey, saveCloudKey } from "./api";
+import { isCloud, mayUse, withCloud, withoutCloud } from "./cloud";
 import { ChatOptions, DEFAULT_CONTEXT_TOKENS, DEFAULT_SETTINGS, Endpoint, ModelSettings, ROLES, Role, RoleChoice, chatOptionsFor, parseSettings, suggestModel } from "./settings";
 
 /** What we know about an endpoint right now. */
@@ -55,6 +56,15 @@ export interface ModelSettingsHandle {
   findContext: (endpoint: Endpoint, model: string) => Promise<void>;
   /** Everything needed to call a role's model, or null if not set or the endpoint is gone. */
   choiceFor: (role: Role) => RoleCall | null;
+  /**
+   * Like choiceFor, for work nobody asked for (an idea after a save, a drafted commit message):
+   * also null when the model is in the cloud, so nothing leaves this Mac without a click.
+   */
+  automaticChoiceFor: (role: Role) => RoleCall | null;
+  /** Checks and saves the OpenRouter key and adds its free models. Rejects with a readable reason. */
+  turnCloudOn: (key: string) => Promise<void>;
+  /** Deletes the key and takes OpenRouter, and every role's use of it, out of the settings. */
+  turnCloudOff: () => Promise<void>;
   /** True when the role's model is known to be loaded (or the server can't tell). */
   isLoaded: (role: Role) => boolean;
 }
@@ -95,6 +105,8 @@ export function useModelSettings(): ModelSettingsHandle {
           // Loaded models first: they are the best suggestions and answer right away.
           const models = [...chatModels.filter((m) => m.loaded), ...chatModels.filter((m) => !m.loaded)].map((m) => m.id);
           setStatuses((s) => ({ ...s, [endpoint.id]: { state: "online", info, models } }));
+          // A cloud model is only ever chosen by the person.
+          if (isCloud(endpoint)) return;
           const filled = fillEmptyRoles(latest.current, endpoint.id, models);
           if (filled !== latest.current) update(filled);
         })
@@ -137,6 +149,22 @@ export function useModelSettings(): ModelSettingsHandle {
     [update, recheck],
   );
 
+  const turnCloudOn = useCallback(
+    async (key: string) => {
+      await saveCloudKey(key);
+      update(withCloud(latest.current));
+      latest.current.endpoints.filter(isCloud).forEach(recheck);
+    },
+    [update, recheck],
+  );
+
+  const turnCloudOff = useCallback(async () => {
+    // Settings first: even if the Keychain refuses, nothing in the app uses OpenRouter any more.
+    update(withoutCloud(latest.current));
+    latest.current.endpoints.forEach(recheck); // Suggests a local model for roles left without one.
+    await deleteCloudKey();
+  }, [update, recheck]);
+
   // On start: load the saved settings, then check every endpoint.
   useEffect(() => {
     loadSettingsText()
@@ -165,9 +193,17 @@ export function useModelSettings(): ModelSettingsHandle {
     (role: Role): RoleCall | null => {
       const choice = settings.roles[role];
       const endpoint = settings.endpoints.find((e) => e.id === choice.endpointId);
-      return endpoint && choice.model ? { endpoint, model: choice.model, choice, options: chatOptionsFor(choice), contextTokens: contextTokensOf(statuses[endpoint.id], choice.model) } : null;
+      return endpoint && choice.model && mayUse(role, endpoint) ? { endpoint, model: choice.model, choice, options: chatOptionsFor(choice), contextTokens: contextTokensOf(statuses[endpoint.id], choice.model) } : null;
     },
     [settings, statuses],
+  );
+
+  const automaticChoiceFor = useCallback(
+    (role: Role) => {
+      const call = choiceFor(role);
+      return call && !isCloud(call.endpoint) ? call : null;
+    },
+    [choiceFor],
   );
 
   const isLoaded = useCallback(
@@ -181,7 +217,7 @@ export function useModelSettings(): ModelSettingsHandle {
     [choiceFor, statuses],
   );
 
-  return { settings, statuses, jobs, update, updateRole, recheck, setLoaded, findContext, choiceFor, isLoaded };
+  return { settings, statuses, jobs, update, updateRole, recheck, setLoaded, findContext, choiceFor, automaticChoiceFor, turnCloudOn, turnCloudOff, isLoaded };
 }
 
 /** The context window of `model` as its server reported it, or the safe default. */

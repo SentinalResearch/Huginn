@@ -1,6 +1,6 @@
 /**
  * Code screen: the view in the middle (mockup `section#v-code > .code > .page`): one or more
- * editor groups, each with its file tabs and status over its editor, and the mentor's quiet
+ * editor groups, each with its file tabs over its editor, and the mentor's quiet
  * nudge at the top right.
  *
  * With one group it looks exactly like the mockup. Split (⌘\, or the split button at the end
@@ -11,7 +11,7 @@
  * The section moves its edges by the `--lw/--rw/--bw` variables (see usePanels.ts), so the
  * editor makes room for the panels. Display only: CodeScreen.tsx passes everything in.
  */
-import { PointerEvent, ReactNode, useState } from "react";
+import { PointerEvent, useState } from "react";
 import { CodeEditor, EditorGroup, EditorTabs } from "../../modules/editor";
 import type { EditorSettings } from "../../modules/editor";
 import { Icon, PaneDropTarget, SplitView, trackPaneDrag } from "../../modules/ui_kit";
@@ -28,8 +28,6 @@ export interface CodeAreaProps {
   active: boolean;
   theme: "light" | "dark";
   files: OpenFilesHandle;
-  /** Quiet facts for the end of the focused group's tab row (cursor place, Python, mode). */
-  status: ReactNode;
   failuresOf: (path: string) => number;
   /** The cursor moved in a group's editor (1-based line and column). */
   onCursor: (groupId: string, path: string, line: number, column: number) => void;
@@ -91,7 +89,7 @@ export function CodeArea(props: CodeAreaProps) {
   );
 }
 
-/** One editor group: its tabs and status, then the editor for its file in front. */
+/** One editor group: its tabs, then the editor for its file in front. */
 function GroupPane(props: CodeAreaProps & { group: EditorGroup; onTabPointerDown: (path: string, event: PointerEvent<HTMLButtonElement>) => void }) {
   const { group, files, theme, failuresOf, onSaved } = props;
   const focused = group.id === files.groups.focusedId;
@@ -106,7 +104,6 @@ function GroupPane(props: CodeAreaProps & { group: EditorGroup; onTabPointerDown
           onSelect={(path) => files.selectTab(path, group.id)}
           onClose={(path) => void files.closeTab(path, group.id)}
           failuresOf={failuresOf}
-          status={focused ? props.status : null}
           onTabPointerDown={props.onTabPointerDown}
           actions={<GroupActions {...props} />}
         />

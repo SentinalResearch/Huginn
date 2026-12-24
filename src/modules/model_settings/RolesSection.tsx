@@ -8,6 +8,8 @@
  */
 import { useState } from "react";
 import type { ModelReply } from "./api";
+import { CloudNote } from "./CloudNote";
+import { isCloud, mayUse } from "./cloud";
 import { formatMillis, runRoleTest } from "./speedTest";
 import { ROLES, Role, THINKING_LEVELS } from "./settings";
 import { ModelSettingsHandle } from "./useModelSettings";
@@ -19,14 +21,14 @@ const LENGTH_CHOICES = [64, 256, 800, 1500, 3000, 6000, 12000];
 /** Characters of the test answer shown. */
 const ANSWER_PREVIEW_CHARS = 160;
 
-/** Every chat model from every online endpoint, as "endpointId|model" options. Loaded ones are marked. */
-function modelOptions(handle: ModelSettingsHandle): { value: string; label: string }[] {
+/** The chat models `role` may use from every online endpoint, as "endpointId|model" options. Loaded and cloud ones are marked. */
+function modelOptions(handle: ModelSettingsHandle, role: Role): { value: string; label: string }[] {
   return handle.settings.endpoints.flatMap((endpoint) => {
     const status = handle.statuses[endpoint.id];
-    if (status?.state !== "online") return [];
+    if (status?.state !== "online" || !mayUse(role, endpoint)) return [];
     return status.models.map((model) => {
       const loaded = status.info.models.find((m) => m.id === model)?.loaded;
-      return { value: `${endpoint.id}|${model}`, label: `${model} · ${endpoint.name}${loaded ? " · loaded" : ""}` };
+      return { value: `${endpoint.id}|${model}`, label: `${model} · ${endpoint.name}${isCloud(endpoint) ? " · leaves this Mac" : loaded ? " · loaded" : ""}` };
     });
   });
 }
@@ -42,7 +44,6 @@ export interface RolesSectionProps {
 /** The three roles. */
 export function RolesSection({ handle }: RolesSectionProps) {
   const [tests, setTests] = useState<Partial<Record<Role, TestResult>>>({});
-  const options = modelOptions(handle);
 
   /** Tests one role and keeps the result next to it. */
   function test(role: Role) {
@@ -55,10 +56,10 @@ export function RolesSection({ handle }: RolesSectionProps) {
   }
 
   return (
-    <section className="sets rise" style={{ "--i": 6 } as React.CSSProperties}>
+    <section className="sets rise" style={{ "--i": 7 } as React.CSSProperties}>
       <p className="over">Roles</p>
       {ROLES.map((role) => (
-        <RoleBlock key={role} role={role} handle={handle} options={options} result={tests[role]} onTest={() => test(role)} />
+        <RoleBlock key={role} role={role} handle={handle} options={modelOptions(handle, role)} result={tests[role]} onTest={() => test(role)} />
       ))}
       <p className="set-about">Thinking makes a model reason before it answers: better for planning, but often several times slower. "Auto" lets the model decide.</p>
     </section>
@@ -90,6 +91,7 @@ function RoleBlock({ role, handle, options, result, onTest }: { role: Role; hand
         </select>
         <button className="btn set-sm" disabled={!value || result?.state === "running"} onClick={onTest}>Test</button>
       </div>
+      <CloudNote call={handle.choiceFor(role)} />
       <TestResultView result={result} />
       {role !== "completions" && (
         <div className="set-opts">

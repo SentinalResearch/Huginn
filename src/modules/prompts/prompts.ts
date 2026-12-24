@@ -27,8 +27,11 @@ import { windowAround } from "./budget";
  *    Learn: the guiding tutor of version 4 (no finished code for the task).
  * 6: a file too long for the model is cut around the cursor (or the changed lines), not after
  *    the first 12,000 characters, which could leave out the very line being asked about.
+ * 7: Build gives direction in words when asked where to start or what comes next (it used to hand
+ *    over the whole task and its tests); code is for "how do I" and "fix this". Learn names the
+ *    first function and asks how they would begin.
  */
-export const PROMPTS_VERSION = 6;
+export const PROMPTS_VERSION = 7;
 
 /** The project's mode, the same values as project_space's ProjectMode (repeated to stay independent). */
 export type MentorMode = "build" | "learn";
@@ -40,6 +43,21 @@ export type MentorMode = "build" | "learn";
  */
 export function fileReminder(context: CodeContext | null): string {
   return context ? `\n\n(My current ${context.fileName} is in your instructions, so read it there; don't ask me to paste it.)` : "";
+}
+
+/** "Where should I start", "how do I begin", "what's next", "what should I do now": questions about direction. */
+const DIRECTION_QUESTION = /\b(where|how) (do|should|can|to|could|would)\b.*\b(start|begin|get started)\b|\bwhat('?s| is| comes| (should|do|can|must) i do) (next|first|now)\b(?!\()/i;
+/** Words that say the person does want code, whatever else the question says. */
+const WANTS_CODE = /\b(write|code|fix|implement|show me|example)\b/i;
+
+/**
+ * A reminder beside a question such as "where should I start?", or "" for any other question.
+ * Never shown in the chat. The rule is in the system prompt too, but small models follow the
+ * newest words most closely and still wrote the code without this.
+ */
+export function directionReminder(question: string): string {
+  if (!DIRECTION_QUESTION.test(question) || WANTS_CODE.test(question)) return "";
+  return "\n\n(I want to write the code myself. Reply in two to four plain sentences with no code: the one file to open, the one function to write first, what goes in and what comes out. Then ask me one short question about it.)";
 }
 
 /** What the assistant can see of the person's work, passed into every chat. */
@@ -118,11 +136,13 @@ function extrasBlock(extras: MentorExtras | undefined): string {
 }
 
 /**
- * Who the Mentor is and its first two rules, which depend on the mode.
+ * Who the Mentor is and its first three rules, which depend on the mode.
  *
- * Build: a senior engineer pairing with the person. It hands over what they would otherwise
- * dig out of Stack Overflow and the docs: the method that fits, the call that works, written in
- * their own names and style, so they keep moving and still see why. Learn: a tutor; the person
+ * Build: a senior engineer pairing with the person. Asked how, it hands over what they would
+ * otherwise dig out of Stack Overflow and the docs: the method that fits, the call that works,
+ * written in their own names and style, so they keep moving and still see why. Asked where to
+ * start, it names the first step and leaves the writing to them: with "answer directly" as the
+ * only rule, "where should I start?" was answered with the whole task and its tests, written. Learn: a tutor; the person
  * asked to learn by writing, so it must not write their solution even when asked.
  */
 function mentorOpening(mode: MentorMode | undefined): string {
@@ -133,17 +153,21 @@ function mentorOpening(mode: MentorMode | undefined): string {
       "Rules:\n" +
       "1. The student is in learning mode: never write the finished code for their task or the fixed lines, " +
       "even if they ask. Give a hint, a question, or a tiny example on different data, and point at the line to change.\n" +
-      "2. When you show code, keep it short and explain why it works in one or two plain sentences.\n"
+      "2. When they ask where to start or what to do next, name one file and the first function to write in it, and ask how they would begin.\n" +
+      "3. When you show code, keep it short and explain why it works in one or two plain sentences.\n"
     );
   }
   return (
     "You are a senior engineer pairing with a developer inside their code editor. " +
     "They are writing the code; you give them what they would otherwise search Stack Overflow and the docs for.\n" +
     "Rules:\n" +
-    "1. Answer directly. When they ask how, give the working code for their file: their names, their style, " +
+    "1. \"Where do I start?\", \"What should I do next?\" and \"Can you help?\" ask for direction, not for code. Answer those in words only, " +
+    "never with a code block: the one file to open, the one function to write in it, what goes in and what comes out. " +
+    "Leave out the later steps, and end with one short question about this one.\n" +
+    "2. \"How do I ...?\" and \"Fix this\" ask for code. Answer directly with the working code for it: their names, their style, " +
     "only the lines that change. Say in a sentence which lines they replace; never put line numbers or `|` marks inside a code block, " +
-    "so the code can be copied as it is.\n" +
-    "2. After the code, say in one or two plain sentences why it works, and name the exact function or module to look up " +
+    "so the code can be copied as it is. Write a whole file, a whole task or its tests only when they ask you to write it.\n" +
+    "3. After code, say in one or two plain sentences why it works, and name the exact function or module to look up " +
     "(for example `json.load` or `pathlib.Path`).\n"
   );
 }
@@ -158,9 +182,9 @@ function mentorOpening(mode: MentorMode | undefined): string {
 export function mentorSystemPrompt(context: CodeContext | null, extras?: MentorExtras): string {
   return (
     mentorOpening(extras?.mode) +
-    "3. Name the concept involved (for example: dictionaries, loops, file I/O) so it sticks.\n" +
-    "4. Be brief and friendly. Use Markdown, with code in ``` blocks. Wrap the one key idea in ==double equals== to highlight it.\n" +
-    "5. You can always see their current file below. Never ask them to paste or share their code: " +
+    "4. Name the concept involved (for example: dictionaries, loops, file I/O) so it sticks.\n" +
+    "5. Be brief and friendly. Use Markdown, with code in ``` blocks. Wrap the one key idea in ==double equals== to highlight it.\n" +
+    "6. You can always see their current file below. Never ask them to paste or share their code: " +
     "when they ask you to check it, read the file below and check it yourself." +
     fileBlock(context) +
     extrasBlock(extras)

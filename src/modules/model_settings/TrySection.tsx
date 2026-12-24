@@ -6,6 +6,7 @@
  * is shown when it arrives. Drawn as the mockup's composer (`.comp2`). Side effect: model calls.
  */
 import { useState } from "react";
+import { CloudNote } from "./CloudNote";
 import { completeCode } from "./api";
 import { ROLES, Role } from "./settings";
 import { describeProgress, isActive, progressOf } from "./streamProgress";
@@ -48,13 +49,14 @@ export function TrySection({ handle }: TrySectionProps) {
 
   const { state } = answer;
   return (
-    <section className="sets rise" style={{ "--i": 7 } as React.CSSProperties}>
+    <section className="sets rise" style={{ "--i": 8 } as React.CSSProperties}>
       <p className="over">Try a model</p>
       <div className="comp2 set-try">
         <textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Ask something…" aria-label="Prompt" />
         <div className="crow">
           <Segmented label="Role" value={role} onChange={setRole} options={ROLES.map((r) => ({ value: r, label: ROLE_INFO[r].title }))} />
           <span className="set-callnote">{call ? `${call.model} · thinking ${THINKING_LABEL[call.choice.thinking].toLowerCase()}` : "No model chosen for this role"}</span>
+          <CloudNote call={call} />
           {active && <button className="btn ghost set-sm" onClick={answer.stop}>Stop</button>}
           <button className="send" disabled={!call || active} onClick={send} aria-label="Send">
             <Icon name="arrowUp" />

@@ -7,6 +7,7 @@
  * Typing "@" lists project files to attach; a leading "/" lists commands (useTokenMenu.ts).
  * Display and input only; MentorFeed.tsx owns what happens.
  */
+import { CloudNote, type RoleCall } from "../model_settings";
 import { KeyboardEvent, RefObject } from "react";
 import { useTokenMenu } from "./useTokenMenu";
 import { FileIcon, Icon } from "../ui_kit";
@@ -34,6 +35,8 @@ export interface ComposerProps {
   streaming: boolean;
   /** False when no Mentor model is chosen: the composer says so and sends nothing. */
   ready: boolean;
+  /** The Mentor's model, to say when questions leave this Mac; null when none is chosen. */
+  call: RoleCall | null;
   /** Project files (relative paths) offered after "@". */
   files: string[];
 }
@@ -98,6 +101,7 @@ export function Composer(props: ComposerProps) {
           style={{ minHeight: 52 }}
           disabled={!ready}
         />
+        <CloudNote call={props.call} />
         <div className="crow">
           <button className="tog" aria-pressed={includeTerminal} onClick={() => onIncludeTerminal(!includeTerminal)} title="Send the latest test failures and problems with your question">
             <i />

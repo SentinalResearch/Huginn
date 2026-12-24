@@ -1,8 +1,8 @@
 /**
- * `editor` module: the row of file tabs above the code, with quiet status on the right
+ * `editor` module: the row of file tabs above the code
  * (mockup: `.ftabs` in docs/design/mentor-editor.html).
  *
- *   [py habits.py ●] [py storage.py ×] [py test_habits.py 1 ×]  ⌄ 3      Ln 27, Col 5  Python 3.12 (.venv)
+ *   [py habits.py ●] [py storage.py ×] [py test_habits.py 1 ×]  ⌄ 3            ‹ › split
  *
  * Tabs keep their full width and never squeeze into each other. As many as fit are shown; the
  * tab in front is always scrolled into view. When some don't fit, a "⌄ N" button appears and
@@ -15,11 +15,11 @@
  * With several editor groups, each group has its own row. A press on a tab is reported through
  * `onTabPointerDown`, so the caller can let the person drag the tab to another group (the drag
  * itself is ui_kit's paneDrag.ts). Buttons passed as `actions` (Back, Forward, Split) sit at
- * the far right, after the status.
+ * the far right.
  */
 import { PointerEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { OpenFile, isDirty } from "./openFiles";
-import { FileIcon } from "../ui_kit";
+import { FileIcon, Icon } from "../ui_kit";
 
 /** What the tab row needs from its parent. */
 export interface EditorTabsProps {
@@ -31,8 +31,6 @@ export interface EditorTabsProps {
   onClose: (path: string) => void;
   /** How many tests fail in a file (shown red on its tab); 0 hides the count. */
   failuresOf?: (path: string) => number;
-  /** Optional: quiet facts at the right end (cursor place, Python); the caller writes them. */
-  status?: ReactNode;
   /** Optional: a press on a tab, so the caller can start dragging it to another group. */
   onTabPointerDown?: (path: string, event: PointerEvent<HTMLButtonElement>) => void;
   /** Optional: small buttons at the far right of the row. */
@@ -47,8 +45,8 @@ function nameOf(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-/** Draws the tabs that fit, the ⌄ list for the rest, then the status. */
-export function EditorTabs({ files, activePath, onSelect, onClose, failuresOf, status, onTabPointerDown, actions }: EditorTabsProps) {
+/** Draws the tabs that fit, the ⌄ list for the rest, then the actions. */
+export function EditorTabs({ files, activePath, onSelect, onClose, failuresOf, onTabPointerDown, actions }: EditorTabsProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const hidden = useHiddenTabCount(stripRef, files.length, activePath);
   const [listOpen, setListOpen] = useState(false);
@@ -71,7 +69,7 @@ export function EditorTabs({ files, activePath, onSelect, onClose, failuresOf, s
       {hidden > 0 && (
         <div className="ftabs-more">
           <button className={listOpen ? "on" : ""} title="All open files" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>
-            ⌄ {hidden}
+            <Icon name="chevronDown" /> {hidden}
           </button>
           {listOpen && (
             <AllFilesList
@@ -87,7 +85,6 @@ export function EditorTabs({ files, activePath, onSelect, onClose, failuresOf, s
           )}
         </div>
       )}
-      {status && <span className="crumbs">{status}</span>}
       {actions && <span className="ftabs-actions">{actions}</span>}
     </div>
   );
@@ -134,7 +131,7 @@ function Tab(props: {
           props.onClose(file.path);
         }}
       >
-        ×
+        <Icon name="close" />
       </b>
     </button>
   );
@@ -180,7 +177,7 @@ function AllFilesList(props: {
                 props.onClose(file.path);
               }}
             >
-              ×
+              <Icon name="close" />
             </b>
           </li>
         );

@@ -68,18 +68,22 @@ in `editor/monacoSetup.ts` and `terminal/TerminalPanel.tsx`: change them togethe
 
 ### Room for the code
 
-The mockup spent a header, a tab row and a footer on the Code screen, and lines twice the font
-size. Now the header is the only bar, and the code is the brightest surface on screen:
+The code is the brightest surface on screen, and each bar has one job:
 
-- The header holds the branch and changed files (opens Commit), the open file and function (opens
-  search), the current task, Run and tests, and one button per panel.
+- The header holds what you reach for while coding: pages, the open file and function (opens
+  search), Run and tests, the Mentor, Settings. A header without a footer was tried and got crowded.
+- The footer (28 px) holds what you glance at: the Files and Terminal buttons, the branch and
+  changed files (opens Commit), the current task, the cursor's place, Python and the mode.
 - "Just the code" (⇧⌘B) closes every panel, and brings the same ones back.
-- The cursor's place, Python and the mode sit at the end of the tab row; there is no footer.
 - Panels touch, with one rule between them. Files is 220 px wide, the Mentor 360 px.
 - Code lines are 1.6 times the font size.
 
 ### Icons
 
-The line icons (`ui_kit/Icon.tsx`) and file-type icons (`ui_kit/fileIcons/`) come from
-[opencode](https://github.com/anomalyco/opencode) (commit 325012a1) under its MIT licence, kept in
-`ui_kit/LICENSE-opencode`.
+Our own set (`ui_kit/iconArt.tsx`), drawn like the rest of the page: straight thin lines, square
+corners, and full circles taken from the mark. One line weight (1.25 px) and square ends, set in
+`03-controls.css`.
+
+- Icons are in the colour of the text around them. Blue is kept for three things: the Mentor's
+  disc, the part of a panel button whose panel is open, and Python files.
+- File types use the same lines, not each language's logo.

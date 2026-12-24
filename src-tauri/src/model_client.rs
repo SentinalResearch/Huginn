@@ -1,4 +1,4 @@
-//! `model_client` module, Rust half: talks to local model servers over the OpenAI-compatible API.
+//! `model_client` module, Rust half: talks to model servers over the OpenAI-compatible API.
 //!
 //! Works with any server that speaks that API: Ollama, LM Studio, llama.cpp server, vLLM.
 //! Three calls, each a Tauri command:
@@ -12,6 +12,7 @@
 //! `server_root`). The UI says which endpoint and model to use on every call, so nothing here
 //! keeps state. Full module docs: src/modules/model_settings/README.md.
 
+use crate::{cloud, cloud_key};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -69,14 +70,15 @@ impl ChatOptions {
     }
 }
 
-/// True when the server turned a request down only because its model cannot think.
+/// True when the server turned a request down only because of the thinking level: its model cannot
+/// think, or (on OpenRouter) cannot stop thinking. Leaving the level out works for both.
 ///
 /// Ollama answers 400 `"qwen2.5:3b" does not support thinking` when any thinking level is asked
 /// of such a model. The Planner asks for "medium" by default, so without a second try no
 /// planning worked with Qwen 2.5, Gemma 3 or Llama 3. Asking again without a level is simpler
 /// than knowing beforehand: not every server says which of its models can think.
 pub(crate) fn refuses_thinking(error: &str) -> bool {
-    error.contains("does not support thinking")
+    error.contains("does not support thinking") || error.contains("easoning is mandatory")
 }
 
 /// What a model call returns to the UI.
@@ -204,7 +206,8 @@ pub(crate) async fn send_raw(
     send_with_key(request.timeout(timeout), api_key).await
 }
 
-/// Adds the API key (when set) to a request and sends it, with no limit on the whole exchange:
+/// Adds the API key (when set) to a request and sends it (a request to OpenRouter must first pass
+/// the rules in cloud.rs), with no limit on the whole exchange:
 /// only the client's own limits apply. Streamed answers use this (see model_stream.rs), because
 /// an answer that keeps coming may take longer than any fixed limit.
 /// Every failure becomes a readable message.
@@ -213,7 +216,11 @@ pub(crate) async fn send_with_key(request: reqwest::RequestBuilder, api_key: Opt
         Some(key) => request.bearer_auth(key.trim()),
         None => request,
     };
-    let response = request.send().await.map_err(describe_network_error)?;
+    let (client, request) = request.build_split();
+    let mut request = request.map_err(describe_network_error)?;
+    // The gate to the internet: every model request passes here. See cloud.rs for the rules.
+    let to_cloud = cloud::apply_rules(&mut request, cloud_key::load)?;
+    let response = client.execute(request).await.map_err(describe_network_error)?;
     let status = response.status();
     if status.is_success() {
         return Ok(response);
@@ -221,6 +228,9 @@ pub(crate) async fn send_with_key(request: reqwest::RequestBuilder, api_key: Opt
     // Read the error body for a useful message; it may or may not be JSON.
     let text = response.text().await.unwrap_or_default();
     let message = serde_json::from_str::<Value>(&text).map(|v| error_message(&v)).unwrap_or(text);
+    if let Some(next_step) = to_cloud.then(|| cloud::explain_refusal(status, &message)).flatten() {
+        return Err(next_step);
+    }
     Err(format!("The server said {status}: {message}"))
 }
 
@@ -379,6 +389,12 @@ mod tests {
         assert!(received.recv().unwrap().contains("reasoning_effort"));
         let second = received.recv().unwrap();
         assert!(!second.contains("reasoning_effort") && second.contains("temperature"));
+    }
+
+    #[test]
+    fn a_model_that_must_think_is_also_asked_again_without_a_level() {
+        assert!(refuses_thinking("The server said 400 Bad Request: Reasoning is mandatory for this endpoint and cannot be disabled."));
+        assert!(!refuses_thinking("The server said 400 Bad Request: model not found"));
     }
 
     #[test]

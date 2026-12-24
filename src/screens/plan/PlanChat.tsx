@@ -5,6 +5,7 @@
  * Markup and class names follow the mockup's `#v-plan .pchat` (docs/design/mentor-editor.html).
  * Display only: PlanScreen.tsx owns the conversation (usePlanner.ts) and passes it in.
  */
+import { CloudNote, type RoleCall } from "../../modules/model_settings";
 import { KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { ProjectMode } from "../../modules/project_space";
 import type { ThreadItem } from "./usePlanner";
@@ -28,6 +29,8 @@ export interface PlanChatProps {
   onMode: (mode: ProjectMode) => void;
   starterFiles: boolean;
   onToggleStarterFiles: () => void;
+  /** The Planner's model, to say when messages leave this Mac; null when none is chosen. */
+  call: RoleCall | null;
   /** Sends a message (typed, or a chip). */
   onSend: (text: string) => void;
   /** Takes back the planner's latest change to the plan; null when there is none to take back. */
@@ -137,13 +140,14 @@ export function PlanChat(props: PlanChatProps) {
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={onKeyDown}
           />
+          <CloudNote call={props.call} />
           <div className="crow">
             {/* Two toggles that act as one choice: exactly one of Build and Learn is on. */}
             <button
               className="tog"
               aria-pressed={props.mode === "build"}
               onClick={() => props.onMode("build")}
-              title="Build: answers straight from your code, whole-line suggestions, Apply, and tasks that tick themselves when their tests pass."
+              title="Build: working code when you ask how, whole-line suggestions, Apply, and tasks that tick themselves when their tests pass."
             >
               <i></i>Build
             </button>

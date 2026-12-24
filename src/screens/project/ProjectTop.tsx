@@ -4,6 +4,7 @@
  * Close page), and "From your mentor" (`.pjbrief`). Display only; the brief's answer
  * comes from ProjectScreen.tsx (useCachedAnswer + brief.ts).
  */
+import { AskCloudButton } from "../../modules/model_settings";
 import type { ChecksState } from "../../modules/checks";
 import { Plan, nextTask } from "../../modules/project_space";
 import { BRIEF_WORDS, briefSegments, clipWords } from "./brief";
@@ -59,6 +60,7 @@ export function ProjectTop({ projectName, plan, checks, brief, onContinue, onWra
 /** The brief's text, or a calm line while it is written or when no model is set. */
 function BriefBody({ brief }: { brief: CachedAnswer }) {
   if (brief.state === "no-model") return <p className="pj-quiet">Choose a Mentor model in Settings (⌘,) and it will write a short brief here.</p>;
+  if (brief.state === "ask-first") return <AskCloudButton label="Write a brief" sends="a summary of your plan and test results" error={brief.error} onAsk={brief.ask} />;
   if (brief.state === "failed") return <p className="pj-quiet">The mentor could not be reached. It will try again next time you open this page.</p>;
   if (brief.state !== "done") return <p className="pj-quiet pj-wait">The mentor is reading the project…</p>;
   return <MarkedText text={clipWords(brief.text, BRIEF_WORDS)} />;

@@ -24,7 +24,7 @@ export interface CommitDraft {
 
 /**
  * Drafts a message for `changes` when `open` turns true and there are changes.
- * Side effects: one chat call to the Mentor model per opening (a local model call).
+ * Side effects: one chat call to the Mentor model per opening (local models only; with OpenRouter the person writes the message).
  */
 export function useCommitDraft(open: boolean, changes: FileChange[], models: ModelSettingsHandle): CommitDraft {
   const [draft, setDraft] = useState<CommitDraft>({ state: "idle", message: "" });
@@ -35,7 +35,7 @@ export function useCommitDraft(open: boolean, changes: FileChange[], models: Mod
       setDraft({ state: "idle", message: "" });
       return;
     }
-    const call = models.choiceFor("mentor");
+    const call = models.automaticChoiceFor("mentor"); // Local models only: nobody asked for this.
     if (!call) {
       setDraft({ state: "none", message: "" });
       return;

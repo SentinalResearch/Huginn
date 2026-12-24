@@ -14,6 +14,8 @@ answers are about your actual code. It is told to guide rather than write the so
 
 ## How it behaves
 
+- With a cloud Mentor (OpenRouter), the composer says so, and no "Another way" ideas are looked for
+  after a save: nothing is sent unless you ask.
 - **Feed** (`.mb`), in time order:
   - **Test runs** (`.ev`): "pytest · 4 passed, 1 failed" when a run finishes, with "just now",
     "2 min"… The newest failing run offers **Get a hint →**.
@@ -37,8 +39,9 @@ answers are about your actual code. It is told to guide rather than write the so
   same goes to `onActivity` as "Mentor writing…"). **Stop** ends an answer early.
   `focusSignal` focuses the textarea.
 - **The project's mode** (`plan.mode`, chosen on the Plan screen, switchable on the Project
-  page). **Build** (the default): the Mentor pairs like a senior engineer and answers directly
-  with working code fitted to the file, plus the function or module to look up; a hint shows
+  page). **Build** (the default): the Mentor pairs like a senior engineer. "How do I…" and "fix
+  this" get working code fitted to the file, plus the function or module to look up; "where do I
+  start?" gets the first step in words, never the whole task written out; a hint shows
   its whole ladder at once, ending with the fix in code; idea cards offer **Apply**.
   **Learn**: the Mentor never writes the finished code for the task, even when asked; the hint
   ladder shows one rung at a time and its last rung says what to change in words; idea cards

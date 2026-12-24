@@ -53,7 +53,7 @@ export interface TerminalSheetProps {
   tabSignal?: { tab: "terminal" | "tests" | "problems"; id: number };
   /** Optional: a click on a test row opens that test (`file` relative to the project). */
   onOpenTest?: (file: string, name: string) => void;
-  /** Optional: a click on a problem row opens its file at `line` (`file` relative to the project). */
+  /** Optional: a click on a problem row, or on a place in the shell's output, opens its file at `line` (`file` relative to the project). */
   onOpenProblem?: (file: string, line: number) => void;
   /** Optional: the panel's height in px, for dragging its top edge. Without it there is no edge. */
   height?: number;
@@ -129,7 +129,7 @@ export function TerminalSheet(props: TerminalSheetProps) {
         <span className="tsess">{sessionLabel(shell, checks.environment)}</span>
         <div className="r">
           <button className="tib" title="Run file (⌘R)" aria-label="Run file" disabled={!onRunFile} onClick={runFile}>
-            <svg viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" /></svg>
+            <Icon name="run" />
           </button>
           <button className="tib" title="Run tests (⌘U)" aria-label="Run tests" disabled={checks.running} onClick={runTests}>
             <Icon name="flask" />
@@ -171,6 +171,7 @@ export function TerminalSheet(props: TerminalSheetProps) {
               command={routed?.shellId === id ? routed.command : null}
               clearSignal={clears[id]}
               onReader={(read) => registerReader(id, read)}
+              onOpenPlace={props.onOpenProblem}
             />
           )}
         />
@@ -229,7 +230,7 @@ function ShellPanes(props: { shells: ShellsHandle; shellName: string; render: (i
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={() => shells.closeShell(id)}
               >
-                ×
+                <Icon name="close" />
               </button>
             </div>
           )}

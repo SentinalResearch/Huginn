@@ -37,7 +37,7 @@ import {
   useCodeMap,
   useLineNotes,
 } from "../../modules/code_map";
-import { chat } from "../../modules/model_settings";
+import { chat, isCloud } from "../../modules/model_settings";
 import { LINE_NOTES_SCHEMA } from "../../modules/prompts";
 import type { PromptMessage } from "../../modules/prompts";
 import type { ScreenProps } from "../types";
@@ -77,7 +77,9 @@ function MapBody({ map, active, root, models, checks, openInCode }: { map: CodeM
   const related = useMemo(() => (selected ? relatedTo(edges, selected) : new Set<string>()), [edges, selected]);
   const failures = useMemo(() => (fn ? failuresIn(fn, run) : []), [fn, run]);
   const ask = useMentor(models);
-  const { notes, retry } = useLineNotes(ask, fn, failures, active);
+  const mentor = models.choiceFor("mentor");
+  const mentorIsCloud = mentor !== null && isCloud(mentor.endpoint);
+  const { notes, retry } = useLineNotes(ask, fn, failures, active, mentorIsCloud);
   const dotOf = useCallback((f: MapFunction) => (f.isTest ? testDot(f, run) : statusOf(map, f, run).dot), [map, run]);
 
   /** Opens `fn` in the Code screen at a line. */

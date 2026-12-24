@@ -8,16 +8,21 @@
 //! | LM Studio | `GET /api/v1/models`            | `POST /api/v1/models/load`    | `POST /api/v1/models/unload`        |
 //! | Ollama    | `GET /api/tags` + `GET /api/ps` | `POST /api/generate`, keep_alive | same, with `keep_alive: 0`       |
 //!
-//! Any other server is "openai": it can be used but not managed.
+//! Any other server (Unsloth Studio, llama.cpp, vLLM) is "openai": it can be used but not managed.
 //! Full module docs: src/modules/model_settings/README.md.
 
-use crate::model_client::{send, server_root, LIST_TIMEOUT};
+use crate::cloud;
+use crate::model_client::{endpoint_url, send, server_root, LIST_TIMEOUT};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::time::Duration;
 
 /// Loading a big model onto a GPU can take a minute or more.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// The plain model list gets longer than LIST_TIMEOUT: Unsloth Studio looks through its model
+/// folders on disk to answer, and a slow answer must not read as "offline".
+const PLAIN_LIST_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// How long Ollama keeps a model in memory after we load it: until the person unloads it.
 /// (-1 means "forever" to Ollama; it still unloads when Ollama restarts.)
@@ -49,7 +54,7 @@ pub struct ServerModel {
     /// (LM Studio does). How much of it fits in memory is another matter: see model_context.rs.
     pub max_context: Option<u64>,
     /// The context the model is loaded with now, in tokens, when it is loaded and the server says
-    /// (LM Studio and Ollama do). The UI cuts long questions to this size.
+    /// (every server in `parse_openai_models` does too). The UI cuts long questions to this size.
     pub loaded_context: Option<u64>,
 }
 
@@ -61,6 +66,12 @@ pub async fn model_server_info(base_url: String, api_key: Option<String>) -> Res
     let root = server_root(&base_url);
     let client = reqwest::Client::new();
 
+    // OpenRouter is known by its address; the questions below would only be refused.
+    if cloud::is_cloud(&base_url) {
+        let body = send(client.get(endpoint_url(&base_url, "models")), None, PLAIN_LIST_TIMEOUT).await?;
+        return Ok(ServerInfo { kind: "openai", models: cloud::parse_free_models(&body)? });
+    }
+
     // LM Studio first: its native API is the most specific and says the most.
     if let Ok(body) = send(client.get(format!("{root}/api/v1/models")), api_key.clone(), LIST_TIMEOUT).await {
         if body["models"].is_array() {
@@ -68,16 +79,52 @@ pub async fn model_server_info(base_url: String, api_key: Option<String>) -> Res
         }
     }
     if let Ok(tags) = send(client.get(format!("{root}/api/tags")), api_key.clone(), LIST_TIMEOUT).await {
-        let running = send(client.get(format!("{root}/api/ps")), api_key.clone(), LIST_TIMEOUT).await.unwrap_or(json!({}));
-        return Ok(ServerInfo { kind: "ollama", models: parse_ollama_models(&tags, &running) });
+        // The list itself is checked, not just the "200 OK": some servers (older Unsloth Studio)
+        // answer unknown addresses with 200 and an error, and were taken for an empty Ollama.
+        if tags["models"].is_array() {
+            let running = send(client.get(format!("{root}/api/ps")), api_key.clone(), LIST_TIMEOUT).await.unwrap_or(json!({}));
+            return Ok(ServerInfo { kind: "ollama", models: parse_ollama_models(&tags, &running) });
+        }
     }
     // Neither: fall back to the plain model list every OpenAI-compatible server has.
-    let ids = crate::model_client::model_list(base_url, api_key).await?;
-    let models = ids
-        .into_iter()
-        .map(|id| ServerModel { id, loaded: true, size_bytes: None, kind: "llm".into(), thinking_options: vec![], max_context: None, loaded_context: None })
+    let body = send(client.get(endpoint_url(&base_url, "models")), api_key, PLAIN_LIST_TIMEOUT).await?;
+    Ok(ServerInfo { kind: "openai", models: parse_openai_models(&body)? })
+}
+
+/// Reads the plain `GET /v1/models` list, sorted by name. The OpenAI format only promises an id;
+/// the extras below are what local servers add, each under its own name:
+///
+/// | Server        | Loaded or not | Context it runs with | Longest context        |
+/// |---------------|---------------|----------------------|------------------------|
+/// | Unsloth Studio| `loaded`      | `context_length`     | `max_context_length`   |
+/// | vLLM          |               | `max_model_len`      |                        |
+/// | llama.cpp     |               | `meta.n_ctx`         | `meta.n_ctx_train`     |
+///
+/// Without `loaded`, a listed model counts as loaded: vLLM and llama.cpp only list what they run.
+/// Unsloth also lists speech and image models, marked with a `task`; those cannot chat and are left out.
+fn parse_openai_models(body: &Value) -> Result<Vec<ServerModel>, String> {
+    let items = body["data"].as_array().ok_or("The server's model list was not in the expected format.")?;
+    let mut models: Vec<ServerModel> = items
+        .iter()
+        .filter(|m| m["task"].is_null())
+        .filter_map(|m| {
+            let id = m["id"].as_str()?.to_string();
+            let loaded = m["loaded"].as_bool().unwrap_or(true);
+            let running = [&m["context_length"], &m["max_model_len"], &m["meta"]["n_ctx"]];
+            let longest = [&m["max_context_length"], &m["meta"]["n_ctx_train"]];
+            Some(ServerModel {
+                kind: if id.contains("embed") { "embedding" } else { "llm" }.into(),
+                loaded,
+                size_bytes: None,
+                thinking_options: vec![],
+                max_context: longest.iter().find_map(|v| v.as_u64()),
+                loaded_context: if loaded { running.iter().find_map(|v| v.as_u64()) } else { None },
+                id,
+            })
+        })
         .collect();
-    Ok(ServerInfo { kind: "openai", models })
+    models.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(models)
 }
 
 /// Loads `model` into memory on a server of `kind`, waiting until it is ready.
@@ -232,6 +279,48 @@ mod tests {
         assert_eq!(lm_studio_load_body("m", Some(32768)), json!({ "model": "m", "context_length": 32768 }));
         assert_eq!(lm_studio_load_body("m", None), json!({ "model": "m" }));
         assert_eq!(lm_studio_load_body("m", Some(0)), json!({ "model": "m" }));
+    }
+
+    #[test]
+    fn other_servers_say_what_is_loaded_and_its_context() {
+        let body = json!({ "data": [
+            { "id": "unsloth/gemma-4-12b", "loaded": true, "context_length": 32768, "max_context_length": 131072 },
+            { "id": "unsloth/another", "loaded": false, "max_context_length": 40960 },
+            { "id": "a-voice", "task": "text-to-speech" },
+            { "id": "vllm-model", "max_model_len": 16384 },
+            { "id": "llama-cpp-model", "meta": { "n_ctx": 8192, "n_ctx_train": 262144 } },
+            { "id": "plain" },
+        ]});
+        let read = parse_openai_models(&body).unwrap();
+        let facts: Vec<_> = read.iter().map(|m| (m.id.as_str(), m.loaded, m.loaded_context, m.max_context)).collect();
+        assert_eq!(facts, vec![
+            ("llama-cpp-model", true, Some(8192), Some(262144)),
+            ("plain", true, None, None),
+            ("unsloth/another", false, None, Some(40960)),
+            ("unsloth/gemma-4-12b", true, Some(32768), Some(131072)),
+            ("vllm-model", true, Some(16384), None),
+        ]);
+        assert!(parse_openai_models(&json!({ "error": "no" })).is_err());
+    }
+
+    #[test]
+    fn a_server_that_answers_everything_with_200_is_not_taken_for_ollama() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/v1", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut socket = stream.unwrap();
+                let mut request = [0u8; 4096];
+                let size = socket.read(&mut request).unwrap();
+                let known = String::from_utf8_lossy(&request[..size]).starts_with("GET /v1/models ");
+                let body = if known { r#"{"data":[{"id":"m","loaded":true}]}"# } else { r#"{"error":"Not found"}"# };
+                let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                socket.write_all((head + body).as_bytes()).unwrap();
+            }
+        });
+        let info = tauri::async_runtime::block_on(model_server_info(url, Some("sk-unsloth-x".into()))).unwrap();
+        assert_eq!((info.kind, info.models[0].id.as_str()), ("openai", "m"));
     }
 
     #[test]

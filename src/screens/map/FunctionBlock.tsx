@@ -134,6 +134,16 @@ function LineNote(props: {
 function NotesStatus({ notes, onRetry }: { notes: NotesState; onRetry: () => void }) {
   if (notes.state === "asking" || notes.state === "idle") return <span className="lmuted">The Mentor is reading this function…</span>;
   if (notes.state === "no-model") return <span className="lmuted">Choose a Mentor model in Settings to see a note on each line.</span>;
+  if (notes.state === "ask-first") {
+    return (
+      <span className="lmuted">
+        <button className="mh q" onClick={onRetry}>
+          Explain each line
+        </button>{" "}
+        Sends this function to OpenRouter.
+      </span>
+    );
+  }
   if (notes.state === "failed") {
     return (
       <span className="lmuted">

@@ -74,7 +74,7 @@ export function useIdeas({ models, feed, lastSaved, open, onNote, checks }: Idea
       const changed = before === undefined ? null : changedRange(before, saved.text);
       if (before !== undefined && !changed) return; // Saved without writing anything new.
 
-      const call = models.choiceFor("mentor");
+      const call = models.automaticChoiceFor("mentor"); // Local models only: nobody asked for this.
       const ideaShowing = itemsRef.current.some((item) => item.kind === "idea");
       if (!call || !shouldAskForIdea({ path: saved.path, text: saved.text, lastAskedAt: lastAskedAt.current, ideaShowing, testsFailing: testsFailingRef.current, now: Date.now() })) return;
       lastAskedAt.current = Date.now();

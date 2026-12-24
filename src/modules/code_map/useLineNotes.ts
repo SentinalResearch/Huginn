@@ -27,7 +27,9 @@ export type NotesState =
   | { state: "asking" }
   | { state: "done"; notes: LineNotes }
   | { state: "failed"; error: string }
-  | { state: "no-model" };
+  | { state: "no-model" }
+  /** `askFirst` was given: nothing is sent until `retry` is called from a button. */
+  | { state: "ask-first" };
 
 /**
  * The line notes of `fn`.
@@ -37,6 +39,7 @@ export type NotesState =
  * @param fn The picked function, or null.
  * @param failures Where its tests fail, told to the model so its notes can mention it.
  * @param enabled Ask only while true (the Map screen is showing).
+ * @param askFirst True when the Mentor model is in the cloud: ask only when `retry` is called.
  * @returns The state, and `retry` to ask again after a failure.
  */
 export function useLineNotes(
@@ -44,6 +47,7 @@ export function useLineNotes(
   fn: MapFunction | null,
   failures: LineFailure[],
   enabled: boolean,
+  askFirst: boolean,
 ): { notes: NotesState; retry: () => void } {
   const [, setVersion] = useState(0);
   const redraw = useCallback(() => setVersion((v) => v + 1), []);
@@ -83,7 +87,7 @@ export function useLineNotes(
   // picked while another was being explained is asked for next.
   const waiting = key ? pending.current.get(key) : undefined;
   useEffect(() => {
-    if (!enabled || !key || !ask || waiting || busy.current) return;
+    if (askFirst || !enabled || !key || !ask || waiting || busy.current) return;
     if (fn && cachedNotes(localStorage, fn)) return;
     const timer = window.setTimeout(askNow, ASK_DELAY_MS);
     return () => window.clearTimeout(timer);
@@ -92,11 +96,12 @@ export function useLineNotes(
   const retry = useCallback(() => {
     if (key) pending.current.delete(key);
     redraw();
-  }, [key, redraw]);
+    if (askFirst) void askNow();
+  }, [key, redraw, askFirst, askNow]);
 
   if (!ask) return { notes: { state: "no-model" }, retry };
   if (!fn || !key) return { notes: { state: "idle" }, retry };
   const cached = cachedNotes(localStorage, fn);
   if (cached) return { notes: { state: "done", notes: cached }, retry };
-  return { notes: waiting ?? { state: "idle" }, retry };
+  return { notes: waiting ?? { state: askFirst ? "ask-first" : "idle" }, retry };
 }
