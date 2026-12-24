@@ -53,7 +53,7 @@ export interface TerminalSheetProps {
   tabSignal?: { tab: "terminal" | "tests" | "problems"; id: number };
   /** Optional: a click on a test row opens that test (`file` relative to the project). */
   onOpenTest?: (file: string, name: string) => void;
-  /** Optional: a click on a problem row opens its file at `line` (`file` relative to the project). */
+  /** Optional: a click on a problem row, or on a place in the shell's output, opens its file at `line` (`file` relative to the project). */
   onOpenProblem?: (file: string, line: number) => void;
   /** Optional: the panel's height in px, for dragging its top edge. Without it there is no edge. */
   height?: number;
@@ -171,6 +171,7 @@ export function TerminalSheet(props: TerminalSheetProps) {
               command={routed?.shellId === id ? routed.command : null}
               clearSignal={clears[id]}
               onReader={(read) => registerReader(id, read)}
+              onOpenPlace={props.onOpenProblem}
             />
           )}
         />

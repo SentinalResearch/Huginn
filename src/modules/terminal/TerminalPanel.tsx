@@ -12,6 +12,8 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { joinWrappedRows } from "../run_records";
+import { ScreenMarks, addScreenMarks } from "./screenMarks";
+import { THEMES } from "./terminalColours";
 import { closeTerminal, onTerminalOutput, openTerminal, resizeTerminal, writeToTerminal } from "./api";
 
 /** A command to type into the shell. A new `id` means "run it", even if the text is the same. */
@@ -45,6 +47,8 @@ export interface TerminalPanelProps {
    * (oldest first, wrapped rows joined), once the terminal exists, and with null when it goes.
    */
   onReader?: (read: (() => string[]) | null) => void;
+  /** Optional: a click on a place in the output ("habits.py:16") opens it; `file` is relative to `cwd`. */
+  onOpenPlace?: (file: string, line: number) => void;
 }
 
 /** How many screen rows the reader looks back over: more than run_records keeps, so wrapped rows still fit. */
@@ -61,34 +65,6 @@ function readNewestLines(terminal: Terminal): string[] {
   return joinWrappedRows(rows);
 }
 
-/**
- * The brand's colours (src/styles/brand/01-tokens.css) as xterm.js colours. xterm.js draws on a
- * canvas and cannot read CSS variables, so the values are copied here: keep them in step with
- * the tokens. Background is --bg (the panel), text and cursor --ink, and the ANSI colours map to
- * --err, --ok, --warn and --accent-fg, so `pytest` output uses the app's own red and green.
- * "white" maps to --sub in light mode, or it would vanish on the light panel.
- */
-const THEMES = {
-  light: {
-    background: "#f7f6f2", foreground: "#0a0a0a", cursor: "#0a0a0a", cursorAccent: "#f7f6f2",
-    selectionBackground: "rgba(42,68,224,.16)",
-    black: "#0a0a0a", red: "#c0352b", green: "#2f7d4f", yellow: "#a5600f", blue: "#2a44e0",
-    magenta: "#8a4fb0", cyan: "#1f7a8c", white: "#4a4a46",
-    brightBlack: "#5e5e5a", brightRed: "#c0352b", brightGreen: "#2f7d4f", brightYellow: "#a5600f",
-    brightBlue: "#2a44e0", brightMagenta: "#8a4fb0", brightCyan: "#1f7a8c", brightWhite: "#0a0a0a",
-    scrollbarSliderBackground: "#d6d5cf", scrollbarSliderHoverBackground: "#b9b8b2", scrollbarSliderActiveBackground: "#b9b8b2",
-  },
-  dark: {
-    background: "#0a0a0a", foreground: "#f2f2f0", cursor: "#f2f2f0", cursorAccent: "#0a0a0a",
-    selectionBackground: "rgba(61,90,254,.3)",
-    black: "#4a4945", red: "#ff7a6e", green: "#6cc48f", yellow: "#e0a458", blue: "#8c9eff",
-    magenta: "#c99ee8", cyan: "#7fc8d6", white: "#f2f2f0",
-    brightBlack: "#77766f", brightRed: "#ff7a6e", brightGreen: "#6cc48f", brightYellow: "#e0a458",
-    brightBlue: "#8c9eff", brightMagenta: "#c99ee8", brightCyan: "#7fc8d6", brightWhite: "#ffffff",
-    scrollbarSliderBackground: "#3a3a36", scrollbarSliderHoverBackground: "#4a4945", scrollbarSliderActiveBackground: "#4a4945",
-  },
-};
-
 /** The design's code font (--mono), JetBrains Mono, bundled from npm in main.tsx. */
 const FONT_FAMILY = "'JetBrains Mono', ui-monospace, Menlo, monospace";
 
@@ -100,6 +76,9 @@ const FONT_SIZE = 12.5;
  * is about 16.5 px tall, so 1.2 gives the mockup's 20 px lines.
  */
 const LINE_HEIGHT = 1.2;
+
+/** The lowest contrast between text and background: 4.5 is the accessibility standard for small text. */
+const MIN_CONTRAST = 4.5;
 
 /** The mockup's caret (`.caret`): a 2 px bar, not xterm.js's default full block. */
 const CURSOR_WIDTH = 2;
@@ -127,7 +106,10 @@ function tooSmallToFit(container: HTMLElement): boolean {
 }
 
 /** One terminal with a live shell. */
-export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal, onReader }: TerminalPanelProps) {
+export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal, onReader, onOpenPlace }: TerminalPanelProps) {
+  const onOpenPlaceRef = useRef(onOpenPlace);
+  onOpenPlaceRef.current = onOpenPlace;
+  const marksRef = useRef<ScreenMarks | null>(null);
   const onReaderRef = useRef(onReader);
   onReaderRef.current = onReader;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -164,6 +146,9 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal, 
       cursorStyle: "bar",
       cursorWidth: CURSOR_WIDTH,
       theme: THEMES[theme],
+      // Programs pick colours for a black screen; this darkens the ones too pale to read on paper.
+      minimumContrastRatio: MIN_CONTRAST,
+      allowProposedApi: true, // Decorations (screenMarks.ts) are still marked "proposed" in xterm.js.
     });
     // FitAddon works out how many columns and rows fit in the panel.
     const fit = new FitAddon();
@@ -171,6 +156,7 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal, 
     terminal.open(container);
     fit.fit();
     terminalRef.current = terminal;
+    marksRef.current = addScreenMarks(terminal, { theme, root: cwd, onOpen: (file, line) => onOpenPlaceRef.current?.(file, line) });
     onReaderRef.current?.(() => readNewestLines(terminal));
     // xterm.js measures the font once. If JetBrains Mono was still loading, measure again
     // when it is ready, or the letters would sit on the wrong grid.
@@ -241,6 +227,8 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal, 
       shellIdRef.current = null;
       typedCommandRef.current = null; // The next shell needs it typed again.
       onReaderRef.current?.(null);
+      marksRef.current?.dispose();
+      marksRef.current = null;
       terminal.dispose();
       terminalRef.current = null;
     };
@@ -258,6 +246,7 @@ export function TerminalPanel({ cwd, startCommand, theme, command, clearSignal, 
   // Follow light and dark mode without restarting the shell.
   useEffect(() => {
     if (terminalRef.current) terminalRef.current.options.theme = THEMES[theme];
+    marksRef.current?.setTheme(theme);
   }, [theme]);
 
   // Clear the screen and scrollback when the Clear button is pressed (not on first show).

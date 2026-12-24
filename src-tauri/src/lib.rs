@@ -37,6 +37,7 @@ pub mod model_stream;
 pub mod project_setup;
 pub mod sessions;
 pub mod setup_check;
+mod shell_integration;
 pub mod terminal;
 #[cfg(target_os = "macos")]
 pub mod window_buttons;

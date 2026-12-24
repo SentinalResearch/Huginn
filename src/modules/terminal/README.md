@@ -24,6 +24,18 @@ and tracebacks too (the `run_records` module).
   one starts a fresh shell). A press in a shell makes it the one in use: Run file, Stop,
   Clear and the Mentor's reading of the terminal go to that shell. Moving a shell never
   restarts it.
+- **Tags on commands** (zsh): each command's line ends with how it went: `✓ 0.4s`, `✕ KeyError`,
+  `✕ 1 failed · 0.5s` for pytest, `✕ not found`, `stopped` after Ctrl+C, and `running` while it
+  runs. A thin rule separates it from the next prompt. In a narrow panel the tag shortens to its
+  sign, or stays away when the command needs the room.
+- **Colours in the output**: small labels for error names, warnings, pytest's results and log
+  levels; red for tracebacks and the shell's own complaints; library code in grey. Drawn over the
+  text, so copying and the Mentor's reading get exactly what the program printed. A program's own
+  colours win, except under labels, and colours too pale for the light panel are darkened.
+- **Links**: a place in the project's code (`habits.py:16`, or `File "…/habits.py", line 12` in a
+  traceback) opens that line in the editor on a click.
+- **Prompt**: macOS's default `you@Your-Mac folder %` shows as `folder %`, in colour, with the `%`
+  red after a failure. A prompt the person chose themselves is left alone.
 - **Tests**: ✓ name and time, ✕ name and the one-line reason (row tinted). Before any run:
   "No test run yet. Run tests ⌘U", or the checks note (for example how to install pytest).
   When pytest or Ruff is missing, **Install pytest and Ruff** types the environment's own
@@ -43,7 +55,7 @@ From `src/modules/terminal` (index.ts):
 | Name | What it does |
 | --- | --- |
 | `TerminalSheet` | The whole panel. Props: `cwd`, optional `startCommand`, `theme`, `open`, `onClose`, `command`, `checks`, `onAskMentor`, and optional `onRunFile` (the run file button; disabled when missing), `models` (for the mentor line), `tabSignal` (`{ tab: "terminal" | "tests" | "problems", id }`; a new `id` switches to that tab), `onOpenTest(file, name)` and `onOpenProblem(file, line)` (a row click), `height` with `onResize(px)` / `onResetHeight()` for the draggable top edge (`ResizeEdge.tsx`; no edge without them), `onRunCommand(text)` (the install button), and `onReader(read)` (see `TerminalPanel`). |
-| `TerminalPanel` | Just the shell. Props: `cwd`, `theme`, `command` (`{ id, text, raw? }`; a new `id` runs it), optional `clearSignal` (a new value clears the screen) and `startCommand` (typed into each new shell once, after its first prompt is drawn so it shows only once, e.g. `source .venv/bin/activate` or `conda activate ai_env`, so the project's environment is active; the Code screen gets it from the project's `.learneditor.json`). Starts a shell on mount, stops it on unmount or when `cwd` changes. Optional `onReader(read)`: gets a function returning the newest screen lines as plain text (wrapped rows joined), or null when the terminal goes; the Code screen turns them into the Mentor's terminal record with `run_records`. |
+| `TerminalPanel` | Just the shell. Props: `cwd`, `theme`, `command` (`{ id, text, raw? }`; a new `id` runs it), optional `clearSignal` (a new value clears the screen) and `startCommand` (typed into each new shell once, after its first prompt is drawn so it shows only once, e.g. `source .venv/bin/activate` or `conda activate ai_env`, so the project's environment is active; the Code screen gets it from the project's `.learneditor.json`). Starts a shell on mount, stops it on unmount or when `cwd` changes. Optional `onOpenPlace(file, line)`: a click on a place in the output. Optional `onReader(read)`: gets a function returning the newest screen lines as plain text (wrapped rows joined), or null when the terminal goes; the Code screen turns them into the Mentor's terminal record with `run_records`. |
 | `STOP_KEY` | Ctrl+C, for a Stop command (`{ id, text: STOP_KEY, raw: true }`). |
 | `runCommandFor(path, hasVenv)` | The Run file command: `python3 '<path>'`, or `.venv/bin/python` when the project has a `.venv`. Null for files it can't run. |
 | `shellQuote(text)` | Quotes a path so the shell sees it as one word. |
@@ -54,7 +66,9 @@ From `src/modules/terminal` (index.ts):
   default) in a pseudo-terminal with `portable-pty`, and streams its output to the UI.
 - **UI** (this folder): `api.ts` wraps the commands and events; `TerminalPanel.tsx` draws the
   shell with xterm.js; `TerminalSheet.tsx` is the panel; `useShells.ts` its shells and their layout; `CheckPanes.tsx` the Tests and Problems
-  tabs; `sheetText.ts` the small labels; `runReading.ts` + `useRunReading.ts` the mentor line.
+  tabs; `sheetText.ts` the small labels; `terminalColours.ts` every colour; `screenMarks.ts` draws tags,
+  colours and links, from `outputMarks.ts` (what to mark in a line), `commandTag.ts` (the tag's
+  words) and `screenLines.ts` (whole lines from wrapped rows); `runReading.ts` + `useRunReading.ts` the mentor line.
 
 | Command or event | Input / payload | Output |
 | --- | --- | --- |
@@ -66,12 +80,20 @@ From `src/modules/terminal` (index.ts):
 | event `terminal-output` | `{ id, data }` | sent for every chunk the shell prints |
 | event `terminal-exit` | `id` | sent once when the shell ends |
 
+### How the terminal knows when a command ends
+
+`shell_integration.rs` starts zsh with `ZDOTDIR` pointing at a folder in the app's data
+(`shell-integration/zsh`). The start-up files there run the person's own `.zshenv`, `.zprofile` and
+`.zshrc` first, then make zsh print an invisible mark (`\e]4861;start\a`, `\e]4861;end;<exit code>\a`)
+around each command. VS Code works the same way. Nothing in the person's home folder is changed and
+other terminals are not affected. bash and fish start as before: colours and links, but no tags.
+
 The Rust side holds back half of a multi-byte character at the end of a read until the rest
 arrives, so emoji and accented letters never show up garbled (see `take_complete_text`).
 
 ## Depends on
 
-xterm.js (`@xterm/xterm`, `@xterm/addon-fit`), Tauri commands and events, React; the `checks`
+xterm.js (`@xterm/xterm`, `@xterm/addon-fit`; its decorations are still marked "proposed", so check them when updating), Tauri commands and events, React; the `checks`
 module (types only; the parent passes `checks`) and `model_settings` (`chat`, `chatOptionsFor`)
 for the mentor line, and `run_records` (`joinWrappedRows`) for reading the screen.
 
@@ -100,5 +122,6 @@ import { TerminalSheet } from "../terminal";
 
 ## Tests
 
-`shellQuote.test.ts` and `sheetText.test.ts` (labels and the mentor line's prompt and clean-up),
-and the `tests` block in `terminal.rs`. The panel itself is checked by running the app.
+`shellQuote.test.ts`, `sheetText.test.ts` (labels and the mentor line's prompt and clean-up),
+`outputMarks.test.ts` (real Python and pytest lines), `commandTag.test.ts`, `screenLines.test.ts`,
+and the `tests` blocks in `terminal.rs` and `shell_integration.rs` (runs a real zsh where there is one). The panel itself is checked by running the app.

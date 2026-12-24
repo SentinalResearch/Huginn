@@ -22,8 +22,9 @@ and gives the Mentor `getTerminalOutput()`, which runs the lines through `recent
 ## Not built yet
 
 The plan (AGENTS.md) is one record per run: the command, its exit code, trimmed output and the
-code version it ran against. That needs shell integration (zsh prompt markers), which changes
-the person's shell set-up, so it waits for its own change. Today's record is what is on screen.
+code version it ran against. The terminal now knows when each command starts, ends and with what
+exit code (zsh marks, see the terminal README), so this can be built on them. Today's record is
+still what is on screen.
 
 ## Public interface
 

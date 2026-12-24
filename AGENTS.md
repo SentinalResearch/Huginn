@@ -74,7 +74,7 @@ Run all tests and the type-check before calling a change done.
 | --- | --- |
 | `files` | Open Folder dialog, the file tree, reading and saving files. |
 | `editor` | Monaco, the tab row, and the open-files state. |
-| `terminal` | A real login shell in a panel (xterm.js + portable-pty). |
+| `terminal` | A real login shell in a panel (xterm.js + portable-pty), with a result tag on each command, colours for errors and links into the code. |
 | `git` | Read-only git status, shown as markers in the file tree. |
 
 ### Build vs reuse
