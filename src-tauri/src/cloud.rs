@@ -24,6 +24,8 @@ use std::time::Duration;
 const CLOUD_HOST: &str = "openrouter.ai";
 /// The ending OpenRouter gives the free version of a model.
 const FREE_ENDING: &str = ":free";
+/// The least room for an answer and its thinking, in tokens. The prompts keep answers short.
+const MIN_ANSWER_TOKENS: u64 = 4000;
 /// The only paths used on CLOUD_HOST.
 const CHAT_PATH: &str = "/api/v1/chat/completions";
 const MODELS_PATH: &str = "/api/v1/models";
@@ -95,7 +97,8 @@ pub(crate) fn apply_rules(request: &mut Request, load_key: impl FnOnce() -> Resu
     Ok(true)
 }
 
-/// Refuses a model that isn't free, and asks OpenRouter to skip providers that keep the data.
+/// Refuses a model that isn't free, asks OpenRouter to skip providers that keep the data, and fits
+/// the thinking to models that always think.
 fn protect_question(request: &mut Request) -> Result<(), String> {
     let bytes = request.body().and_then(|body| body.as_bytes()).unwrap_or_default();
     let mut body: Value = serde_json::from_slice(bytes).map_err(|_| "The question for OpenRouter could not be read.")?;
@@ -103,6 +106,15 @@ fn protect_question(request: &mut Request) -> Result<(), String> {
         return Err("Only OpenRouter's free models can be used. Choose another in Settings › Models.".into());
     }
     body["provider"] = json!({ "data_collection": "deny" });
+    // Half of the free models (7 of 14 on 2026-12-24) refuse "none", and a refused try can count
+    // toward the day's limit. OpenRouter turns "minimal" into the lowest level a model has.
+    if body["reasoning_effort"] == "none" {
+        body["reasoning_effort"] = json!("minimal");
+    }
+    // Thinking counts toward the length, so a hint's 700 tokens could end before its first word.
+    if body["max_tokens"].as_u64().is_some_and(|tokens| tokens < MIN_ANSWER_TOKENS) {
+        body["max_tokens"] = json!(MIN_ANSWER_TOKENS);
+    }
     *request.body_mut() = Some(body.to_string().into());
     Ok(())
 }
@@ -172,6 +184,16 @@ mod tests {
         assert_eq!(request.headers().get_all(AUTHORIZATION).iter().collect::<Vec<_>>(), vec!["Bearer sk-or-saved"]);
         assert_eq!(body_of(&request)["provider"], json!({ "data_collection": "deny" }));
         assert_eq!(body_of(&request)["model"], "a/b:free");
+    }
+
+    #[test]
+    fn a_model_that_always_thinks_is_asked_once_with_room_to_answer() {
+        let mut request = post("https://openrouter.ai/api/v1/chat/completions", json!({ "model": "a/b:free", "reasoning_effort": "none", "max_tokens": 700 }));
+        apply_rules(&mut request, key).unwrap();
+        assert_eq!((&body_of(&request)["reasoning_effort"], &body_of(&request)["max_tokens"]), (&json!("minimal"), &json!(4000)));
+        let mut planner = post("https://openrouter.ai/api/v1/chat/completions", json!({ "model": "a/b:free", "reasoning_effort": "medium", "max_tokens": 6000 }));
+        apply_rules(&mut planner, key).unwrap();
+        assert_eq!((&body_of(&planner)["reasoning_effort"], &body_of(&planner)["max_tokens"]), (&json!("medium"), &json!(6000)));
     }
 
     #[test]

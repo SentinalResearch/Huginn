@@ -101,6 +101,9 @@ hold whatever the UI does:
 | `provider.data_collection` is always `"deny"` | Skips providers that may store and train on the code |
 | The key comes from the Keychain, whatever the UI passes | The settings file is plain text |
 
+Many free models always think, so "Off" is sent as `"minimal"` and every answer gets room for at
+least 4,000 tokens.
+
 A local server that needs https (a tunnel, for example) is refused by the same rule, as before.
 
 **Nothing is sent unasked.** With a cloud Mentor, `automaticChoiceFor` returns null, so there are
