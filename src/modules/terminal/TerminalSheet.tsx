@@ -129,7 +129,7 @@ export function TerminalSheet(props: TerminalSheetProps) {
         <span className="tsess">{sessionLabel(shell, checks.environment)}</span>
         <div className="r">
           <button className="tib" title="Run file (⌘R)" aria-label="Run file" disabled={!onRunFile} onClick={runFile}>
-            <svg viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" /></svg>
+            <Icon name="run" />
           </button>
           <button className="tib" title="Run tests (⌘U)" aria-label="Run tests" disabled={checks.running} onClick={runTests}>
             <Icon name="flask" />
@@ -230,7 +230,7 @@ function ShellPanes(props: { shells: ShellsHandle; shellName: string; render: (i
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={() => shells.closeShell(id)}
               >
-                ×
+                <Icon name="close" />
               </button>
             </div>
           )}

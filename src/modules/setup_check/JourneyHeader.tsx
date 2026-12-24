@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { STOPS } from "./guideText";
-import { MentorIcon } from "./MentorIcon";
+import { Icon } from "../ui_kit";
 import type { Journey } from "./useJourney";
 
 /** Ids of the header elements to draw into. */
@@ -31,7 +31,7 @@ export function JourneyHeader({ slots, journey, arriving, onSkip }: { slots: Hea
       {right && createPortal(
         <>
           {!arriving && !finished && <><button className="ibtn skip" onClick={onSkip}>Skip for now</button><span className="hsep" /></>}
-          <span className={`ibtn mic ${awake ? "wake" : "sleep"}`} title={awake ? "The Mentor is awake" : "Mentor: wakes once a model is ready"}><MentorIcon /><span className="pip" id="hpip" /></span>
+          <span className={`ibtn mic ${awake ? "wake" : "sleep"}`} title={awake ? "The Mentor is awake" : "Mentor: wakes once a model is ready"}><Icon name="mentor" className="mico" /><span className="pip" id="hpip" /></span>
         </>, right)}
     </>
   );

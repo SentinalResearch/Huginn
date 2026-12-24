@@ -80,6 +80,10 @@ The code is the brightest surface on screen, and each bar has one job:
 
 ### Icons
 
-The line icons (`ui_kit/Icon.tsx`) and file-type icons (`ui_kit/fileIcons/`) come from
-[opencode](https://github.com/anomalyco/opencode) (commit 325012a1) under its MIT licence, kept in
-`ui_kit/LICENSE-opencode`.
+Our own set (`ui_kit/iconArt.tsx`), drawn like the rest of the page: straight thin lines, square
+corners, and full circles taken from the mark. One line weight (1.25 px) and square ends, set in
+`03-controls.css`.
+
+- Icons are in the colour of the text around them. Blue is kept for three things: the Mentor's
+  disc, the part of a panel button whose panel is open, and Python files.
+- File types use the same lines, not each language's logo.

@@ -20,8 +20,8 @@ From `src/modules/ui_kit` (index.ts):
 
 | Name | What it does |
 | --- | --- |
-| `Icon` | Props: `name`. One of the app's line icons (from opencode's set), in the colour of the text around it. Add an icon to `Icon.tsx` rather than drawing one inline. |
-| `FileIcon` | Props: `name` (a file name). The coloured picture for its type; `fileIconFor.ts` picks it, `fileIcons/` holds the drawings. |
+| `Icon` | Props: `name`. optional `className`. One of the app's icons, in the colour of the text around it. The drawings and the rules for adding one are in `iconArt.tsx`; don't draw icons inline. |
+| `FileIcon` | Props: `name` (a file name). The icon for its type, blue for Python and grey for the rest; `fileIconFor.ts` picks it. |
 | `HuginnMark` | The app's mark. No props; the caller's CSS sets the size (`.hmark`). |
 | `TitleText` | Props: `text`. A title's words ending in the brand's blue full stop; goes inside an h1 or h2. |
 | `ProgressBar` | Props: `value` (0 to 1, or `null` for an animated "end unknown" bar), optional `label`, optional `tone` (`clay` or `sage`). |

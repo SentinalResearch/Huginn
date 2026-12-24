@@ -6,7 +6,7 @@ import { CSSProperties, useEffect, useRef, useState } from "react";
 import { MarkdownView } from "../mentor_chat";
 import type { ModelSettingsHandle } from "../model_settings";
 import { STOPS, tipsFor } from "./guideText";
-import { MentorIcon } from "./MentorIcon";
+import { Icon } from "../ui_kit";
 import type { Journey } from "./useJourney";
 
 /** The guide. Side effect: scrolls to the newest message. */
@@ -22,7 +22,7 @@ export function GuidePanel({ journey, models }: { journey: Journey; models: Mode
   const status = awake && call ? `${call.model} on ${call.endpoint.name}` : journey.facts.mentorRow.state === "ok" ? "Mentor asleep" : "Mentor asleep, no model yet";
   return (
     <aside className={`guide${awake ? " awake" : ""}`}>
-      <div className="ghd"><MentorIcon /><b>{awake ? "Mentor" : "Guide"}</b><span className="mstat"><i />{status}</span></div>
+      <div className="ghd"><Icon name="mentor" className="mico" /><b>{awake ? "Mentor" : "Guide"}</b><span className="mstat"><i />{status}</span></div>
       <div className="gbody" ref={body}>
         <ol className="jroad">{STOPS.map((_, i) => <StopItem key={i} index={i} journey={journey} />)}</ol>
         {awake && (

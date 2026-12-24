@@ -74,9 +74,7 @@ function Buttons(props: HeaderControlsProps) {
       <div className="rungrp" id="rungrp">
         <button className="rg run" id="hRun" title={props.runName ? `Run ${props.runName} (⌘R)` : "Open a Python file to run it"}
           disabled={!props.runName} onClick={props.onRun}>
-          <svg viewBox="0 0 16 16" aria-hidden>
-            <path d="M5.5 4v8l6-4z" />
-          </svg>
+          <Icon name="run" />
           Run
         </button>
         {(props.tests || props.testsRunning) && <TestsButton {...props} />}
@@ -105,10 +103,7 @@ function MentorButton({ mentorOpen, mentorActivity, onToggleMentor, note }: Head
     <div className="mwrap">
       <button className={`ibtn mic${mentorOpen ? " on" : ""}`} id="tMentor" title={mentorActivity ?? "Mentor (⌘J)"} aria-label="Mentor"
         aria-pressed={mentorOpen} onClick={onToggleMentor}>
-        <svg viewBox="0 0 16 16" aria-hidden>
-          <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5v5a1.5 1.5 0 0 1-1.5 1.5H7l-3 2.5V11h.5" />
-          <path d="M8 5.2l.5 1.3 1.3.5-1.3.5L8 8.8l-.5-1.3-1.3-.5 1.3-.5z" className="spk" />
-        </svg>
+        <Icon name="mentor" />
         <span className={`pip${note.pip ? " on" : ""}`} id="pip" />
       </button>
       <button className={`mtoast${note.toast ? " on" : ""}`} id="mtoast" tabIndex={note.toast ? 0 : -1} aria-hidden={!note.toast}

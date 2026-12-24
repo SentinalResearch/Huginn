@@ -19,7 +19,7 @@
  */
 import { PointerEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { OpenFile, isDirty } from "./openFiles";
-import { FileIcon } from "../ui_kit";
+import { FileIcon, Icon } from "../ui_kit";
 
 /** What the tab row needs from its parent. */
 export interface EditorTabsProps {
@@ -69,7 +69,7 @@ export function EditorTabs({ files, activePath, onSelect, onClose, failuresOf, o
       {hidden > 0 && (
         <div className="ftabs-more">
           <button className={listOpen ? "on" : ""} title="All open files" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>
-            ⌄ {hidden}
+            <Icon name="chevronDown" /> {hidden}
           </button>
           {listOpen && (
             <AllFilesList
@@ -131,7 +131,7 @@ function Tab(props: {
           props.onClose(file.path);
         }}
       >
-        ×
+        <Icon name="close" />
       </b>
     </button>
   );
@@ -177,7 +177,7 @@ function AllFilesList(props: {
                 props.onClose(file.path);
               }}
             >
-              ×
+              <Icon name="close" />
             </b>
           </li>
         );
