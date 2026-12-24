@@ -47,7 +47,7 @@ button.mtoast {
   position: absolute;
   z-index: 4;
   right: calc(var(--rw) + 16px);
-  bottom: calc(var(--bw) + 16px);
+  bottom: calc(var(--bw) + 28px + 16px); /* above the Terminal and the 28 px footer */
   max-width: 360px;
   padding: 8px 12px;
   border: 1px solid var(--err);

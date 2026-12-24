@@ -2,8 +2,8 @@
 
 The screen people spend most of their time in (mockup `#v-code` in
 `docs/design/mentor-editor.html`): a full-width editor with the Files, Terminal and Mentor
-panels docked around it, quick open, and the screen's controls in the header. There is no footer: the
-code gets that room.
+panels docked around it, quick open, the screen's controls in the header, and a thin footer with the
+panel buttons and quiet facts.
 
 ## How it is put together
 
@@ -23,9 +23,9 @@ code gets that room.
 | `milestoneGroups.ts` | Pure: the plan's files as "Now · …", "Done · …", "Later" (M3, M4), for the Files panel and labels. |
 | `useMentorNote.ts` | The mentor's note while closed: header pip (10 s), fading note (4 s), then the quiet `#nudge`. |
 | `useCodeKeys.ts` | The screen's shortcuts from the person's bindings (keyboard module; out of the box ⌘B ⌘` ⌘J ⇧⌘B ⌘R ⌘U ⌘S ⇧⌘F), plus ⌘P, ⌘\ (split), ⌃- / ⌃⇧- (Back, Forward), a mouse's side buttons, and Esc, in the capture phase so Monaco doesn't eat them. |
-| `CodeArea.tsx` | The view: editor groups (ui_kit SplitView), each with file tabs, status and Back / Forward / Split buttons over its editor; tab dragging between groups; the nudge. |
-| `HeaderControls.tsx` | The screen's parts of the header, portalled into its slots: the branch with changed files (`HEADER_GIT_SLOT`, opens Commit), the open file and function (`HEADER_PLACE_SLOT`, inside the search box), and Run, tests "passed/total", one button per panel and "Just the code" (`HEADER_CODE_SLOT`). |
-| `EditorStatus.tsx` | At the end of the focused group's tab row: Ln/Col, Python, "No Python smarts", and the mode. Also `ProblemNote`, the note over the code when a file can't be saved or formatted. |
+| `CodeArea.tsx` | The view: editor groups (ui_kit SplitView), each with file tabs and Back / Forward / Split buttons over its editor; tab dragging between groups; the nudge. |
+| `HeaderControls.tsx` | The screen's parts of the header, portalled into its slots: the open file and function (`HEADER_PLACE_SLOT`, inside the search box), and Run, tests "passed/total" and the Mentor (`HEADER_CODE_SLOT`). |
+| `StatusFooter.tsx` | The footer: Files, Terminal (with failing tests), the branch with changed files (opens Commit); then the current task, Ln/Col, Python, the mode, "No Python smarts", and "Just the code". Also `ProblemNote`, the note over the code when a file can't be saved or formatted. |
 | `FilesPanel.tsx` | `.sheet.ftree`: Folders / Milestones views and the git module's ChangesLine. |
 | `EmptyStates.tsx` | No project open; no file open. |
 | `codeScreen.css` | Only what the design stylesheet does not cover. |

@@ -82,3 +82,7 @@ html.resizing-terminal .term .tresize::after { background: var(--accent); transi
 .term .term-tag.ok span { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
 .term .term-tag.bad span { color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
 .term .term-rule { border-top: 1px solid var(--line); pointer-events: none; }
+
+/* In a narrow panel the shell's name gives way; the tabs and buttons keep their width. */
+.term .ttabs, .term .th .r { flex: none; }
+.term .th .tsess { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

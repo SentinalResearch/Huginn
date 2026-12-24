@@ -21,7 +21,7 @@
  * is the Mac menu's Huginn ▸ Settings… item, which sends the "open-settings" event.
  * Code-screen keys (⌘B, ⌘`, ⌘J, ⌘R, ⌘U) belong to the code screen.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { message } from "@tauri-apps/plugin-dialog";
 import { EditorSettingsSection, monaco, useEditorSettings } from "./modules/editor";
@@ -32,10 +32,8 @@ import {
   PlanChange,
   PlanUnreadableError,
   applyPlanChange,
-  currentMilestoneIndex,
   isLearning,
   loadPlan,
-  milestoneProgress, nextTask,
   savePlan,
   setBrokenPlanAside,
 } from "./modules/project_space";
@@ -269,7 +267,6 @@ export default function App() {
     };
   }, [toggleSettings]);
 
-  const milestones = useMemo(() => plan?.milestones.map(milestoneProgress) ?? [], [plan]);
   const shared: Omit<ScreenProps, "active"> = { theme, project, plan, onPlanChange: changePlan, models, checks, navigate, openInCode };
 
   return (
@@ -277,9 +274,6 @@ export default function App() {
       <Header
         screen={screen}
         projectName={project?.name ?? ""}
-        milestones={milestones}
-        currentMilestone={plan ? currentMilestoneIndex(plan) + 1 : 0}
-        currentTask={(plan && nextTask(plan)?.title) ?? ""}
         hasPlan={!!plan && plan.milestones.length > 0}
         onNavigate={navigate}
         onSwitchProject={() => navigate("start")}
