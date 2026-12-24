@@ -39,7 +39,7 @@ model isn't in memory. Errors from the server (for example "model requires 18.8 
 | --- | --- | --- | --- |
 | LM Studio | `GET /api/v1/models` | `POST /api/v1/models/load` | `POST /api/v1/models/unload` (per instance) |
 | Ollama | `GET /api/tags` + `/api/ps` | `POST /api/generate` with `keep_alive: -1` | same with `keep_alive: 0` |
-| Other OpenAI-compatible | `GET /v1/models` | not possible | not possible |
+| Unsloth Studio, llama.cpp, vLLM, others | `GET /v1/models` | not possible | not possible |
 
 ### Context length ("Find what fits")
 
@@ -56,10 +56,11 @@ tokens (7 loads, 82 s) and gemma-4-12b-qat its full 262,144, with no change in s
 Watch out: when a request reaches LM Studio for a model that is not loaded, LM Studio loads it
 by itself with only 8,192 tokens. Load models from the Models screen first. Ollama sets the
 length per request on the server (`OLLAMA_CONTEXT_LENGTH`), which its OpenAI-compatible API
-cannot change, so Ollama rows show no context and no Find button.
+cannot change, so Ollama rows show only the context a loaded model has, and no Find button.
 
 `choiceFor(role)` includes `contextTokens`: the context the server reports for a loaded model
-(LM Studio, and Ollama through `/api/ps`), else `DEFAULT_CONTEXT_TOKENS` (4,096, Ollama's default
+(LM Studio; Ollama through `/api/ps`; Unsloth Studio, vLLM and llama.cpp in `/v1/models`, see
+`parse_openai_models` in model_server.rs), else `DEFAULT_CONTEXT_TOKENS` (4,096, Ollama's default
 on a machine with less than about 24 GB of GPU memory). Callers cut long files to it with
 `prompts/budget.ts`, because Ollama refuses a question that is too long. A length saved by "Find
 what fits" is not used until the model is loaded with it.
@@ -119,7 +120,7 @@ From `src/modules/model_settings` (index.ts):
 | `EMPTY_PULL`, `addPullEvent`, `pullFraction`, `pullLabel` | A download's progress, for a ProgressBar (pullProgress.ts, pure). |
 | `runRoleTest(role, call)`, `formatMillis(ms)` | The speed test (speedTest.ts). |
 | `chatOptionsFor(choice)` | A role's choices as request options (thinking → `reasoningEffort`). |
-| `parseSettings`, `suggestModel`, `formatSize`, `DEFAULT_SETTINGS`, `ROLE_DEFAULTS`, `ROLES`, `THINKING_LEVELS` | Pure helpers and constants. |
+| `SERVER_PRESETS`, `presetsToOffer(endpoints)`, `parseSettings`, `suggestModel`, `formatSize`, `DEFAULT_SETTINGS`, `ROLE_DEFAULTS`, `ROLES`, `THINKING_LEVELS` | Pure helpers and constants. |
 
 ## Files
 

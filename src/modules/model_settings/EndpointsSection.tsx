@@ -2,13 +2,13 @@
  * `model_settings` module: the "Model servers" part of the Models settings view.
  *
  * Lists each endpoint (a model server such as Ollama or LM Studio) with its status, and lets the
- * person add, edit, re-check or remove one. An online endpoint can show its models, each with
+ * person add (with common local servers filled in on a click), edit, re-check or remove one. An online endpoint can show its models, each with
  * Load / Unload and a progress line while it works. All changes go through the settings handle
  * (useModelSettings.ts), which saves them and talks to the servers.
  */
 import { useState } from "react";
 import type { ServerModel } from "./api";
-import { Endpoint, ROLES, formatSize, formatTokens, newEndpointId, offlineHint } from "./settings";
+import { Endpoint, ROLES, SERVER_PRESETS, formatSize, formatTokens, newEndpointId, offlineHint, presetsToOffer } from "./settings";
 import { EndpointStatus, ModelSettingsHandle, jobKey } from "./useModelSettings";
 import { ROLE_INFO, SetProgress, useClock } from "./viewParts";
 
@@ -45,6 +45,9 @@ export function EndpointsSection({ handle }: EndpointsSectionProps) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // The endpoint being edited, and its fields while editing.
   const [editing, setEditing] = useState<{ id: string; fields: EndpointDraft } | null>(null);
+
+  // Shown while the add row holds a server that always needs a key.
+  const keyHint = SERVER_PRESETS.find((preset) => preset.baseUrl === draft.baseUrl)?.keyHint;
 
   /** Saves the edited fields and checks the endpoint again at its (maybe new) address. */
   function saveEdit() {
@@ -108,6 +111,13 @@ export function EndpointsSection({ handle }: EndpointsSectionProps) {
       <FieldsRow dot="set-dot" fields={draft} onChange={(changes) => setDraft({ ...draft, ...changes })} placeholders>
         <button className="btn set-sm" onClick={addEndpoint}>Add</button>
       </FieldsRow>
+      {keyHint && !draft.apiKey && <p className="set-hint set-keyhint">{keyHint}</p>}
+      <div className="set-presets">
+        <span>Fill in for</span>
+        {presetsToOffer(settings.endpoints).map(({ name, baseUrl }) => (
+          <button key={name} className="btn ghost set-sm" onClick={() => setDraft({ name: `${name} · this Mac`, baseUrl, apiKey: "" })}>{name}</button>
+        ))}
+      </div>
     </section>
   );
 }
@@ -130,10 +140,11 @@ const JOB_LABEL = { loading: "Loading into memory", unloading: "Unloading", fitt
 
 /**
  * The context part of a model row: what it is loaded with, or what it will load with, out of
- * what it was trained for. "" when the server says nothing about context (Ollama).
+ * what it was trained for. "" when the server says nothing about context.
  */
 function contextLine(model: ServerModel, chosen: number | undefined): string {
-  if (model.maxContext === null) return "";
+  // Ollama and vLLM only say what a model runs with, not the longest it could take.
+  if (model.maxContext === null) return model.loadedContext === null ? "" : `context ${formatTokens(model.loadedContext)}`;
   const of = ` of ${formatTokens(model.maxContext)}`;
   if (model.loaded && model.loadedContext !== null) return `context ${formatTokens(model.loadedContext)}${of}`;
   return chosen ? `loads with ${formatTokens(chosen)} context${of}` : `loads with the server's default context${of}`;

@@ -1,6 +1,6 @@
 /** Tests for settings.ts. */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, ROLE_DEFAULTS, chatOptionsFor, formatSize, formatTokens, isOtherDevice, newEndpointId, offlineHint, parseSettings, suggestModel } from "./settings";
+import { DEFAULT_SETTINGS, ROLE_DEFAULTS, chatOptionsFor, formatSize, formatTokens, isOtherDevice, newEndpointId, offlineHint, parseSettings, presetsToOffer, suggestModel } from "./settings";
 
 describe("parseSettings", () => {
   it("uses the defaults when nothing is saved", () => {
@@ -80,6 +80,11 @@ describe("helpers", () => {
     expect(isOtherDevice("http://192.168.50.1:1234/v1")).toBe(true);
     expect(offlineHint("http://192.168.50.1:1234")).toContain("Local Network");
     expect(offlineHint("http://localhost:11434")).not.toContain("Local Network");
+  });
+
+  it("offers the servers not added yet, however their address was typed", () => {
+    const added = [{ id: "a", name: "", apiKey: "", baseUrl: "http://127.0.0.1:8888" }, { id: "b", name: "", apiKey: "", baseUrl: "http://localhost:11434/v1/" }];
+    expect(presetsToOffer(added).map((p) => p.name)).toEqual(["LM Studio", "llama.cpp", "vLLM"]);
   });
 
   it("formats model sizes", () => {

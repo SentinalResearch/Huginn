@@ -182,6 +182,29 @@ export function suggestModel(role: Role, models: string[]): string {
   return others[0] ?? coders[0] ?? "";
 }
 
+/** A kind of local server the person can add with one click, at its usual address on this Mac. */
+export interface ServerPreset {
+  name: string;
+  baseUrl: string;
+  /** Where to find its API key, when it always needs one; "" when it doesn't. */
+  keyHint: string;
+}
+
+/** The local servers offered under "Model servers". Ports are each server's default. */
+export const SERVER_PRESETS: ServerPreset[] = [
+  { name: "Unsloth", baseUrl: "http://localhost:8888/v1", keyHint: "Unsloth needs a key: in Unsloth Studio, open Settings › API, create one, and paste it here." },
+  { name: "LM Studio", baseUrl: "http://localhost:1234/v1", keyHint: "" },
+  { name: "Ollama", baseUrl: "http://localhost:11434/v1", keyHint: "" },
+  { name: "llama.cpp", baseUrl: "http://localhost:8080/v1", keyHint: "" },
+  { name: "vLLM", baseUrl: "http://localhost:8000/v1", keyHint: "" },
+];
+
+/** The presets whose address no endpoint has yet, so one server isn't offered twice. */
+export function presetsToOffer(existing: Endpoint[]): ServerPreset[] {
+  const taken = new Set(existing.map((e) => e.baseUrl.trim().replace("127.0.0.1", "localhost").replace(/\/(v1\/?)?$/, "")));
+  return SERVER_PRESETS.filter((preset) => !taken.has(preset.baseUrl.replace(/\/v1$/, "")));
+}
+
 /** Makes a new endpoint id that is not used yet, from the endpoint's name. */
 export function newEndpointId(name: string, existing: Endpoint[]): string {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "endpoint";
