@@ -3,6 +3,9 @@
  * See README.md in this folder.
  */
 export { ModelsView } from "./ModelsView";
+export { AskCloudButton, CloudNote } from "./CloudNote";
+export { isCloud } from "./cloud";
+export { useAskFirst } from "./useAskFirst";
 export { useModelSettings, jobKey } from "./useModelSettings";
 export type { EndpointStatus, ModelJob, ModelSettingsHandle, RoleCall } from "./useModelSettings";
 export { useStreamedAnswer } from "./useStreamedAnswer";

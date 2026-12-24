@@ -14,7 +14,9 @@ each role, and tests them. A Mentor chat panel (⌘K) answers questions about th
 ## Run it
 
 Needs Rust, Node.js and the Xcode command line tools. For the AI features, a local model server:
-Ollama (`http://localhost:11434`) or LM Studio with its server on (`http://<pc>:1234`).
+Ollama (`http://localhost:11434`), LM Studio with its server on (`http://<pc>:1234`), Unsloth
+Studio, llama.cpp or vLLM. Everything runs locally; if your computer can't run a good model, you
+can turn on OpenRouter's free models with your own key in Settings › Models.
 
 ```bash
 npm install

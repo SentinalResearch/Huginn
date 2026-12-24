@@ -34,7 +34,7 @@ and tracebacks too (the `run_records` module).
 - **Top edge**: drag to make the panel taller or shorter; double-click for the normal 208 px.
   The edge shows a thin accent line on hover and while dragging.
 - **"Mentor read this run: …  Ask →"**: after a failing run, one line (≤ 30 words) from the
-  Mentor model with thinking off. "Ask →" calls `onAskMentor`. No model, no line.
+  Mentor model with thinking off. "Ask →" calls `onAskMentor`. No model, or one in the cloud, no line.
 
 ## Public interface
 

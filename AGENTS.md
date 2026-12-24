@@ -8,8 +8,8 @@ This is the single source of truth. `CLAUDE.md` only points here, so edit this f
 **Huginn**: a learning-first local code editor for macOS. Instead of writing code for the person and leaving
 them blind to it, the editor teaches and speeds up their own writing and understanding of code.
 
-Python is the first supported language, macOS (Apple Silicon) the first platform. All models run
-locally. Keep it simple. Full design: "Learning-first code editor: product and architecture
+Python is the first supported language, macOS (Apple Silicon) the first platform. Models run
+locally (one opt-in exception, see section 4). Keep it simple. Full design: "Learning-first code editor: product and architecture
 design" (the "Build vs reuse" section is the source for the stack and modules below).
 
 Built so far: the editor shell (milestone 1) and the LLM layer: `model_settings` (servers,
@@ -94,7 +94,8 @@ short, say so and propose a change here first.
 | Terminal | xterm.js in the UI, portable-pty in Rust |
 | Git | git2 (libgit2 for Rust) |
 | Local storage | SQLite via rusqlite |
-| Model calls | OpenAI-compatible HTTP API via reqwest (Ollama, LM Studio, llama.cpp, vLLM) |
+| Model calls | OpenAI-compatible HTTP API via reqwest (Ollama, LM Studio, Unsloth, llama.cpp, vLLM; OpenRouter as an opt-in) |
+| Keeping the OpenRouter key | macOS Keychain via security-framework |
 | Python environments and tests | the person's own Python, venv or uv, and pytest |
 
 Model calls use only the OpenAI-compatible API. Do not add a vendor-specific SDK.
@@ -201,6 +202,13 @@ be understandable on its own.
 
 - All model calls go to local OpenAI-compatible endpoints the person configured. Never add a
   call to a cloud service or telemetry without the person's explicit approval.
+- **The one approved exception is OpenRouter**, off until the person turns it on with their own
+  key. Its rules are enforced in one file, `src-tauri/src/cloud.rs`, which every model request
+  passes: free models only, no providers that keep the data, never ghost text, key in the macOS
+  Keychain. Do not loosen them, and do not add another service without asking.
+- **Nothing goes to the cloud unasked.** Work the app starts by itself (an idea after a save, a
+  drafted message) uses `automaticChoiceFor(role)`, which is null for a cloud model, or shows an
+  `AskCloudButton` first. Wherever a person types to a cloud model, show `CloudNote`.
 - Never commit secrets, API keys, tokens, or personal data.
 
 ## 5. How agents work here

@@ -205,3 +205,16 @@ export function pullModel(baseUrl: string, model: string, onEvent: (event: PullE
   // The download shares model_stream's stop flags, so the same cancel command stops it.
   return { done, stop: () => void invoke("model_cancel", { requestId }) };
 }
+
+/**
+ * Checks an OpenRouter key and keeps it in the macOS Keychain (Rust: cloud.rs, `cloud_key_save`).
+ * Sends the key, and nothing else, to openrouter.ai. Rejects with a readable reason.
+ */
+export function saveCloudKey(key: string): Promise<void> {
+  return invoke<void>("cloud_key_save", { key });
+}
+
+/** Deletes the OpenRouter key from the Keychain (Rust: `cloud_key_delete`). Fine when there is none. */
+export function deleteCloudKey(): Promise<void> {
+  return invoke<void>("cloud_key_delete");
+}

@@ -22,6 +22,8 @@
 
 pub mod app_menu;
 pub mod checks;
+pub mod cloud;
+mod cloud_key;
 pub mod code_map;
 pub mod files;
 pub mod git;
@@ -98,6 +100,8 @@ pub fn run() {
             language_server::language_server_start,
             language_server::language_server_send,
             language_server::language_server_stop,
+            cloud::cloud_key_save,
+            cloud::cloud_key_delete,
             model_client::model_list,
             model_client::model_chat,
             model_client::model_complete_code,

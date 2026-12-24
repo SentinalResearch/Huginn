@@ -14,6 +14,8 @@ answers are about your actual code. It is told to guide rather than write the so
 
 ## How it behaves
 
+- With a cloud Mentor (OpenRouter), the composer says so, and no "Another way" ideas are looked for
+  after a save: nothing is sent unless you ask.
 - **Feed** (`.mb`), in time order:
   - **Test runs** (`.ev`): "pytest · 4 passed, 1 failed" when a run finishes, with "just now",
     "2 min"… The newest failing run offers **Get a hint →**.

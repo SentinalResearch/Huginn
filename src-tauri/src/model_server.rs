@@ -11,6 +11,7 @@
 //! Any other server (Unsloth Studio, llama.cpp, vLLM) is "openai": it can be used but not managed.
 //! Full module docs: src/modules/model_settings/README.md.
 
+use crate::cloud;
 use crate::model_client::{endpoint_url, send, server_root, LIST_TIMEOUT};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -64,6 +65,12 @@ pub struct ServerModel {
 pub async fn model_server_info(base_url: String, api_key: Option<String>) -> Result<ServerInfo, String> {
     let root = server_root(&base_url);
     let client = reqwest::Client::new();
+
+    // OpenRouter is known by its address; the questions below would only be refused.
+    if cloud::is_cloud(&base_url) {
+        let body = send(client.get(endpoint_url(&base_url, "models")), None, PLAIN_LIST_TIMEOUT).await?;
+        return Ok(ServerInfo { kind: "openai", models: cloud::parse_free_models(&body)? });
+    }
 
     // LM Studio first: its native API is the most specific and says the most.
     if let Ok(body) = send(client.get(format!("{root}/api/v1/models")), api_key.clone(), LIST_TIMEOUT).await {

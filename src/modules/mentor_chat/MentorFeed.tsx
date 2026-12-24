@@ -160,6 +160,7 @@ export function MentorFeed(props: MentorSheetProps) {
         busy={busy}
         streaming={chat.streaming}
         ready={!!models.choiceFor("mentor")}
+        call={models.choiceFor("mentor")}
         files={projectFiles}
       />
     </>

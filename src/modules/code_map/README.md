@@ -45,7 +45,7 @@ From `src/modules/code_map` (index.ts):
 | Name | What it does |
 | --- | --- |
 | `useCodeMap(root, active)` | Hook: `{ map, loading, note }`, read again each time `active` turns true. |
-| `useLineNotes(ask, fn, failures, enabled)` | Hook: the Mentor's notes for `fn` (`NotesState`) and `retry()`. `ask` sends messages to the model. |
+| `useLineNotes(ask, fn, failures, enabled, askFirst)` | Hook: the Mentor's notes for `fn` (`NotesState`) and `retry()`. `ask` sends messages to the model. With `askFirst` (a cloud model) nothing is sent until `retry()` is called from a button. |
 | `columnsOf`, `edgesOf`, `relatedTo`, `dataId`, `orderFiles` | The diagram: columns left to right (callers first, tests last) and its lines. |
 | `callersOf`, `calleesOf`, `testsOf`, `firstPick` | Facts about one function, and which one to show first (one with a failing test). |
 | `statusOf`, `testDot`, `resultOf`, `failingTestIds`, `failuresIn`, `placeOf` | Test results on the map: dots, "1 of 3 fails", and the lines where a test broke. |

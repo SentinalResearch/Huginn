@@ -23,7 +23,7 @@ export function useRunReading(run: TestRun | null, models: ModelSettingsHandle |
   useEffect(() => {
     setReading(null);
     if (!run || failedAt === null || !models) return;
-    const call = models.choiceFor("mentor");
+    const call = models.automaticChoiceFor("mentor"); // Local models only: nobody asked for this.
     if (!call) return;
     let current = true; // False once a newer run replaced this one.
     const options = chatOptionsFor({ ...call.choice, thinking: "off", maxTokens: READING_MAX_TOKENS });

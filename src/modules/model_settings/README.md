@@ -5,8 +5,8 @@ does which job, how each one answers, and how to call them.
 
 ## Why it exists
 
-All AI features run on the person's own machines (design decision: all models local). This
-module is the one place that knows which servers exist and how to talk to them. Ghost text, the
+All AI features run on the person's own machines (design decision: local by default; OpenRouter
+is the one opt-in, see "Cloud models"). This module is the one place that knows which servers exist and how to talk to them. Ghost text, the
 Mentor chat and the Planner all go through it.
 
 ## Roles and their options
@@ -83,6 +83,36 @@ under "Loading and unloading" above (Ollama's `/api/tags`, `/api/ps`, `/api/gene
 calls. It goes to the person's own Ollama, which downloads from its model library; Huginn
 itself still talks only to the local server.
 
+## Cloud models (OpenRouter, off by default)
+
+For people whose computer can't run a good model. Settings › Models › **Cloud models** takes the
+person's own OpenRouter key; `cloud_key_save` checks it and keeps it in the macOS Keychain, never
+in `model-settings.json`. That adds one endpoint; no role is switched to it. **Turn off** deletes
+the key and the endpoint, and roles that used it get a local model again.
+
+Every model request passes `cloud::apply_rules` (from `model_client::send_with_key`), so these
+hold whatever the UI does:
+
+| Rule | Why |
+| --- | --- |
+| https only to openrouter.ai; other https addresses are refused | One place to reason about what leaves the Mac |
+| Only the model list and chat answers | Ghost text would send code at nearly every pause |
+| Only models ending in `:free` | A key with credits is never charged |
+| `provider.data_collection` is always `"deny"` | Skips providers that may store and train on the code |
+| The key comes from the Keychain, whatever the UI passes | The settings file is plain text |
+
+A local server that needs https (a tunnel, for example) is refused by the same rule, as before.
+
+**Nothing is sent unasked.** With a cloud Mentor, `automaticChoiceFor` returns null, so there are
+no ideas after a save, no notes on failed runs and no drafted commit messages. The project brief,
+the wrap-up and the Map's line notes show a button that says what it sends (`useAskFirst`,
+`AskCloudButton`); a failed answer needs a new press. Where people type, `CloudNote` says the
+message leaves the Mac.
+
+OpenRouter's refusals (wrong key, free limit reached, no provider that keeps nothing) are turned
+into a next step by `cloud::explain_refusal` and are not retried, because each try can count
+toward the daily limit (about 50 questions without credits).
+
 ## Speed test
 
 `runRoleTest(role, call)` (speedTest.ts) makes one short call with a role's own options:
@@ -112,6 +142,8 @@ From `src/modules/model_settings` (index.ts):
 | --- | --- |
 | `useModelSettings()` | Hook, used once in App.tsx. Returns `settings`, `statuses`, `jobs`, `update`, `updateRole`, `recheck`, `setLoaded(endpoint, model, load)`, `choiceFor(role)` (endpoint, model, choice, request options, `contextTokens`), `isLoaded(role)`. |
 | `ModelsView` | The Models part of the Settings page (⌘,): ghost-text help level (Line / Hint / Off), model servers, roles, and a try box. Props: `handle` (from the hook), `onDone`. Uses the page layout classes from `src/shell/settings.css`. |
+| `automaticChoiceFor(role)` (on the handle) | `choiceFor` for work nobody asked for: null for a cloud model. |
+| `isCloud(endpoint)`, `useAskFirst(call, key)`, `CloudNote`, `AskCloudButton` | Know, ask about and label questions that leave this Mac. |
 | `useStreamedAnswer()` | Hook for one streaming answer: `state`, `now`, `start(endpoint, model, messages, options)`, `stop()`, `lastError()`. |
 | `describeProgress`, `progressOf`, `isActive`, `tokensSoFar` | Read a stream's state for display. |
 | `streamChat`, `chat`, `completeCode` | Calls: streamed chat, whole chat, fill-in-the-middle code. |
@@ -125,18 +157,21 @@ From `src/modules/model_settings` (index.ts):
 ## Files
 
 - `settings.ts`: the settings, role defaults, thinking options. Start here.
+- `cloud.ts`: recognising OpenRouter, turning it on and off in the settings (pure). `useAskFirst.ts` and `CloudNote.tsx`: the button and label.
 - `streamProgress.ts`: the life of a streaming answer, as pure functions.
 - `pullProgress.ts`: the progress of a model download, as pure functions.
 - `speedTest.ts`: the speed test.
 - `useModelSettings.ts`, `useStreamedAnswer.ts`: React hooks.
 - `api.ts`: every Tauri call in the module.
-- `ModelsView.tsx`: the Settings view, with the help level. Its parts: `EndpointsSection.tsx` (servers, models, load and unload), `RolesSection.tsx` (a model and options per role, speed test), `TrySection.tsx` (any prompt, streamed), `viewParts.tsx` (shared labels, segmented control, progress line). Styles: `models-view.css`.
+- `ModelsView.tsx`: the Settings view, with the help level. Its parts: `EndpointsSection.tsx` (servers, models, load and unload), `CloudSection.tsx` (OpenRouter on and off), `RolesSection.tsx` (a model and options per role, speed test), `TrySection.tsx` (any prompt, streamed), `viewParts.tsx` (shared labels, segmented control, progress line). Styles: `models-view.css`.
 
 ## The Rust half
 
 | File | Job |
 | --- | --- |
-| `src-tauri/src/model_client.rs` | `model_list`, `model_chat`, `model_complete_code`, shared HTTP helpers. Plain http only (no TLS): models live on this Mac or the local network. |
+| `src-tauri/src/model_client.rs` | `model_list`, `model_chat`, `model_complete_code`, shared HTTP helpers. |
+| `src-tauri/src/cloud.rs` | The rules every cloud request must pass, `cloud_key_save`, `cloud_key_delete`. |
+| `src-tauri/src/cloud_key.rs` | The key in the macOS Keychain. |
 | `src-tauri/src/model_stream.rs` | `model_chat_stream`, `model_cancel`. |
 | `src-tauri/src/model_server.rs` | `model_server_info`, `model_load`, `model_unload`. |
 | `src-tauri/src/model_pull.rs` | `model_pull`: downloads a model into Ollama with streamed progress. |
@@ -154,6 +189,7 @@ From `src/modules/model_settings` (index.ts):
 | `model_load` / `model_unload` | `{ baseUrl, apiKey, kind, model }` (+ `contextLength` or null for load) | nothing |
 | `model_pull` | `{ requestId, baseUrl, model }` | `{ finish: "success" \| "cancelled" }`, after `model-pull` events |
 | `model_fit_context` | `{ baseUrl, apiKey, model }` | `{ tokens, maxTokens, tries: [{ tokens, fits }] }` |
+| `cloud_key_save` / `cloud_key_delete` | `{ key }` / nothing | nothing |
 | `model_settings_load` / `model_settings_save` | nothing / `{ json }` | settings text / nothing |
 
 `options` is `{ maxTokens, temperature, reasoningEffort, jsonSchema? }`. `jsonSchema`

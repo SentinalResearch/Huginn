@@ -34,7 +34,7 @@ From `src/modules/git` (index.ts):
   diff below the list (`.udiff.small`, `.a` / `.d` / `.h` lines; git's own header lines hidden).
 - The message box is filled with the Mentor's draft (thinking off; a short imperative subject
   and one body line), with the `.csug` note. If the person types first, the draft does not
-  overwrite it. With no Mentor model, the box stays empty for them to write.
+  overwrite it. With no Mentor model, or one in the cloud, the box stays empty for them to write.
 - `.cwarn` appears when `checks.tests` has failures.
 - "Commit N files" is disabled until a file is ticked and the message is not empty. Esc, the
   scrim, × and Cancel close the page. After a commit: `onCommitted()`, then it closes.
