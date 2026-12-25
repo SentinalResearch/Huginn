@@ -92,6 +92,7 @@ short, say so and propose a change here first.
 | Python language features | basedpyright (LSP over stdio), connected to Monaco by our small `language_server` module. Not bundled (it is a Node program): the Setup check installs it on a click with `pip install basedpyright` in the project's `.venv` (the PyPI package carries its own Node), or `uv tool install basedpyright`, or into Huginn's own tools environment. monaco-languageclient was planned, but its current version replaces `monaco-editor` with ~35 `@codingame/monaco-vscode-*` packages; see src/modules/language_server/README.md. |
 | Formatting and linting | Ruff, bundled inside the app as a Tauri sidecar (`bundle.externalBin`; the pinned release, fetched by `npm run fetch-ruff`). The project's own Ruff still wins. |
 | Terminal | xterm.js in the UI, portable-pty in Rust |
+| Stepping through code | debugpy, driven by our small `debugger` module over the Debug Adapter Protocol. Not bundled (it is built per Python version): installed on a click into Huginn's own folder. |
 | Git | git2 (libgit2 for Rust) |
 | Local storage | SQLite via rusqlite |
 | Model calls | OpenAI-compatible HTTP API via reqwest (Ollama, LM Studio, Unsloth, llama.cpp, vLLM; OpenRouter as an opt-in) |
@@ -124,6 +125,7 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | `checks` (built) | Runs pytest and Ruff for the Tests and Problems tabs. |
 | `code_map` (built) | The Map page's picture of the code: functions per file, calls, data files and tests, read with Python's `ast` (never run); line notes from the Mentor, cached. |
 | `language_server` (built) | Runs basedpyright for the open project and connects it to Monaco: hover, completions, signature help, go to definition, rename, go to symbol, type errors. |
+| `debugger` (stages 1 and 2 built) | Step through a file line by line, or run to a dot beside a line, and see what every variable holds; says in plain words what each step does; pauses where the program fails. Later stages: `docs/plans/debugger.md`. |
 | `keyboard` (built) | Every keyboard shortcut in one list on the Settings page; the Code screen's own shortcuts can be changed there. |
 | `setup_check` (built) | The Setup check screen: Python, environment, pytest, Ruff, basedpyright, model server and models, each with one Fix; Get models downloads models through Ollama. |
 | `sessions` (built) | Remembers chats, open tabs and work time per project (SQLite in the app's data folder, never in the project). |

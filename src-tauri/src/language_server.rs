@@ -11,16 +11,15 @@
 //! Ruff (the project's `.venv`, the project's Python, then the search path, which ends with
 //! Huginn's own tools environment, ~/Library/Application Support/Huginn/tools/bin, where the
 //! Setup check installs it when there is no uv and no project environment), runs it with
-//! `--stdio` in the project folder, and starts a thread that reads its messages (framing.rs) and
+//! `--stdio` in the project folder, and starts a thread that reads its messages (message_framing.rs) and
 //! emits each one to the UI as a `language-server-message` event. `language_server_send` writes
 //! one message to it. Only one server runs at a time, for the open project. Nothing here
 //! installs anything or touches the network; a missing server is reported with how to install it.
 //!
 //! Full module docs (both halves): src/modules/language_server/README.md.
 
-mod framing;
-
 use crate::checks::{find_project_tool, find_python};
+use crate::message_framing as framing;
 use serde::Serialize;
 use std::io::{BufReader, Write};
 use std::path::{Path, PathBuf};

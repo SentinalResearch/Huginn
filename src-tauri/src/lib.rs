@@ -25,9 +25,11 @@ pub mod checks;
 pub mod cloud;
 mod cloud_key;
 pub mod code_map;
+pub mod debugger;
 pub mod files;
 pub mod git;
 pub mod language_server;
+mod message_framing;
 pub mod model_client;
 pub mod model_context;
 pub mod model_pull;
@@ -62,6 +64,7 @@ pub fn run() {
         .manage(files::watch::FolderWatch::default())
         // Shared state: the running Python language server (language_server.rs).
         .manage(language_server::LanguageServers::default())
+        .manage(debugger::Debuggers::default())
         // Shared state: a stop flag for each model answer that is streaming now.
         .manage(model_stream::StreamCancels::default())
         // Shared state: the session database (chats, tabs, work time), opened on first use.
@@ -98,6 +101,11 @@ pub fn run() {
             checks::checks_problems,
             checks::format::checks_format,
             code_map::code_map_build,
+            debugger::debugger_prepare,
+            debugger::debugger_explain,
+            debugger::debugger_connect,
+            debugger::debugger_send,
+            debugger::debugger_close,
             language_server::language_server_start,
             language_server::language_server_send,
             language_server::language_server_stop,

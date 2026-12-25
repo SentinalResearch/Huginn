@@ -1,0 +1,154 @@
+/*
+ * `debugger` module: the step bar and the Values panel. Paper, thin rules and the brand's yellow
+ * for what just changed; the panel's frame is the Files panel's (`.sheet.ftree`).
+ */
+.stepbar {
+  container: stepbar / inline-size;
+  flex: none;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--accent-soft);
+}
+.sb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+.sb-row .sp {
+  flex: 1;
+}
+.sb-say {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink);
+}
+.sb-place {
+  margin-right: 8px;
+  font: 400 11px/16px var(--mono);
+  color: var(--mute);
+}
+/* What just happened and what comes next. Two lines high, so the code below does not jump. */
+.sb-story {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink);
+}
+.sb-story > div {
+  display: flex;
+  gap: 8px;
+}
+.sb-story dt {
+  flex: none;
+  width: 64px;
+  font: 400 11px/20px var(--mono);
+  color: var(--mute);
+}
+.sb-story dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stepbar code {
+  padding: 0 2px;
+  background: none;
+  font: 500 12px/20px var(--mono);
+  color: var(--accent-fg);
+}
+/* An error is worth the room: its explanation may wrap. So may any words in a narrow window. */
+.sb-story.bad dd {
+  white-space: normal;
+}
+@container stepbar (max-width: 640px) {
+  .sb-story dd {
+    white-space: normal;
+  }
+}
+.sb-story.bad > div:first-child dd,
+.sb-say.bad {
+  color: var(--err);
+}
+.stepbar .btn {
+  flex: none;
+  white-space: nowrap;
+  background: var(--surface);
+}
+.stepbar .btn.pri {
+  background: var(--ink);
+}
+.stepbar .btn.ghost {
+  background: none;
+}
+
+.values .vlist {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 16px;
+}
+.values .fth b {
+  padding: 0 8px;
+}
+.values .over {
+  margin: 0;
+  padding: 12px 12px 4px;
+}
+.values ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vrow {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  width: 100%;
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: 400 12px/18px var(--mono);
+  color: var(--ink);
+}
+button.vrow:hover {
+  background: var(--hover);
+}
+.vrow .car {
+  flex: none;
+  align-self: center;
+  width: 12px;
+  height: 12px;
+}
+.vrow .vname {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--accent-fg);
+}
+.values .vrow code {
+  background: none;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+}
+.values .vrow code.changed {
+  background: var(--mark);
+}
+.values .vnone {
+  margin: 0;
+  padding: 2px 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mute);
+}

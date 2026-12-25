@@ -43,6 +43,8 @@ only name an action, never a command, and nothing goes into the Mac's system Pyt
 - Without pip (a `uv venv`): `uv pip install --python <env python> <package>` when uv is there,
   else `<env python> -m ensurepip` first.
 - basedpyright with no project environment: `uv tool install basedpyright`, or without uv
+  `installDebugpy`: `pip install --target ~/Library/Application Support/Huginn/debugpy/<version>
+  debugpy`, for the debugger module, which offers it when it is first needed.
   `installBasedpyrightTools`: `<newest python3> -m venv ~/Library/Application Support/Huginn/tools`
   and pip in it. The language server looks there too.
 

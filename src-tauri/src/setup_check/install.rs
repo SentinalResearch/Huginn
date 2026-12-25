@@ -21,6 +21,8 @@
 //!   `InstallBasedpyrightTools` makes Huginn's own tools environment
 //!   (~/Library/Application Support/Huginn/tools) with `<newest python3> -m venv` and installs
 //!   basedpyright there. The checks module and the language server look there too.
+//! - debugpy (stepping through code): into Huginn's own folder, one per Python version, with the
+//!   project's pip or uv and `--target`. Never into the project (see debugger.rs).
 //! - The environment itself: `<python3> -m venv .venv` in the project folder.
 //! - No Python at all, as the person chooses: `brew install python` or `uv python install` when
 //!   that tool is here, or `xcode-select --install`, which opens Apple's own installer for the
@@ -30,6 +32,7 @@
 
 use super::machine::Machine;
 use crate::checks::{find_python, run_with_limit, run_with_lines, LineListener, Python};
+use crate::debugger::debugpy_folder;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -59,6 +62,8 @@ pub enum FixAction {
     InstallBasedpyright,
     /// Into Huginn's own tools environment, made first with `python3 -m venv` if needed.
     InstallBasedpyrightTools,
+    /// debugpy, for stepping through code: into Huginn's own folder for this Python version.
+    InstallDebugpy,
     /// `xcode-select --install`: Apple's Command Line Tools, which bring Python 3.
     InstallCommandLineTools,
     /// `brew install python`, when Homebrew is here.
@@ -122,6 +127,7 @@ pub fn plan_for(action: FixAction, root: Option<&Path>, machine: &Machine) -> Re
         FixAction::BrewInstallPython => outside_plan(machine.brew.as_deref(), &["install", "python"], "Homebrew is not installed."),
         FixAction::UvInstallPython => outside_plan(machine.uv.as_deref(), &["python", "install"], "uv is not installed."),
         FixAction::InstallBasedpyrightTools => tools_environment_plan(machine),
+        FixAction::InstallDebugpy => debugpy_plan(root.ok_or("Open a project first.")?, machine),
         FixAction::MakeVenv => {
             let root = root.ok_or("Open or create a project first: the environment goes in its folder.")?;
             let python = machine.pythons.first().ok_or("No Python 3 was found on this Mac, so there is nothing to make the environment with.")?;
@@ -181,6 +187,18 @@ fn tools_environment_plan(machine: &Machine) -> Result<Plan, String> {
     }
     steps.push(outside_step(&tools_python, &["-m", "pip", "install", "basedpyright"], folder));
     Ok(Plan { steps })
+}
+
+/// debugpy into Huginn's own folder (`--target`), so the person's environment stays as it is and
+/// a Python that takes no packages (Homebrew's, a `uv venv`) can be stepped through too.
+fn debugpy_plan(root: &Path, machine: &Machine) -> Result<Plan, String> {
+    let python = find_python(root).path;
+    let target = debugpy_folder(&python, root)?.to_string_lossy().into_owned();
+    if has_pip(&python, root) {
+        return Ok(single(&python, &["-m", "pip", "install", "--upgrade", "--target", &target, "debugpy"], root));
+    }
+    let uv = machine.uv.as_deref().ok_or("This project's Python has no pip, and uv is not installed, so debugpy can't be installed.")?;
+    Ok(single(uv, &["pip", "install", "--python", &python.to_string_lossy(), "--target", &target, "debugpy"], root))
 }
 
 /// Runs a plan's commands in order and reports what happened. Stops at the first that fails.
@@ -412,5 +430,17 @@ mod tests {
         let action: FixAction = serde_json::from_str("\"installCommandLineTools\"").unwrap();
         assert_eq!(action, FixAction::InstallCommandLineTools);
         assert!(serde_json::from_str::<FixAction>("\"rm -rf\"").is_err());
+    }
+
+    #[test]
+    fn debugpy_goes_into_huginns_folder_never_the_project() {
+        let dir = project_with_venv();
+        // A stand-in Python that says it is 3.12 and has pip.
+        let python = dir.path().join(".venv/bin/python");
+        fs::write(&python, "#!/bin/sh\necho 3.12\n").unwrap();
+        fs::set_permissions(&python, fs::Permissions::from_mode(0o755)).unwrap();
+        let shown = plan_for(FixAction::InstallDebugpy, Some(dir.path()), &machine(&[], None)).unwrap().shown();
+        assert!(shown.starts_with(".venv/bin/python -m pip install --upgrade --target "), "{shown}");
+        assert!(shown.ends_with("Huginn/debugpy/3.12\" debugpy"), "{shown}");
     }
 }

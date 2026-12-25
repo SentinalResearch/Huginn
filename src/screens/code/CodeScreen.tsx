@@ -37,6 +37,7 @@ import { recentOutput } from "../../modules/run_records";
 import { usePythonSmarts } from "../../modules/language_server";
 import { useRuffMarkers } from "../../modules/checks";
 import { CodeAction, formatCombo } from "../../modules/keyboard";
+import { ValuesPanel, useDebugger, useStops } from "../../modules/debugger";
 import { useFormatting } from "./useFormatting";
 import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import type { CodeContext } from "../../modules/prompts";
@@ -181,16 +182,39 @@ function ProjectCode(props: ProjectCodeProps) {
     askMentor: askMentorAbout,
   });
 
-  /** Saves the file in front when it has changes, then runs it in the terminal. */
+  /** Types a command into the shell and shows it, even if Tests was the tab in front. */
+  const runInTerminal = (text: string) => {
+    showShell();
+    setCommand({ id: Date.now(), text });
+  };
+  /** Saves the file in front when it has changes. False when that failed: then nothing should run. */
+  const saveBeforeRunning = async (file: NonNullable<typeof current>) => {
+    const text = modelText(file.path) ?? file.text;
+    if (text === file.savedText) return true;
+    if (!(await files.saveFile(file.path, text))) return false;
+    afterSave();
+    return true;
+  };
+  /** Saves the file in front, then runs it in the terminal. */
   const runFile = async () => {
-    if (!current || !runText) return;
-    const text = modelText(current.path) ?? current.text;
-    if (text !== current.savedText) {
-      if (!(await files.saveFile(current.path, text))) return;
-      afterSave();
-    }
-    showShell(); // The output appears in the shell, even if Tests was the tab in front.
-    setCommand({ id: Date.now(), text: runText });
+    if (current && runText && (await saveBeforeRunning(current))) runInTerminal(runText);
+  };
+  const stops = useStops(root);
+  const stepper = useDebugger({ root, stops: stops.stops, runInTerminal, showFile: (path) => void files.openFile(path) });
+  const stepping = stepper.phase.name !== "off" && stepper.phase.name !== "needs-debugpy" && stepper.phase.name !== "problem";
+  // Values take the Files panel's place while stepping; it opens for them, and closes again after.
+  const filesWereOpen = useRef<boolean | null>(null); // null until something was stepped through.
+  useEffect(() => {
+    if (stepping) {
+      filesWereOpen.current = panels.files;
+      set("files", true);
+    } else if (filesWereOpen.current !== null) set("files", filesWereOpen.current);
+    // Only when stepping starts or ends: in between, the person may close the panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepping]);
+  /** Saves the file in front, then steps through it. */
+  const stepThrough = async () => {
+    if (current && runText && (await saveBeforeRunning(current))) stepper.start(current.path);
   };
   const runTests = () => void checks.runTests();
 
@@ -247,6 +271,7 @@ function ProjectCode(props: ProjectCodeProps) {
     openQuickOpen: () => setQuickOpen(true),
     findInFiles: () => setFindOpen(true),
     runFile: () => void runFile(),
+    stepThrough: () => void stepThrough(),
     runTests,
     save: () => void save(),
     closeSheets,
@@ -265,6 +290,8 @@ function ProjectCode(props: ProjectCodeProps) {
     { label: "Models and settings", keys: "⌘,", run: () => props.navigate("settings") },
     { label: "Keyboard shortcuts", keys: "", run: () => props.navigate("settings") },
     { label: "Run file", keys: keysOf("runFile"), run: () => void runFile() },
+    { label: "Step through file, line by line", keys: keysOf("stepThrough"), run: () => void stepThrough() },
+    { label: "Remove all dots (stop here)", keys: "", run: stops.clear },
     { label: "Split editor right", keys: "⌘\\", run: () => files.splitGroup("right") },
     { label: "Split editor down", keys: "", run: () => files.splitGroup("bottom") },
     { label: "Go back", keys: "⌃-", run: navigation.goBack },
@@ -310,10 +337,13 @@ function ProjectCode(props: ProjectCodeProps) {
         note={note}
         onOpenMentor={askMentor}
         navigation={navigation}
+        debugger={stepper}
+        stops={stops}
+        onAskAbout={askMentorAbout}
         editorSettings={props.editorSettings}
       />
       <FilesPanel
-        open={active && panels.files}
+        open={active && panels.files && !stepping}
         root={root}
         plan={plan}
         activePath={files.tabs.activePath}
@@ -325,6 +355,7 @@ function ProjectCode(props: ProjectCodeProps) {
         actions={treeActions}
         newFileSignal={newFileSignal}
       />
+      <ValuesPanel open={active && panels.files && stepping} debugger={stepper} />
       <TerminalSheet
         cwd={root}
         startCommand={status.python.activate}
@@ -415,6 +446,7 @@ function ProjectCode(props: ProjectCodeProps) {
         active={active}
         runName={runText && current ? baseName(current.path) : null}
         onRun={() => void runFile()}
+        onStep={() => void stepThrough()}
         tests={checks.tests}
         testsRunning={checks.running}
         onShowTests={showTests}

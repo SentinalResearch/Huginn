@@ -14,9 +14,10 @@ export type ItemState = "ok" | "warn" | "fail";
  * The Fix actions Rust allows. The UI cannot ask for any other command.
  * - "installBasedpyrightTools": into Huginn's own tools environment
  *   (~/Library/Application Support/Huginn/tools), when there is no uv and no project environment.
+ * - "installDebugpy": for stepping through code (debugger module), into Huginn's own folder.
  * - "installCommandLineTools": `xcode-select --install`, Apple's installer, which brings Python 3.
  */
-export type FixAction = "makeVenv" | "installPytest" | "installRuff" | "installBasedpyright" | "installBasedpyrightTools" | "installCommandLineTools" | "brewInstallPython" | "uvInstallPython";
+export type FixAction = "makeVenv" | "installPytest" | "installRuff" | "installBasedpyright" | "installBasedpyrightTools" | "installDebugpy" | "installCommandLineTools" | "brewInstallPython" | "uvInstallPython";
 
 /** One row, as Rust's `status::Item` sends it. */
 export interface Item {

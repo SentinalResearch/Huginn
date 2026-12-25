@@ -27,6 +27,34 @@
 
 /* A line the mentor pointed to: the yellow highlight fading to the right, as `.flag`,
    held for a moment and then faded out (2.4 s in all, FLASH_MS in CodeEditor.tsx). */
+/* The line a stepped-through program is about to run. */
+.monaco-editor .ed-paused {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+/* "Stop here": a dot left of the line number, a faint one under the pointer to show it can be set. */
+.monaco-editor.ed-dots .margin .line-numbers {
+  cursor: pointer;
+}
+.monaco-editor.ed-dots .margin .line-numbers:hover {
+  background: radial-gradient(circle 4px at 10px 50%, var(--line2) 90%, transparent);
+}
+.monaco-editor .margin .line-numbers.ed-stop,
+.monaco-editor.ed-dots .margin .line-numbers.ed-stop:hover {
+  background: radial-gradient(circle 4.5px at 10px 50%, var(--accent-fg) 90%, transparent);
+}
+/* "count = 1" after the line that just ran. */
+.monaco-editor .ed-note {
+  margin-left: 24px;
+  background: var(--mark);
+  color: var(--ink);
+  font-size: 0.86em;
+}
+.monaco-editor .line-numbers.ed-paused-number {
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+
 .monaco-editor .ed-flash {
   background: linear-gradient(90deg, var(--mark), transparent 60%);
   animation: ed-flash 2.4s var(--ease) both;

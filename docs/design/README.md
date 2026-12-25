@@ -84,6 +84,6 @@ Our own set (`ui_kit/iconArt.tsx`), drawn like the rest of the page: straight th
 corners, and full circles taken from the mark. One line weight (1.25 px) and square ends, set in
 `03-controls.css`.
 
-- Icons are in the colour of the text around them. Blue is kept for three things: the Mentor's
-  disc, the part of a panel button whose panel is open, and Python files.
+- Icons are in the colour of the text around them. Blue is kept for a few things: the Mentor's
+  disc, the part of a panel button whose panel is open, Python files, and "stop here" dots.
 - File types use the same lines, not each language's logo.

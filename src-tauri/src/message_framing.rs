@@ -1,6 +1,7 @@
-//! `language_server` module, Rust half: the Language Server Protocol's message framing.
+//! `message_framing`: cuts a stream of bytes into JSON messages, the way both the Language Server
+//! Protocol (basedpyright) and the Debug Adapter Protocol (debugpy) send them.
 //!
-//! A language server talks JSON over its standard input and output. Each message is a small
+//! They talk JSON over a pipe or a connection. Each message is a small
 //! header block, a blank line, then exactly that many bytes of JSON:
 //!
 //! ```text
@@ -11,7 +12,7 @@
 //!
 //! This file only cuts the byte stream into messages and wraps messages for sending; it never
 //! looks inside the JSON (the UI does that). Pure apart from the reader it is given, so the
-//! tests feed it bytes directly. Used by language_server.rs.
+//! tests feed it bytes directly. Used by language_server.rs and debugger.rs.
 
 use std::io::BufRead;
 
@@ -22,7 +23,7 @@ const LENGTH_HEADER: &str = "content-length:";
 /// more would otherwise make us try to allocate it.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
 
-/// Wraps one JSON message in its header, ready to write to the server's standard input.
+/// Wraps one JSON message in its header, ready to send.
 pub fn frame(json: &str) -> Vec<u8> {
     let mut bytes = format!("Content-Length: {}\r\n\r\n", json.len()).into_bytes();
     bytes.extend_from_slice(json.as_bytes());
@@ -31,7 +32,7 @@ pub fn frame(json: &str) -> Vec<u8> {
 
 /// Reads the next whole message from `reader` and returns its JSON text.
 ///
-/// Returns `Ok(None)` when the stream ends cleanly (the server exited). Other header lines
+/// Returns `Ok(None)` when the stream ends cleanly (the other side ended). Other header lines
 /// (`Content-Type`) are skipped, as the protocol allows.
 /// Errors: a header without a length, a length over `MAX_MESSAGE_BYTES`, a stream that ends in
 /// the middle of a message, or JSON that is not UTF-8.

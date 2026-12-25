@@ -28,6 +28,8 @@ export const ICON_ART = {
   chevronRight: <path d="M6.5 4.5L10 8l-3.5 3.5" />,
   // Working on code.
   run: <path className="solid" d="M4.5 3v10L13 8z" />,
+  /** Step through: lines of code, and the arrow going down them. */
+  step: <path d="M2 3h12M2 8h5M2 13h5M11 7v7M8.5 11.5L11 14l2.5-2.5" />,
   flask: <path d="M4.5 2h7M6 2v5l-3.5 7h11L10 7V2M4.5 10h7" />,
   branch: <><circle cx="4.5" cy="4" r="1.75" /><circle cx="4.5" cy="12" r="1.75" /><circle cx="11.5" cy="4" r="1.75" /><path d="M4.5 5.75v4.5M11.5 5.75V8h-7" /></>,
   split: <path d="M2 3h12v10H2zM8 3v10" />,
