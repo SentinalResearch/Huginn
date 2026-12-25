@@ -14,10 +14,10 @@ open-source fork of Pyright) already knows Python; this module connects it to Mo
 
 ```
 Monaco ── monacoProviders.ts / monacoSync.ts ── session.ts ── rpc.ts ── api.ts ══ Tauri ══ language_server.rs ── basedpyright-langserver --stdio
-         (editor features)                    (lifecycle)  (JSON-RPC) (commands)          (process + framing.rs)
+         (editor features)                    (lifecycle)  (JSON-RPC) (commands)          (process + message_framing.rs)
 ```
 
-- **Rust** (`src-tauri/src/language_server.rs`, `language_server/framing.rs`): finds
+- **Rust** (`src-tauri/src/language_server.rs`, `message_framing.rs`): finds
   `basedpyright-langserver` like the checks module finds Ruff (the project's `.venv/bin`, the
   project's Python's folder, then PATH and `~/.local/bin`), runs it with `--stdio` in the
   project folder, and moves whole messages: `Content-Length` framing is cut on a reader thread

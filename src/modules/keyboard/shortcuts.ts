@@ -16,7 +16,7 @@
 import { KeyCombo, combo, formatCombo, sameCombo } from "./keys";
 
 /** The Code screen actions that have a shortcut (see useCodeKeys.ts). */
-export type CodeAction = "toggleFiles" | "toggleTerminal" | "toggleMentor" | "toggleFocus" | "runFile" | "runTests" | "save" | "findInFiles";
+export type CodeAction = "toggleFiles" | "toggleTerminal" | "toggleMentor" | "toggleFocus" | "runFile" | "stepThrough" | "runTests" | "save" | "findInFiles";
 
 /** One rebindable shortcut. */
 export interface ActionShortcut {
@@ -30,6 +30,7 @@ export interface ActionShortcut {
 export const CODE_ACTIONS: ActionShortcut[] = [
   { id: "save", label: "Save the file", defaultKeys: combo("s") },
   { id: "runFile", label: "Run the file", defaultKeys: combo("r") },
+  { id: "stepThrough", label: "Step through the file, line by line", defaultKeys: combo("shift+r") },
   { id: "runTests", label: "Run the tests", defaultKeys: combo("u") },
   { id: "findInFiles", label: "Find in files", defaultKeys: combo("shift+f") },
   { id: "toggleFiles", label: "Show or hide Files", defaultKeys: combo("b") },
@@ -58,6 +59,7 @@ export const FIXED_SHORTCUTS: FixedShortcut[] = [
   { label: "Close a panel or sheet", keys: "Esc", where: "Everywhere" },
   { label: "Split the editor", keys: "⌘\\", where: "Code screen", combo: combo("\\") },
   { label: "Back, forward (or a mouse's side buttons)", keys: "⌃-  ⌃⇧-", where: "Code screen" },
+  { label: "While stepping: next line, into the function, out, run on, stop", keys: "F10  F11  ⇧F11  F5  ⇧F5", where: "Code screen" },
   { label: "Accept ghost text", keys: "Tab", where: "In the editor" },
   { label: "Find and replace in the file", keys: "⌘F  ⌥⌘F", where: "In the editor", combo: combo("f") },
   { label: "Format the file with Ruff", keys: "⌥⇧F", where: "In the editor" },

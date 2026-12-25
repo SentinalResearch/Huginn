@@ -9,7 +9,8 @@
  *
  * Extras drawn as Monaco decorations (styles in editor.css):
  * - gutter marks for lines changed since the last commit, when the caller knows `baseText`;
- * - a short highlight on a line the mentor points to (`reveal`).
+ * - a short highlight on a line the mentor points to (`reveal`);
+ * - the line a stepped-through program is about to run (`pausedLine`).
  *
  * Font size, tab size and word wrap come from the person's settings (`settings`, editorSettings.ts).
  *
@@ -57,6 +58,8 @@ export interface CodeEditorProps {
   baseText?: string | null;
   /** Scroll to and briefly highlight a line of this file. Ignored when `path` differs. */
   reveal?: RevealRequest | null;
+  /** Optional: the line (1-based) a paused program is about to run, or null. Kept in view. */
+  pausedLine?: number | null;
   /** Font size, tab size and word wrap (editorSettings.ts); the defaults when missing. */
   settings?: EditorSettings;
   /** Optional: the person clicked or tabbed into this editor; gets the cursor's line and column. */
@@ -118,7 +121,7 @@ function optionsFor(settings: EditorSettings): monaco.editor.IStandaloneEditorCo
 }
 
 /** Shows one file in Monaco. */
-export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme, baseText, reveal, settings = DEFAULT_EDITOR_SETTINGS, onFocus, focusOnMount = true }: CodeEditorProps) {
+export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme, baseText, reveal, pausedLine = null, settings = DEFAULT_EDITOR_SETTINGS, onFocus, focusOnMount = true }: CodeEditorProps) {
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   // Monaco mounts a moment after the first render; effects below wait for it through this flag.
   const [mounted, setMounted] = useState(false);
@@ -136,6 +139,7 @@ export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme
   useGutterMarks(editorRef, mounted, path, text, baseText ?? null);
   useReportCursorOnSwitch(editorRef, mounted, path, onCursorRef);
   useReveal(editorRef, mounted, path, reveal ?? null);
+  usePausedLine(editorRef, mounted, path, pausedLine);
 
   const handleMount: OnMount = (editor) => {
     editorRef.current = editor;
@@ -204,6 +208,19 @@ function useReportCursorOnSwitch(editorRef: EditorRef, mounted: boolean, path: s
     const position = editorRef.current?.getPosition();
     if (position) onCursorRef.current?.(position.lineNumber, position.column);
   }, [editorRef, mounted, path, onCursorRef]);
+}
+
+/** Marks the line a paused program is about to run, and scrolls to it only when it is out of view. */
+function usePausedLine(editorRef: EditorRef, mounted: boolean, path: string, line: number | null) {
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || line === null || line > (editor.getModel()?.getLineCount() ?? 0)) return;
+    const marks = editor.createDecorationsCollection([
+      { range: new monaco.Range(line, 1, line, 1), options: { isWholeLine: true, className: "ed-paused", lineNumberClassName: "ed-paused-number" } },
+    ]);
+    editor.revealLineInCenterIfOutsideViewport(line);
+    return () => marks.clear();
+  }, [editorRef, mounted, path, line]);
 }
 
 /** Scrolls to a requested line, puts the cursor there and highlights it for a moment. */

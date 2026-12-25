@@ -24,7 +24,8 @@ panel buttons and quiet facts.
 | `useMentorNote.ts` | The mentor's note while closed: header pip (10 s), fading note (4 s), then the quiet `#nudge`. |
 | `useCodeKeys.ts` | The screen's shortcuts from the person's bindings (keyboard module; out of the box ⌘B ⌘` ⌘J ⇧⌘B ⌘R ⌘U ⌘S ⇧⌘F), plus ⌘P, ⌘\ (split), ⌃- / ⌃⇧- (Back, Forward), a mouse's side buttons, and Esc, in the capture phase so Monaco doesn't eat them. |
 | `CodeArea.tsx` | The view: editor groups (ui_kit SplitView), each with file tabs and Back / Forward / Split buttons over its editor; tab dragging between groups; the nudge. |
-| `HeaderControls.tsx` | The screen's parts of the header, portalled into its slots: the open file and function (`HEADER_PLACE_SLOT`, inside the search box), and Run, tests "passed/total" and the Mentor (`HEADER_CODE_SLOT`). |
+| `HeaderControls.tsx` | The screen's parts of the header, portalled into its slots: the open file and function (`HEADER_PLACE_SLOT`, inside the search box), and Run, Step, tests "passed/total" and the Mentor (`HEADER_CODE_SLOT`). |
+| (from `debugger`) | `StepBar` above the tabs and `ValuesPanel` in the Files panel's place, while a program is stepped through. |
 | `StatusFooter.tsx` | The footer: Files, Terminal (with failing tests), the branch with changed files (opens Commit); then the current task, Ln/Col, Python, the mode, "No Python smarts", and "Just the code". Also `ProblemNote`, the note over the code when a file can't be saved or formatted. |
 | `FilesPanel.tsx` | `.sheet.ftree`: Folders / Milestones views and the git module's ChangesLine. |
 | `EmptyStates.tsx` | No project open; no file open. |

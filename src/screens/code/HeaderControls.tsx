@@ -2,7 +2,7 @@
  * Code screen: its parts of the header. Only what you reach for while coding; the panels, branch,
  * task and quiet facts are in the footer (StatusFooter.tsx):
  *
- *   [ habits.py › streak ⌘P ]   [ ▶ Run | ⚗ 4/5 • ]  (Mentor •)
+ *   [ habits.py › streak ⌘P ]   [ ▶ Run | ⤓ Step | ⚗ 4/5 • ]  (Mentor •)
  *                                                      └ "New idea for line 8" (a note that fades)
  *
  * Drawn into the header's slots (src/shell/Header.tsx) with React portals, so the header stays
@@ -24,6 +24,8 @@ export interface HeaderControlsProps {
   /** File name for the Run button's tooltip, or null when the file in front can't be run. */
   runName: string | null;
   onRun: () => void;
+  /** Runs the file in front one line at a time. */
+  onStep: () => void;
   /** The latest test run, or null before the first: then the tests half is hidden. */
   tests: TestRun | null;
   /** True while tests run: the count shows "…". */
@@ -67,7 +69,7 @@ function Place({ file, symbol }: { file: string; symbol: string | null }) {
   );
 }
 
-/** Run and tests, then the Mentor. */
+/** Run, step through and tests, then the Mentor. */
 function Buttons(props: HeaderControlsProps) {
   return (
     <>
@@ -76,6 +78,11 @@ function Buttons(props: HeaderControlsProps) {
           disabled={!props.runName} onClick={props.onRun}>
           <Icon name="run" />
           Run
+        </button>
+        <button className="rg" id="hStep" title={props.runName ? `Step through ${props.runName}, one line at a time (⇧⌘R)` : "Open a Python file to step through it"}
+          disabled={!props.runName} onClick={props.onStep}>
+          <Icon name="step" />
+          Step
         </button>
         {(props.tests || props.testsRunning) && <TestsButton {...props} />}
       </div>

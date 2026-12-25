@@ -17,6 +17,7 @@ import type { EditorSettings } from "../../modules/editor";
 import { Icon, PaneDropTarget, SplitView, trackPaneDrag } from "../../modules/ui_kit";
 import type { OpenFilesHandle } from "./useOpenFiles";
 import type { MentorNoteState } from "./useMentorNote";
+import { type DebuggerHandle, StepBar } from "../../modules/debugger";
 import type { NavigationHandle } from "./useNavigation";
 import { NoFile } from "./EmptyStates";
 
@@ -39,6 +40,8 @@ export interface CodeAreaProps {
   onOpenMentor: () => void;
   /** Back and Forward through the places visited. */
   navigation: NavigationHandle;
+  /** Stepping through a program: the step bar, and the paused line in the file it is in. */
+  debugger: DebuggerHandle;
   /** Font size, tab size and word wrap for the editor. */
   editorSettings: EditorSettings;
 }
@@ -61,6 +64,7 @@ export function CodeArea(props: CodeAreaProps) {
     <section className={`view${active ? " on" : ""}`} id="v-code" aria-hidden={!active}>
       <div className="code">
         <div className="page">
+          <StepBar debugger={props.debugger} />
           <SplitView
             name={EDITOR_VIEW}
             layout={files.groups.layout}
@@ -87,6 +91,11 @@ export function CodeArea(props: CodeAreaProps) {
       </button>
     </section>
   );
+}
+
+/** True while a program is stepped through, so its line is marked; once it has ended nothing is about to run. */
+function isStepping({ phase }: DebuggerHandle): boolean {
+  return phase.name === "paused" || phase.name === "running";
 }
 
 /** One editor group: its tabs, then the editor for its file in front. */
@@ -122,6 +131,7 @@ function GroupPane(props: CodeAreaProps & { group: EditorGroup; onTabPointerDown
             baseText={files.baseTextOf(current.path)}
             // Only the focused group scrolls to a revealed line, even when both show the file.
             reveal={focused ? files.reveal : null}
+            pausedLine={props.debugger.pause?.path === current.path && isStepping(props.debugger) ? props.debugger.pause.line : null}
             settings={props.editorSettings}
           />
         ) : (

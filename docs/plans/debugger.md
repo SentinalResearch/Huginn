@@ -1,7 +1,9 @@
 # Plan: step through code
 
-Status: proposed, nothing built. A new module, `debugger`. Needs one approved addition to the
-"Build vs reuse" table in AGENTS.md: **debugpy** (MIT, by Microsoft; VS Code uses it).
+Status: stage 1 built (`src/modules/debugger/README.md`), with the crash pause of stage 2, because
+debugpy gives no other sign that a program failed. debugpy (MIT, by Microsoft; VS Code uses it) was
+approved for it. The buttons went into a bar of their own above the tabs: with words on them they
+did not fit in the tab row. debugpy is kept per Python version in Huginn's own folder.
 
 ## Goal
 
@@ -27,7 +29,7 @@ Each is useful by itself, and gets its own pull request.
 | Stage | What works at the end | Done when |
 | --- | --- | --- |
 | 1. Step | Step through, the five buttons, the highlighted line, Values | A program with a loop, a function and `input()` can be stepped from first to last line |
-| 2. Stop where it matters | Dots, Run on, stop on a crash, stepping into other files, dots saved per project | A `KeyError` stops on its line with the values shown |
+| 2. Stop where it matters | Dots, Run on to the next dot, stepping into other files, dots saved per project | Run on pauses at each dot, in any file |
 | 3. Tests and the Mentor | Step through a failing test from the Tests tab; "Explain this moment" sends the line and values to the Mentor | The Mentor's answer uses the real values |
 | 4. Learn mode | Now and then, before a step: "What will `count` be?" Then the answer | Tried with real beginners first; dropped if it annoys |
 
@@ -41,7 +43,7 @@ Monaco, Values ── useDebugger ── session.ts ── api.ts ══ Tauri �
   the project's own Python. In plain sight, like Run.
 - `debugger.rs` connects to that port and passes whole messages on, unread. debugpy's messages
   (Debug Adapter Protocol) are framed exactly like the language server's, so
-  `language_server/framing.rs` moves to a shared place.
+  `message_framing.rs` serves both.
 - `session.ts` speaks the protocol: about ten requests. No new npm package.
 - debugpy is found like basedpyright: the project's environment, then Huginn's tools environment.
   If missing, the button offers to install it, on a click.
@@ -59,8 +61,8 @@ Monaco, Values ── useDebugger ── session.ts ── api.ts ══ Tauri �
 
 | Risk | Answer |
 | --- | --- |
-| Python versions other than the one tried, and conda | Test 3.10 to 3.14 and conda before stage 1 is done |
-| A crash's traceback also shows debugpy's own lines | Grey them out in the Terminal, as library code already is |
+| Python versions other than the one tried, and conda | 3.10 to 3.14 tested on Linux; conda and the Mac still to try |
+| A crash's traceback also shows debugpy's own lines | Their file names are grey in the Terminal, as library code already is. Leaving them out is a job for stage 2 |
 | Another program on the Mac could connect to the port | This Mac only, a random free port, and one connection, which Huginn takes at once |
 | A huge list or DataFrame makes Values slow | Ask for the first 100 items; the rest on a click |
 | Values can hold private data | With a cloud Mentor, sent only by "Explain this moment", which says so |
