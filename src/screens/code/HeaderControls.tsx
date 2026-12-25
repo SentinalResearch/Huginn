@@ -79,7 +79,7 @@ function Buttons(props: HeaderControlsProps) {
           <Icon name="run" />
           Run
         </button>
-        <button className="rg" id="hStep" title={props.runName ? `Step through ${props.runName}, one line at a time (⇧⌘R)` : "Open a Python file to step through it"}
+        <button className="rg" id="hStep" title={props.runName ? `Step through ${props.runName}, one line at a time (⇧⌘R). With dots beside lines, it runs to the first one.` : "Open a Python file to step through it"}
           disabled={!props.runName} onClick={props.onStep}>
           <Icon name="step" />
           Step

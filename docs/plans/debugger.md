@@ -1,6 +1,6 @@
 # Plan: step through code
 
-Status: stage 1 built (`src/modules/debugger/README.md`), with the crash pause of stage 2, because
+Status: stages 1 and 2 built (`src/modules/debugger/README.md`), with the crash pause of stage 2, because
 debugpy gives no other sign that a program failed. debugpy (MIT, by Microsoft; VS Code uses it) was
 approved for it. The buttons went into a bar of their own above the tabs: with words on them they
 did not fit in the tab row. debugpy is kept per Python version in Huginn's own folder.
@@ -30,7 +30,7 @@ Each is useful by itself, and gets its own pull request.
 | --- | --- | --- |
 | 1. Step | Step through, the five buttons, the highlighted line, Values | A program with a loop, a function and `input()` can be stepped from first to last line |
 | 1b. Explain (built) | What each line does and just did, in plain words; what an error means; "Explain this" for the Mentor, moved here from stage 3 | A beginner can follow a loop and a `KeyError` by reading the bar |
-| 2. Stop where it matters | Dots, Run on to the next dot, stepping into other files, dots saved per project | Run on pauses at each dot, in any file |
+| 2. Stop where it matters (built) | Dots, Run on to the next dot, stepping into other files, dots saved per project | Run on pauses at each dot, in any file |
 | 3. Tests | Step through a failing test from the Tests tab | A failing test can be followed to the line that breaks it |
 | 4. Learn mode | Now and then, before a step: "What will `count` be?" Then the answer | Tried with real beginners first; dropped if it annoys |
 
@@ -40,8 +40,8 @@ Each is useful by itself, and gets its own pull request.
 Monaco, Values ── useDebugger ── session.ts ── api.ts ══ Tauri ══ debugger.rs ── TCP 127.0.0.1 ── debugpy ── the program, in our Terminal
 ```
 
-- The Terminal runs `python -m debugpy --listen 127.0.0.1:<port> --wait-for-client habits.py`, with
-  the project's own Python. In plain sight, like Run.
+- The Terminal runs `python start.py <port> habits.py`, a small script of ours that starts debugpy,
+  with the project's own Python. In plain sight, like Run.
 - `debugger.rs` connects to that port and passes whole messages on, unread. debugpy's messages
   (Debug Adapter Protocol) are framed exactly like the language server's, so
   `message_framing.rs` serves both.
@@ -63,7 +63,7 @@ Monaco, Values ── useDebugger ── session.ts ── api.ts ══ Tauri �
 | Risk | Answer |
 | --- | --- |
 | Python versions other than the one tried, and conda | 3.10 to 3.14 tested on Linux; conda and the Mac still to try |
-| A crash's traceback also shows debugpy's own lines | Their file names are grey in the Terminal, as library code already is. Leaving them out is a job for stage 2 |
+| A crash's traceback also shows debugpy's own lines | Left out: our starter script prints the error from the program's own code on |
 | Another program on the Mac could connect to the port | This Mac only, a random free port, and one connection, which Huginn takes at once |
 | A huge list or DataFrame makes Values slow | Ask for the first 100 items; the rest on a click |
 | Values can hold private data | With a cloud Mentor, "Explain this" only writes the question; the person reads and sends it |

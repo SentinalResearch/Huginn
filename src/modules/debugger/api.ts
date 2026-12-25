@@ -9,8 +9,8 @@ import { listen, UnlistenFn } from "@tauri-apps/api/event";
 export interface Preparation {
   /** The project's Python, as a full path. */
   python: string;
-  /** The debugpy folder to run, or null when it is not installed for this Python yet. */
-  debugpy: string | null;
+  /** The script that runs a program under debugpy, or null when debugpy is not installed for this Python yet. */
+  starter: string | null;
   /** A port nothing uses now. */
   port: number;
   /** The first line that does something (1-based), where the program pauses first. */

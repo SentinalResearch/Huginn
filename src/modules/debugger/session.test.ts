@@ -1,12 +1,13 @@
 /** Tests for session.ts, against a stand-in that answers the way debugpy does. */
 import { describe, expect, it } from "vitest";
 import { Pause, startSession } from "./session";
+import type { Stops } from "./stops";
 
 /** Lets every waiting promise run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** A stand-in debugpy holding one paused program, whose stack and variables the test sets. */
-function standIn() {
+function standIn(stops: Stops = {}) {
   const asked: { command: string; arguments: Record<string, unknown> }[] = [];
   const pauses: Pause[] = [];
   let ends = 0;
@@ -23,7 +24,7 @@ function standIn() {
     asked.push(message);
     const body = answers[message.command]?.(message.arguments) ?? {};
     queueMicrotask(() => session.receive(JSON.stringify({ type: "response", request_seq: message.seq, success: true, body })));
-  }, { path: "/p/main.py", line: 2 }, { onPause: (pause) => pauses.push(pause), onEnd: () => ends++ });
+  }, { path: "/p/main.py", line: 2, starter: "/h/start.py", stops }, { onPause: (pause) => pauses.push(pause), onEnd: () => ends++ });
   return { session, asked, pauses, program, say, ends: () => ends, commands: () => asked.map((a) => a.command) };
 }
 const variable = (name: string, value: string, variablesReference = 0) => ({ name, value, type: "int", variablesReference });
@@ -91,6 +92,31 @@ describe("a session", () => {
     const { session, program } = standIn();
     program.variables[30] = Array.from({ length: 150 }, (_, i) => variable(String(i), "x"));
     expect(await session.open(30)).toMatchObject({ more: true, values: { length: 100 } });
+  });
+
+  it("runs to the first dot instead of the first line, and hears of new ones on the way", async () => {
+    const { session, asked, pauses, program, say } = standIn({ "/p/habits.py": [6] });
+    const stopsAsked = () => asked.filter((a) => a.command === "setBreakpoints").map((a) => [(a.arguments.source as { path: string }).path, a.arguments.breakpoints]);
+    say("initialized");
+    expect(stopsAsked()).toEqual([["/p/habits.py", [{ line: 6 }]]]);
+    program.frames = [{ id: 2, name: "streak", line: 6, source: { path: "/p/habits.py" } }, ...program.frames];
+    say("stopped", { reason: "breakpoint" });
+    await settle();
+    expect(pauses[0].just).toBe("Ran to your dot. The marked line is next.");
+    expect(stopsAsked()).toHaveLength(1); // The dot stays, for the next time round.
+    session.setStops({ "/p/main.py": [4] });
+    expect(stopsAsked().slice(1)).toEqual([["/p/habits.py", []], ["/p/main.py", [{ line: 4 }]]]);
+  });
+
+  it("can start at the first line although there are dots", async () => {
+    const { session, asked, say } = standIn();
+    session.setStops({ "/p/main.py": [9] });
+    const linesAsked = () => asked.filter((a) => a.command === "setBreakpoints").map((a) => (a.arguments.breakpoints as { line: number }[]).map((b) => b.line));
+    say("initialized");
+    expect(linesAsked()).toEqual([[2, 9]]);
+    say("stopped", { reason: "breakpoint" });
+    await settle();
+    expect(linesAsked()).toEqual([[2, 9], [9]]); // Its own stop is gone, the dot is not.
   });
 
   it("holds a stop back until debugpy can hear it", async () => {

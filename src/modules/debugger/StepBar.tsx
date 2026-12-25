@@ -73,7 +73,7 @@ function StepButtons({ handle }: { handle: DebuggerHandle }) {
   return (
     <>
       {button("next", "Next line", "Run this line and pause on the next one (F10, or Enter)", true)}
-      {button("continue", "Run on", "Run to the end without pausing (F5)")}
+      {button("continue", "Run on", "Run to your next dot, or to the end (F5)")}
       {into.length > 0 && button("stepIn", `Into ${into[0]}()`, "Go inside the function this line calls, and watch it work (F11)")}
       {pause?.functionName && button("stepOut", `Out of ${pause.functionName}`, "Finish this function and pause where it was called (⇧F11)")}
     </>
@@ -118,6 +118,14 @@ function EndButtons({ handle }: { handle: DebuggerHandle }) {
       </>
     );
   }
+  if (phase.name === "ended" && !handle.pause) {
+    return (
+      <>
+        <button className="btn sm pri" onClick={handle.startAtTop}>Start at the first line</button>
+        <button className="btn sm" onClick={dismiss}>Done</button>
+      </>
+    );
+  }
   if (phase.name === "ended" || phase.name === "problem") return <button className="btn sm" onClick={dismiss}>Done</button>;
   if (phase.name === "installing") return null;
   return <button className="btn sm" title="End the program (⇧F5)" onClick={stop}>Stop</button>;
@@ -135,7 +143,8 @@ function sayingFor({ phase, pause }: DebuggerHandle): string {
     case "problem":
       return phase.text;
     case "ended":
-      return phase.failed && pause?.error ? `Your program ended with ${pause.error}. The values are the last it had.` : "Your program has ended. The values are the last it had.";
+      if (!pause) return "Your program ended before it reached a dot.";
+      return phase.failed && pause.error ? `Your program ended with ${pause.error}. The values are the last it had.` : "Your program has ended. The values are the last it had.";
     default:
       return "";
   }

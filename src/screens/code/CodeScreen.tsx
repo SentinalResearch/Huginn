@@ -37,7 +37,7 @@ import { recentOutput } from "../../modules/run_records";
 import { usePythonSmarts } from "../../modules/language_server";
 import { useRuffMarkers } from "../../modules/checks";
 import { CodeAction, formatCombo } from "../../modules/keyboard";
-import { ValuesPanel, useDebugger } from "../../modules/debugger";
+import { ValuesPanel, useDebugger, useStops } from "../../modules/debugger";
 import { useFormatting } from "./useFormatting";
 import { STATE_KEYS, loadState, saveStateSoon } from "../../modules/sessions";
 import type { CodeContext } from "../../modules/prompts";
@@ -199,7 +199,8 @@ function ProjectCode(props: ProjectCodeProps) {
   const runFile = async () => {
     if (current && runText && (await saveBeforeRunning(current))) runInTerminal(runText);
   };
-  const stepper = useDebugger({ root, runInTerminal, showFile: (path) => void files.openFile(path) });
+  const stops = useStops(root);
+  const stepper = useDebugger({ root, stops: stops.stops, runInTerminal, showFile: (path) => void files.openFile(path) });
   const stepping = stepper.phase.name !== "off" && stepper.phase.name !== "needs-debugpy" && stepper.phase.name !== "problem";
   // Values take the Files panel's place while stepping; it opens for them, and closes again after.
   const filesWereOpen = useRef<boolean | null>(null); // null until something was stepped through.
@@ -290,6 +291,7 @@ function ProjectCode(props: ProjectCodeProps) {
     { label: "Keyboard shortcuts", keys: "", run: () => props.navigate("settings") },
     { label: "Run file", keys: keysOf("runFile"), run: () => void runFile() },
     { label: "Step through file, line by line", keys: keysOf("stepThrough"), run: () => void stepThrough() },
+    { label: "Remove all dots (stop here)", keys: "", run: stops.clear },
     { label: "Split editor right", keys: "⌘\\", run: () => files.splitGroup("right") },
     { label: "Split editor down", keys: "", run: () => files.splitGroup("bottom") },
     { label: "Go back", keys: "⌃-", run: navigation.goBack },
@@ -336,6 +338,7 @@ function ProjectCode(props: ProjectCodeProps) {
         onOpenMentor={askMentor}
         navigation={navigation}
         debugger={stepper}
+        stops={stops}
         onAskAbout={askMentorAbout}
         editorSettings={props.editorSettings}
       />

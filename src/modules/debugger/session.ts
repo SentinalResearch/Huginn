@@ -6,6 +6,7 @@
  */
 import { Protocol, StackFrame, Variable, createProtocol } from "./protocol";
 import { MODULE_FRAME, Memory, Value, ValueGroup, groupKey, remember, returnedIn, toValues } from "./values";
+import { Stops, changedStops, withLines } from "./stops";
 import { whatHappened } from "./words";
 
 /** Where the program is paused, and what it holds. */
@@ -34,6 +35,17 @@ export interface Pause {
 /** The ways to go on from a pause, by debugpy's own names. */
 export type Step = "next" | "stepIn" | "stepOut" | "continue";
 
+/** How a run starts. */
+export interface Start {
+  /** The file that runs, and its first line of code: where to pause when there are no dots. */
+  path: string;
+  line: number;
+  /** Huginn's own script that starts the program; never stepped into. */
+  starter: string;
+  /** The dots. With any, the program runs to the first it reaches. */
+  stops: Stops;
+}
+
 /** What the session tells its owner. */
 export interface SessionEvents {
   onPause: (pause: Pause) => void;
@@ -45,6 +57,8 @@ export interface SessionEvents {
 export interface Session {
   /** Goes on from the pause. After an error every step lets the program end. */
   step: (step: Step) => void;
+  /** The dots changed while the program is there. */
+  setStops: (stops: Stops) => void;
   /** Ends the program. */
   stop: () => void;
   /** What is inside a value (`Value.inside`): the first MAX_INSIDE items, and whether there are more. */
@@ -64,12 +78,16 @@ const MAX_FRAMES = 50;
  * Starts stepping through the program debugpy is holding for us.
  *
  * @param send Sends one message (JSON text) to debugpy.
- * @param start The file and the line to pause on first.
  */
-export function startSession(send: (json: string) => void, start: { path: string; line: number }, events: SessionEvents): Session {
+export function startSession(send: (json: string) => void, start: Start, events: SessionEvents): Session {
   let memory: Memory = new Map();
   let thread = 1;
   let failed = false;
+  // Without dots the program pauses on its first line.
+  const fromTop = Object.keys(start.stops).length === 0;
+  let stops = start.stops;
+  // The way the last step went on, to say how the program got here.
+  let lastStep: Step | null = null;
   // The pause before this one, to say what changed since. Null at the first.
   let last: { pause: Pause; depth: number; callerLine: number | null } | null = null;
   let ended = false;
@@ -99,10 +117,13 @@ export function startSession(send: (json: string) => void, start: { path: string
     events.onEnd();
   }
 
+  /** Tells debugpy on which lines of a file to pause; replaces what it knew about that file. */
+  const stopAt = (path: string, lines: number[]) => quietly(protocol.request("setBreakpoints", { source: { path }, breakpoints: lines.map((line) => ({ line })) }));
+
   /** debugpy asks for the stops before it lets the program run its first line. */
   function configure() {
-    const stopAt = (lines: number[]) => protocol.request("setBreakpoints", { source: { path: start.path }, breakpoints: lines.map((line) => ({ line })) });
-    quietly(stopAt([start.line]));
+    const first = fromTop ? withLines(stops, start.path, [start.line, ...(stops[start.path] ?? [])]) : stops;
+    Object.entries(first).forEach(([path, lines]) => stopAt(path, lines));
     // Pause where the program fails, so the values behind the error can be seen.
     quietly(protocol.request("setExceptionBreakpoints", { filters: ["uncaught"] }));
     quietly(protocol.request("configurationDone"));
@@ -113,8 +134,8 @@ export function startSession(send: (json: string) => void, start: { path: string
     try {
       thread = Number(stopped.threadId ?? thread);
       failed = stopped.reason === "exception";
-      // The stop on the first line has done its work; without this a loop around it stops again.
-      if (stopped.reason === "breakpoint") quietly(protocol.request("setBreakpoints", { source: { path: start.path }, breakpoints: [] }));
+      // The stop on the first line was ours, not a dot, and has done its work.
+      if (!last && fromTop) stopAt(start.path, stops[start.path] ?? []);
       const { stackFrames } = await protocol.request<{ stackFrames: StackFrame[] }>("stackTrace", { threadId: thread, levels: MAX_FRAMES });
       const frame = stackFrames[0];
       const { groups, returned } = await readGroups(stackFrames);
@@ -122,10 +143,11 @@ export function startSession(send: (json: string) => void, start: { path: string
       const depth = stackFrames.length - 1;
       const functionName = frame.name === MODULE_FRAME ? "" : `${frame.name}()`;
       const values = groups[0]?.values ?? [];
-      const just = last ? whatHappened({ depthBefore: last.depth, depth, functionBefore: last.pause.functionName, functionName, returned, values }) : "";
+      const atDot = stopped.reason === "breakpoint" && (stops[frame.source?.path ?? ""] ?? []).includes(frame.line);
+      const just = last ? whatHappened({ ranOn: lastStep === "continue" ? (atDot ? "dot" : "here") : null, depthBefore: last.depth, depth, functionBefore: last.pause.functionName, functionName, returned, values }) : (atDot ? "Ran to your dot. The marked line is next." : "");
       const changes = values.filter((value) => value.changed).map((value) => `${value.name} = ${value.text}`).join("   ");
-      // Only for a step within one function: after going in or out, the line that ran is elsewhere.
-      const ran = last && last.depth === depth && changes ? { path: last.pause.path, line: last.pause.line, text: changes } : null;
+      // Only for a step within one function: after going in, out or on, the line that ran is elsewhere.
+      const ran = last && lastStep !== "continue" && last.depth === depth && changes ? { path: last.pause.path, line: last.pause.line, text: changes } : null;
       const midLine = last !== null && depth < last.depth && last.callerLine === frame.line;
       const next: Pause = { path: frame.source?.path ?? start.path, line: frame.line, functionName, groups, error, just, midLine, ran };
       last = { pause: next, depth, callerLine: stackFrames[1]?.line ?? null };
@@ -171,11 +193,19 @@ export function startSession(send: (json: string) => void, start: { path: string
 
   quietly(protocol.request("initialize", { adapterID: "huginn", pathFormat: "path", linesStartAt1: true, columnsStartAt1: true, supportsVariableType: true }).then(() => {
     // showReturnValue: also says what a finished function gave back. justMyCode: stepping goes into the person's own functions, never into a library's.
-    quietly(protocol.request("attach", { justMyCode: true, showReturnValue: true }));
+    quietly(protocol.request("attach", { justMyCode: true, showReturnValue: true, rules: [{ path: start.starter, include: false }] }));
   }));
 
   return {
-    step: (step) => quietly(protocol.request(failed ? "continue" : step, { threadId: thread })),
+    step: (step) => {
+      lastStep = step;
+      quietly(protocol.request(failed ? "continue" : step, { threadId: thread }));
+    },
+    setStops: (next) => {
+      const changed = changedStops(stops, next);
+      stops = next;
+      if (ready) Object.entries(changed).forEach(([path, lines]) => stopAt(path, lines));
+    },
     stop: () => {
       stopWanted = true;
       if (ready) disconnect();

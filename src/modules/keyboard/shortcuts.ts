@@ -59,6 +59,7 @@ export const FIXED_SHORTCUTS: FixedShortcut[] = [
   { label: "Close a panel or sheet", keys: "Esc", where: "Everywhere" },
   { label: "Split the editor", keys: "⌘\\", where: "Code screen", combo: combo("\\") },
   { label: "Back, forward (or a mouse's side buttons)", keys: "⌃-  ⌃⇧-", where: "Code screen" },
+  { label: "Stop here: set or remove a line's dot", keys: "F9", where: "In the editor" },
   { label: "While stepping: next line, into the function, out, run on, stop", keys: "F10  F11  ⇧F11  F5  ⇧F5", where: "Code screen" },
   { label: "Accept ghost text", keys: "Tab", where: "In the editor" },
   { label: "Find and replace in the file", keys: "⌘F  ⌥⌘F", where: "In the editor", combo: combo("f") },

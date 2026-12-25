@@ -17,7 +17,7 @@ import type { EditorSettings } from "../../modules/editor";
 import { Icon, PaneDropTarget, SplitView, trackPaneDrag } from "../../modules/ui_kit";
 import type { OpenFilesHandle } from "./useOpenFiles";
 import type { MentorNoteState } from "./useMentorNote";
-import { type DebuggerHandle, StepBar } from "../../modules/debugger";
+import { type DebuggerHandle, StepBar, type StopsHandle } from "../../modules/debugger";
 import type { NavigationHandle } from "./useNavigation";
 import { NoFile } from "./EmptyStates";
 
@@ -42,6 +42,8 @@ export interface CodeAreaProps {
   navigation: NavigationHandle;
   /** Stepping through a program: the step bar, and the paused line in the file it is in. */
   debugger: DebuggerHandle;
+  /** The "stop here" dots of the project's Python files. */
+  stops: StopsHandle;
   /** Opens the Mentor with a question waiting in its box. */
   onAskAbout: (question: string) => void;
   /** Font size, tab size and word wrap for the editor. */
@@ -100,6 +102,11 @@ function isStepping({ phase }: DebuggerHandle): boolean {
   return phase.name === "paused" || phase.name === "running";
 }
 
+/** The dots of one file, in the editor's terms. */
+function dotsOf({ stops, toggle, moved }: StopsHandle, file: { path: string; text: string }) {
+  return { lines: stops[file.path] ?? [], onToggle: (line: number) => toggle(file.path, file.text, line), onMoved: (lines: number[]) => moved(file.path, lines) };
+}
+
 /** Longest note after a line of code, in characters; Values shows the rest. */
 const LONGEST_NOTE = 60;
 
@@ -141,6 +148,7 @@ function GroupPane(props: CodeAreaProps & { group: EditorGroup; onTabPointerDown
             baseText={files.baseTextOf(current.path)}
             // Only the focused group scrolls to a revealed line, even when both show the file.
             reveal={focused ? files.reveal : null}
+            stops={current.path.endsWith(".py") ? dotsOf(props.stops, current) : null}
             pausedLine={props.debugger.pause?.path === current.path && isStepping(props.debugger) ? props.debugger.pause.line : null}
             lineNote={props.debugger.pause?.ran?.path === current.path && isStepping(props.debugger) ? shortNote(props.debugger.pause.ran) : null}
             settings={props.editorSettings}

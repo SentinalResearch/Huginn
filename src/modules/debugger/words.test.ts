@@ -4,13 +4,18 @@ import type { Value } from "./values";
 import { Move, questionAbout, whatErrorMeans, whatHappened } from "./words";
 
 const value = (name: string, text: string, before?: string | null): Value => ({ name, text, type: "", inside: 0, changed: before !== undefined, before: before ?? null });
-const move = (changes: Partial<Move>): Move => ({ depth: 0, depthBefore: 0, functionName: "", functionBefore: "", returned: null, values: [], ...changes });
+const move = (changes: Partial<Move>): Move => ({ ranOn: null, depth: 0, depthBefore: 0, functionName: "", functionBefore: "", returned: null, values: [], ...changes });
 
 describe("whatHappened", () => {
   it("says what changed", () => {
     expect(whatHappened(move({ values: [value("count", "1", "0"), value("day", "1", null), value("days", "[1]")] }))).toBe("`count` went from `0` to `1`. `day` is now `1`.");
     expect(whatHappened(move({ values: [value("days", "[1]")] }))).toBe("No value changed.");
     expect(whatHappened(move({ values: ["a", "b", "c"].map((name) => value(name, "1", null)) }))).toContain("1 more changed.");
+  });
+
+  it("says when the program ran on by itself", () => {
+    expect(whatHappened(move({ ranOn: "dot", depth: 1, functionName: "streak()", values: [value("count", "2", "0")] }))).toBe("Ran on to your dot. `count` is now `2`.");
+    expect(whatHappened(move({ ranOn: "dot", depthBefore: 1, functionBefore: "streak()", returned: { name: "streak", text: "2" } }))).toBe("Ran on to your dot.");
   });
 
   it("follows the program into a function and back", () => {

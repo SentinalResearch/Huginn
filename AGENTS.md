@@ -125,7 +125,7 @@ These are the only parts we write ourselves. Each one is a self-contained module
 | `checks` (built) | Runs pytest and Ruff for the Tests and Problems tabs. |
 | `code_map` (built) | The Map page's picture of the code: functions per file, calls, data files and tests, read with Python's `ast` (never run); line notes from the Mentor, cached. |
 | `language_server` (built) | Runs basedpyright for the open project and connects it to Monaco: hover, completions, signature help, go to definition, rename, go to symbol, type errors. |
-| `debugger` (stage 1 built) | Step through a file line by line and see what every variable holds; pauses where the program fails. Later stages: `docs/plans/debugger.md`. |
+| `debugger` (stages 1 and 2 built) | Step through a file line by line, or run to a dot beside a line, and see what every variable holds; says in plain words what each step does; pauses where the program fails. Later stages: `docs/plans/debugger.md`. |
 | `keyboard` (built) | Every keyboard shortcut in one list on the Settings page; the Code screen's own shortcuts can be changed there. |
 | `setup_check` (built) | The Setup check screen: Python, environment, pytest, Ruff, basedpyright, model server and models, each with one Fix; Get models downloads models through Ollama. |
 | `sessions` (built) | Remembers chats, open tabs and work time per project (SQLite in the app's data folder, never in the project). |

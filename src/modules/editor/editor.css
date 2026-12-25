@@ -32,6 +32,17 @@
   background: var(--accent-soft);
   box-shadow: inset 3px 0 0 var(--accent);
 }
+/* "Stop here": a dot left of the line number, a faint one under the pointer to show it can be set. */
+.monaco-editor.ed-dots .margin .line-numbers {
+  cursor: pointer;
+}
+.monaco-editor.ed-dots .margin .line-numbers:hover {
+  background: radial-gradient(circle 4px at 10px 50%, var(--line2) 90%, transparent);
+}
+.monaco-editor .margin .line-numbers.ed-stop,
+.monaco-editor.ed-dots .margin .line-numbers.ed-stop:hover {
+  background: radial-gradient(circle 4.5px at 10px 50%, var(--accent-fg) 90%, transparent);
+}
 /* "count = 1" after the line that just ran. */
 .monaco-editor .ed-note {
   margin-left: 24px;

@@ -24,6 +24,8 @@ function code(text: string, longest = LONGEST_VALUE): string {
 
 /** Where the program was and is, for `whatHappened`. */
 export interface Move {
+  /** The program ran on by itself to get here: to a dot, or to another pause. Null after a single step. */
+  ranOn: "dot" | "here" | null;
   /** How many functions deep the program was at the last pause and is now; 0 is outside any. */
   depthBefore: number;
   depth: number;
@@ -38,20 +40,25 @@ export interface Move {
 
 /** What the last step did, in one or two sentences. */
 export function whatHappened(move: Move): string {
-  if (move.depth > move.depthBefore) {
+  const sentences = [];
+  if (move.ranOn) sentences.push(move.ranOn === "dot" ? "Ran on to your dot." : "Ran on to here.");
+  else if (move.depth > move.depthBefore) {
     const given = move.values.slice(0, MOST_CHANGES).map((value) => `${code(value.name)} = ${code(value.text)}`).join(" and ");
     return `Went into ${code(move.functionName)}${given ? `, with ${given}` : ""}.`;
   }
-  const sentences = [];
-  if (move.returned && move.returned.text !== "None") sentences.push(`${code(`${move.returned.name}()`)} gave back ${code(move.returned.text)}.`);
-  else if (move.depth < move.depthBefore) sentences.push(`${code(move.functionBefore)} finished.`);
+  // After running on, what functions gave back on the way is a story of its own.
+  const { returned } = move.ranOn ? { returned: null } : move;
+  if (returned && returned.text !== "None") sentences.push(`${code(`${returned.name}()`)} gave back ${code(returned.text)}.`);
+  else if (!move.ranOn && move.depth < move.depthBefore) sentences.push(`${code(move.functionBefore)} finished.`);
   const changed = move.values.filter((value) => value.changed);
-  sentences.push(...changed.slice(0, MOST_CHANGES).map(changeSentence));
+  // Running on may have gone through several calls, so "went from 3 to 1" could compare two of them.
+  const sentence = (value: Value) => changeSentence(move.ranOn ? { ...value, before: null } : value);
+  sentences.push(...changed.slice(0, MOST_CHANGES).map(sentence));
   if (changed.length > MOST_CHANGES) sentences.push(`${changed.length - MOST_CHANGES} more changed.`);
   return sentences.join(" ") || "No value changed.";
 }
 
-/** "`count` went from `0` to `1`." */
+/** "`count` went from `0` to `1`.", or "`count` is now `1`." without a value before. */
 function changeSentence({ name, text, before }: Value): string {
   return before === null ? `${code(name)} is now ${code(text)}.` : `${code(name)} went from ${code(before)} to ${code(text)}.`;
 }

@@ -35,6 +35,8 @@ pub const EXIT_EVENT: &str = "debugger-exit";
 
 /// Reads a file's first line of code with the project's Python (see the script's own header).
 const FIRST_LINE_SCRIPT: &str = include_str!("debugger_first_line.py");
+/// Runs the program under debugpy (see the script's own header).
+const START_SCRIPT: &str = include_str!("debugger_start.py");
 /// Says what each line of a file does (see the script's own header).
 const EXPLAIN_SCRIPT: &str = include_str!("debugger_explain.py");
 /// Longest either script may take. It is instant unless Python is broken.
@@ -73,8 +75,9 @@ impl Drop for Connection {
 pub struct Preparation {
     /// The project's Python, as a full path.
     pub python: String,
-    /// The debugpy folder to run, or `None` when it is not installed for this Python yet.
-    pub debugpy: Option<String>,
+    /// The script that runs a program under debugpy (`python <starter> <port> <file>`), or `None`
+    /// when debugpy is not installed for this Python yet.
+    pub starter: Option<String>,
     /// A port nothing uses now.
     pub port: u16,
     /// The first line that does something (1-based), where the program pauses first.
@@ -91,7 +94,8 @@ struct FirstLine {
 
 /// Gets everything ready to step through `path` in the project at `root`.
 ///
-/// Side effects: runs the project's Python once to read (not run) the file.
+/// Side effects: runs the project's Python once to read (not run) the file, and writes
+/// debugger_start.py into Huginn's debugpy folder.
 /// Errors: a sentence for the person: no working Python, a syntax error, or a file with no code.
 #[tauri::command(async)]
 pub fn debugger_prepare(root: String, path: String) -> Result<Preparation, String> {
@@ -103,13 +107,22 @@ pub fn debugger_prepare(root: String, path: String) -> Result<Preparation, Strin
         return Err(format!("Python can't read this file yet: {error}{place}. Fix that first, then step through it."));
     }
     let first_line = first.line.ok_or("There is no code in this file to step through yet.")?;
-    let debugpy = debugpy_folder_for(&first.version).map(|folder| folder.join("debugpy")).filter(|program| program.is_dir());
+    let installed = debugpy_folder_for(&first.version).filter(|folder| folder.join("debugpy").is_dir());
+    let starter = installed.map(|folder| write_starter(&folder)).transpose()?;
     Ok(Preparation {
         python: python.to_string_lossy().into_owned(),
-        debugpy: debugpy.map(|program| program.to_string_lossy().into_owned()),
+        starter: starter.map(|file| file.to_string_lossy().into_owned()),
         port: free_port()?,
         first_line,
     })
+}
+
+/// Puts debugger_start.py beside the debugpy at `version_folder`: `…/Huginn/debugpy/start.py`.
+/// Written each time, so an update of the app reaches it.
+fn write_starter(version_folder: &Path) -> Result<PathBuf, String> {
+    let starter = version_folder.with_file_name("start.py");
+    std::fs::write(&starter, START_SCRIPT).map_err(|e| format!("Huginn could not write {}: {e}", starter.display()))?;
+    Ok(starter)
 }
 
 /// What each line of the file at `path` does, in plain words: debugger_explain.py's JSON object,
@@ -257,6 +270,15 @@ mod tests {
         // Only the person's own functions can be gone into: here, or in a file of the project.
         assert_eq!((&lines["11"]["goes_into"], &lines["12"]["goes_into"]), (&serde_json::json!(["total"]), &serde_json::json!(["streak"])));
         assert_eq!((&lines["10"]["goes_into"], &lines["13"]["goes_into"]), (&serde_json::json!([]), &serde_json::json!([])));
+    }
+
+    #[test]
+    fn the_starter_sits_beside_each_versions_debugpy() {
+        let dir = tempfile::tempdir().unwrap();
+        // The script finds debugpy in the folder of its own Python's version, next to itself.
+        let starter = write_starter(&dir.path().join("3.12")).unwrap();
+        assert_eq!(starter, dir.path().join("start.py"));
+        assert!(std::fs::read_to_string(starter).unwrap().contains("--wait-for-client"));
     }
 
     #[test]

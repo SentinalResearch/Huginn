@@ -50,7 +50,8 @@ export type Memory = Map<string, Map<string, string>>;
 
 /**
  * A function's place in the call stack, so its values are compared with its own earlier ones and
- * not with another function's. `depth` counts from the bottom: calls above it come and go.
+ * not with another function's. `depth` counts from the bottom: calls above it come and go. Two
+ * calls of one function look the same here: Python gives a new call the old one's id again.
  */
 export function groupKey(frame: StackFrame, depth: number): string {
   return frame.name === MODULE_FRAME ? "program" : `${depth} ${frame.name}`;

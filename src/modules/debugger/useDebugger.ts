@@ -11,6 +11,7 @@ import { setupInstall } from "../setup_check";
 import { shellQuote } from "../terminal";
 import { ExplainedLine, Preparation, close, connect, explain, onExit, onMessage, prepare, send } from "./api";
 import { Pause, Session, Step, startSession } from "./session";
+import type { Stops } from "./stops";
 import type { Value } from "./values";
 
 /** Where stepping is. */
@@ -32,6 +33,8 @@ export type DebuggerPhase =
 export interface DebuggerInput {
   /** The project's folder. */
   root: string;
+  /** The dots, "stop here"; changes reach a program that is already running. */
+  stops: Stops;
   /** Types a command into the project's Terminal and shows it. */
   runInTerminal: (command: string) => void;
   /** Shows a file; called at every pause, with the file the program is in. */
@@ -45,8 +48,10 @@ export interface DebuggerHandle {
   pause: Pause | null;
   /** The line about to run, in plain words; null while unknown. */
   nextLine: ExplainedLine | null;
-  /** Starts stepping through the file at `path` (absolute), which must be saved. */
+  /** Starts stepping through the file at `path` (absolute), which must be saved: to the first dot, or from the first line. */
   start: (path: string) => void;
+  /** Starts the same file again from its first line, whatever the dots. */
+  startAtTop: () => void;
   /** Goes on from a pause. Does nothing while the program runs. */
   step: (step: Step) => void;
   /** Ends the program. */
@@ -63,15 +68,14 @@ export interface DebuggerHandle {
 const NOTHING: { values: Value[]; more: boolean } = { values: [], more: false };
 
 /** The command that runs `path` under debugpy, as it appears in the Terminal. */
-export function debugCommand(ready: Preparation & { debugpy: string }, root: string, path: string): string {
+export function debugCommand(ready: Preparation & { starter: string }, root: string, path: string): string {
   // Files of the project are named from its folder, where the Terminal is, so the command stays short.
   const short = (full: string) => shellQuote(full.startsWith(`${root}/`) ? full.slice(root.length + 1) : full);
-  // frozen_modules=off: without it Python 3.11 and newer print a warning about the debugger.
-  return `${short(ready.python)} -X frozen_modules=off ${shellQuote(ready.debugpy)} --listen 127.0.0.1:${ready.port} --wait-for-client ${short(path)}`;
+  return `${short(ready.python)} ${shellQuote(ready.starter)} ${ready.port} ${short(path)}`;
 }
 
 /** Stepping through the project's files, one program at a time. Side effects: runs the program in the Terminal. */
-export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): DebuggerHandle {
+export function useDebugger({ root, stops, runInTerminal, showFile }: DebuggerInput): DebuggerHandle {
   const [phase, setPhase] = useState<DebuggerPhase>({ name: "off" });
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -91,6 +95,9 @@ export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): D
     },
     [root],
   );
+  const stopsRef = useRef(stops);
+  stopsRef.current = stops;
+  useEffect(() => run.current?.setStops(stops), [stops]);
   // Counts starts, so a slow start that was given up can't come back later.
   const attempt = useRef(0);
   const filePath = useRef("");
@@ -115,13 +122,13 @@ export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): D
   }, []);
 
   /** Connects to the program that is starting, and follows it until it ends. */
-  const follow = useCallback(async (ready: Preparation, mine: number) => {
+  const follow = useCallback(async (ready: Preparation & { starter: string }, mine: number, fromStops: Stops) => {
     early.current = [];
     const id = await connect(ready.port);
     // False once this run was given up ("Stop" while starting, or another start): then it only ends.
     const wanted = () => attempt.current === mine;
     let failed = false;
-    const session = startSession((json) => void send(id, json).catch(() => session.end()), { path: filePath.current, line: ready.firstLine }, {
+    const session = startSession((json) => void send(id, json).catch(() => session.end()), { path: filePath.current, line: ready.firstLine, starter: ready.starter, stops: fromStops }, {
       onPause: (next) => {
         if (!wanted()) return;
         failed = next.error !== null;
@@ -139,6 +146,7 @@ export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): D
       },
     });
     sessions.current.set(id, session);
+    session.setStops(stopsRef.current); // Dots set while it was starting, or all of them after a start from the top.
     if (wanted()) run.current = session;
     else session.stop(); // The program was started and waits for us, so it must be told to end.
     early.current.filter((message) => message.id === id).forEach((message) => session.receive(message.json));
@@ -146,7 +154,7 @@ export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): D
   }, [explainFile]);
 
   const start = useCallback(
-    async (path: string) => {
+    async (path: string, fromTop = false) => {
       run.current?.stop();
       run.current = null;
       const mine = ++attempt.current;
@@ -158,10 +166,10 @@ export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): D
       try {
         const ready = await prepare(root, path);
         if (attempt.current !== mine) return;
-        const { debugpy } = ready;
-        if (!debugpy) return setPhase({ name: "needs-debugpy" });
-        callbacks.current.runInTerminal(debugCommand({ ...ready, debugpy }, root, path));
-        await follow(ready, mine);
+        const { starter } = ready;
+        if (!starter) return setPhase({ name: "needs-debugpy" });
+        callbacks.current.runInTerminal(debugCommand({ ...ready, starter }, root, path));
+        await follow({ ...ready, starter }, mine, fromTop ? {} : stopsRef.current);
       } catch (error) {
         if (attempt.current === mine) setPhase({ name: "problem", text: String(error) });
       }
@@ -200,7 +208,7 @@ export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): D
 
   const nextLine = (pause && explained[pause.path]?.[pause.line]) ?? null;
   return useMemo(
-    () => ({ phase, pause, nextLine, start: (path: string) => void start(path), step, stop, install: () => void install(), dismiss, open }),
+    () => ({ phase, pause, nextLine, start: (path: string) => void start(path), startAtTop: () => void start(filePath.current, true), step, stop, install: () => void install(), dismiss, open }),
     [phase, pause, nextLine, start, step, stop, install, dismiss, open],
   );
 }

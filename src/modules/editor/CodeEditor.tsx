@@ -10,6 +10,7 @@
  * Extras drawn as Monaco decorations (styles in editor.css):
  * - gutter marks for lines changed since the last commit, when the caller knows `baseText`;
  * - a short highlight on a line the mentor points to (`reveal`);
+ * - dots beside the lines where a stepped-through program should stop (`stops`);
  * - the line a stepped-through program is about to run (`pausedLine`).
  *
  * Font size, tab size and word wrap come from the person's settings (`settings`, editorSettings.ts).
@@ -58,6 +59,11 @@ export interface CodeEditorProps {
   baseText?: string | null;
   /** Scroll to and briefly highlight a line of this file. Ignored when `path` differs. */
   reveal?: RevealRequest | null;
+  /**
+   * Optional: the lines (1-based) with a "stop here" dot, and what to call on a click beside a line
+   * (or F9) and when an edit moved the dots with their lines. Without them the editor has no dots.
+   */
+  stops?: { lines: number[]; onToggle: (line: number) => void; onMoved: (lines: number[]) => void } | null;
   /** Optional: the line (1-based) a paused program is about to run, or null. Kept in view. */
   pausedLine?: number | null;
   /** Optional: words shown after a line's code, such as "count = 1" after the line that just ran. Not part of the file. */
@@ -122,8 +128,12 @@ function optionsFor(settings: EditorSettings): monaco.editor.IStandaloneEditorCo
   };
 }
 
+/** With dots, a click on a line number sets one, so it must not also select the line. */
+const WITH_DOTS: monaco.editor.IStandaloneEditorConstructionOptions = { selectOnLineNumbers: false, extraEditorClassName: "ed-dots" };
+const WITHOUT_DOTS: monaco.editor.IStandaloneEditorConstructionOptions = { selectOnLineNumbers: true, extraEditorClassName: "" };
+
 /** Shows one file in Monaco. */
-export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme, baseText, reveal, pausedLine = null, lineNote = null, settings = DEFAULT_EDITOR_SETTINGS, onFocus, focusOnMount = true }: CodeEditorProps) {
+export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme, baseText, reveal, stops = null, pausedLine = null, lineNote = null, settings = DEFAULT_EDITOR_SETTINGS, onFocus, focusOnMount = true }: CodeEditorProps) {
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   // Monaco mounts a moment after the first render; effects below wait for it through this flag.
   const [mounted, setMounted] = useState(false);
@@ -141,6 +151,7 @@ export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme
   useGutterMarks(editorRef, mounted, path, text, baseText ?? null);
   useReportCursorOnSwitch(editorRef, mounted, path, onCursorRef);
   useReveal(editorRef, mounted, path, reveal ?? null);
+  useStopDots(editorRef, mounted, path, stops);
   usePausedLine(editorRef, mounted, path, pausedLine);
   useLineNote(editorRef, mounted, path, lineNote);
 
@@ -166,7 +177,7 @@ export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme
       theme={EDITOR_THEMES[theme]}
       onChange={(value) => onChange(value ?? "")}
       onMount={handleMount}
-      options={optionsFor(settings)}
+      options={{ ...optionsFor(settings), ...(stops ? WITH_DOTS : WITHOUT_DOTS) }}
       // Two editor groups can show one file (one Monaco model). Without this, closing one
       // group would dispose the model the other still shows. Closed files' models are
       // disposed by the Code screen instead (useOpenFiles.ts, useDisposeClosedModels).
@@ -211,6 +222,52 @@ function useReportCursorOnSwitch(editorRef: EditorRef, mounted: boolean, path: s
     const position = editorRef.current?.getPosition();
     if (position) onCursorRef.current?.(position.lineNumber, position.column);
   }, [editorRef, mounted, path, onCursorRef]);
+}
+
+/**
+ * Draws the "stop here" dots, reports clicks beside a line and F9, and lets the dots travel with
+ * their lines while the person edits (Monaco moves the marks; we read back where they went).
+ */
+function useStopDots(editorRef: EditorRef, mounted: boolean, path: string, stops: CodeEditorProps["stops"]) {
+  const latest = useRef(stops);
+  latest.current = stops;
+  const enabled = Boolean(stops);
+  const lines = stops?.lines.join() ?? "";
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !enabled) return;
+    const { GUTTER_LINE_NUMBERS, GUTTER_LINE_DECORATIONS } = monaco.editor.MouseTargetType;
+    const listeners = [
+      editor.onMouseDown(({ target, event }) => {
+        const beside = target.type === GUTTER_LINE_NUMBERS || target.type === GUTTER_LINE_DECORATIONS;
+        if (beside && event.leftButton && target.position) latest.current?.onToggle(target.position.lineNumber);
+      }),
+      editor.addAction({
+        id: "huginn.toggle-stop",
+        label: "Stop here (set or remove the dot)",
+        keybindings: [monaco.KeyCode.F9],
+        run: () => latest.current?.onToggle(editor.getPosition()?.lineNumber ?? 1),
+      }),
+    ];
+    return () => listeners.forEach((listener) => listener.dispose());
+  }, [editorRef, mounted, enabled]);
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !lines) return;
+    const marks = editor.createDecorationsCollection(
+      lines.split(",").map((line) => ({ range: new monaco.Range(Number(line), 1, Number(line), 1), options: { isWholeLine: true, lineNumberClassName: "ed-stop" } })),
+    );
+    const editing = editor.onDidChangeModelContent(() => {
+      const now = [...new Set(marks.getRanges().map((range) => range.startLineNumber))];
+      if (now.join() !== lines) latest.current?.onMoved(now);
+    });
+    return () => {
+      editing.dispose();
+      marks.clear();
+    };
+  }, [editorRef, mounted, path, lines]);
 }
 
 /** Marks the line a paused program is about to run, and scrolls to it only when it is out of view. */
