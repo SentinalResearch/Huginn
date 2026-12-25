@@ -32,6 +32,13 @@
   background: var(--accent-soft);
   box-shadow: inset 3px 0 0 var(--accent);
 }
+/* "count = 1" after the line that just ran. */
+.monaco-editor .ed-note {
+  margin-left: 24px;
+  background: var(--mark);
+  color: var(--ink);
+  font-size: 0.86em;
+}
 .monaco-editor .line-numbers.ed-paused-number {
   color: var(--accent-fg);
   font-weight: 700;

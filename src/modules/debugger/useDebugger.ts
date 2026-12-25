@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setupInstall } from "../setup_check";
 import { shellQuote } from "../terminal";
-import { Preparation, close, connect, onExit, onMessage, prepare, send } from "./api";
+import { ExplainedLine, Preparation, close, connect, explain, onExit, onMessage, prepare, send } from "./api";
 import { Pause, Session, Step, startSession } from "./session";
 import type { Value } from "./values";
 
@@ -43,6 +43,8 @@ export interface DebuggerHandle {
   phase: DebuggerPhase;
   /** The latest pause; stays while running and after the end, so the values don't flicker away. */
   pause: Pause | null;
+  /** The line about to run, in plain words; null while unknown. */
+  nextLine: ExplainedLine | null;
   /** Starts stepping through the file at `path` (absolute), which must be saved. */
   start: (path: string) => void;
   /** Goes on from a pause. Does nothing while the program runs. */
@@ -77,6 +79,18 @@ export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): D
   // The run on screen, or null. `sessions` also has runs given up but still ending, by connection id.
   const run = useRef<Session | null>(null);
   const sessions = useRef(new Map<number, Session>());
+  // What the lines of each file mean, by path; read once per file and run, since a file may change.
+  const [explained, setExplained] = useState<Record<string, Record<string, ExplainedLine>>>({});
+  const asked = useRef(new Set<string>());
+  const explainFile = useCallback(
+    (path: string) => {
+      if (asked.current.has(path)) return;
+      asked.current.add(path);
+      // Without the words stepping still works, so a failure stays quiet.
+      explain(root, path).then((lines) => setExplained((all) => ({ ...all, [path]: lines })), () => undefined);
+    },
+    [root],
+  );
   // Counts starts, so a slow start that was given up can't come back later.
   const attempt = useRef(0);
   const filePath = useRef("");
@@ -113,6 +127,7 @@ export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): D
         failed = next.error !== null;
         setPause(next);
         setPhase({ name: "paused" });
+        explainFile(next.path);
         callbacks.current.showFile(next.path);
       },
       onEnd: () => {
@@ -128,7 +143,7 @@ export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): D
     else session.stop(); // The program was started and waits for us, so it must be told to end.
     early.current.filter((message) => message.id === id).forEach((message) => session.receive(message.json));
     early.current = [];
-  }, []);
+  }, [explainFile]);
 
   const start = useCallback(
     async (path: string) => {
@@ -137,6 +152,8 @@ export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): D
       const mine = ++attempt.current;
       filePath.current = path;
       setPause(null);
+      setExplained({});
+      asked.current.clear();
       setPhase({ name: "starting" });
       try {
         const ready = await prepare(root, path);
@@ -181,8 +198,9 @@ export function useDebugger({ root, runInTerminal, showFile }: DebuggerInput): D
 
   const open = useCallback(async (inside: number) => run.current?.open(inside).catch(() => NOTHING) ?? NOTHING, []);
 
+  const nextLine = (pause && explained[pause.path]?.[pause.line]) ?? null;
   return useMemo(
-    () => ({ phase, pause, start: (path: string) => void start(path), step, stop, install: () => void install(), dismiss, open }),
-    [phase, pause, start, step, stop, install, dismiss, open],
+    () => ({ phase, pause, nextLine, start: (path: string) => void start(path), step, stop, install: () => void install(), dismiss, open }),
+    [phase, pause, nextLine, start, step, stop, install, dismiss, open],
   );
 }

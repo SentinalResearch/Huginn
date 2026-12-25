@@ -15,6 +15,8 @@ export interface Value {
   inside: number;
   /** True when the last step made it or changed it. */
   changed: boolean;
+  /** Its text at the last pause when that differed; null when it is new or the same. */
+  before: string | null;
 }
 
 /** Values that belong together: a function's own, or the whole program's. */
@@ -29,10 +31,18 @@ export const MODULE_FRAME = "<module>";
 
 /** debugpy's own bundles ("special variables", "function variables"), which only add noise. */
 const BUNDLE = / variables$/;
+/** What a finished function gave back comes as a variable named "(return) streak". */
+const RETURNED = /^\(return\) (.+)$/;
 
-/** The variables worth showing: the person's, without debugpy's bundles, imported modules and "len()". */
+/** The variables worth showing: the person's, without debugpy's bundles, returned values, imported modules and "len()". */
 export function worthShowing(variables: Variable[]): Variable[] {
-  return variables.filter((variable) => !BUNDLE.test(variable.name) && variable.type !== "module" && !variable.name.endsWith("()"));
+  return variables.filter((variable) => !BUNDLE.test(variable.name) && !RETURNED.test(variable.name) && variable.type !== "module" && !variable.name.endsWith("()"));
+}
+
+/** What the function that just finished gave back, or null. The last one, when a line called several. */
+export function returnedIn(variables: Variable[]): { name: string; text: string } | null {
+  const last = variables.filter((variable) => RETURNED.test(variable.name)).pop();
+  return last ? { name: last.name.replace(RETURNED, "$1"), text: last.value } : null;
 }
 
 /** What each group held when last seen: group key → variable name → text. */
@@ -58,6 +68,7 @@ export function toValues(variables: Variable[], before: Map<string, string> | un
     type: type ?? "",
     inside: variablesReference,
     changed: before !== undefined && before.get(name) !== value,
+    before: before?.get(name) === value ? null : (before?.get(name) ?? null),
   }));
 }
 

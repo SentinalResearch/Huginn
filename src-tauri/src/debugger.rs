@@ -4,6 +4,7 @@
 //! debugger for Python, MIT; VS Code uses it), which listens on a port of this Mac.
 //! - `debugger_prepare` picks the Python, checks the file can be read, finds its first line, and
 //!   finds debugpy and a free port. The UI then types the command into the Terminal.
+//! - `debugger_explain` says in plain words what each line of a file does, for the step bar.
 //! - `debugger_connect` connects to that port and emits each message as a `debugger-message` event.
 //! - `debugger_send` and `debugger_close` do what they say.
 //!
@@ -34,7 +35,9 @@ pub const EXIT_EVENT: &str = "debugger-exit";
 
 /// Reads a file's first line of code with the project's Python (see the script's own header).
 const FIRST_LINE_SCRIPT: &str = include_str!("debugger_first_line.py");
-/// Longest that script may take. It is instant unless Python is broken.
+/// Says what each line of a file does (see the script's own header).
+const EXPLAIN_SCRIPT: &str = include_str!("debugger_explain.py");
+/// Longest either script may take. It is instant unless Python is broken.
 const SCRIPT_TIME_LIMIT: Duration = Duration::from_secs(20);
 
 /// How long to wait for debugpy to listen. It takes about a second; conda on a cold disk more.
@@ -107,6 +110,24 @@ pub fn debugger_prepare(root: String, path: String) -> Result<Preparation, Strin
         port: free_port()?,
         first_line,
     })
+}
+
+/// What each line of the file at `path` does, in plain words: debugger_explain.py's JSON object,
+/// from line number to `{ code, says, goes_into }`. The UI reads it.
+///
+/// Side effect: runs the project's Python once to read (not run) the file.
+/// Errors: the file can't be read as Python. Stepping works without the words.
+#[tauri::command(async)]
+pub fn debugger_explain(root: String, path: String) -> Result<serde_json::Value, String> {
+    let folder = Path::new(&root);
+    explain_lines(&find_python(folder).path, folder, &path)
+}
+
+/// Runs debugger_explain.py on `path`.
+fn explain_lines(python: &Path, folder: &Path, path: &str) -> Result<serde_json::Value, String> {
+    let output = run_with_limit(python, &["-c", EXPLAIN_SCRIPT, path, &folder.to_string_lossy()], folder, SCRIPT_TIME_LIMIT)
+        .map_err(|error| format!("Python could not start: {error}"))?;
+    serde_json::from_str(&output.stdout).map_err(|_| format!("Python could not read the file. {}", output.stderr.trim()))
 }
 
 /// Runs debugger_first_line.py on `path`.
@@ -212,6 +233,30 @@ mod tests {
     fn a_file_python_cannot_read_says_where() {
         let broken = first_line_of("x = 1\nif x\n    print(x)\n");
         assert_eq!((broken.line, broken.error.is_some()), (Some(2), true));
+    }
+
+    #[test]
+    fn each_line_is_explained_in_plain_words() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("habits.py"), "").unwrap();
+        let file = dir.path().join("main.py");
+        let code = "import json\nfrom habits import streak\n\ndef total(days):\n    count = 0\n    for day in days:\n        count += 1\n    return count\n\nname = input('Name? ')\nif total([1]) > 0:\n    print(name, streak(name))\njson.dumps(\n    [1],\n)\n";
+        std::fs::write(&file, code).unwrap();
+        let lines = explain_lines(Path::new("python3"), dir.path(), &file.to_string_lossy()).unwrap();
+        let says = |line: &str| lines[line]["says"].as_str().unwrap().to_string();
+        assert_eq!(says("2"), "Get `streak` from `habits`, so this file can use it.");
+        assert_eq!(says("4"), "Remember the function `total()` for later. The lines inside it run only when it is called.");
+        assert_eq!(says("5"), "Store `0` as `count`.");
+        assert_eq!(says("6"), "Take the next item of `days` and call it `day`. When there are none left, the loop ends.");
+        assert_eq!(says("7"), "Add `1` to `count`.");
+        assert_eq!(says("8"), "Finish `total()` and give back `count`.");
+        assert_eq!(says("10"), "Ask a question in the Terminal, wait for the answer, and store it as `name`.");
+        assert_eq!(says("11"), "Check `total([1]) > 0`, to decide whether the indented lines run.");
+        assert_eq!(says("12"), "Show `name`, `streak(name)` in the Terminal.");
+        assert_eq!(says("14"), says("13"), "every line of a long call has its words");
+        // Only the person's own functions can be gone into: here, or in a file of the project.
+        assert_eq!((&lines["11"]["goes_into"], &lines["12"]["goes_into"]), (&serde_json::json!(["total"]), &serde_json::json!(["streak"])));
+        assert_eq!((&lines["10"]["goes_into"], &lines["13"]["goes_into"]), (&serde_json::json!([]), &serde_json::json!([])));
     }
 
     #[test]

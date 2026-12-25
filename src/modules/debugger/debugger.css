@@ -3,30 +3,76 @@
  * for what just changed; the panel's frame is the Files panel's (`.sheet.ftree`).
  */
 .stepbar {
+  container: stepbar / inline-size;
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 36px;
-  padding: 4px 8px 4px 16px;
+  padding: 8px 8px 8px 16px;
   border-bottom: 1px solid var(--line);
   background: var(--accent-soft);
 }
-.stepbar .sb-say {
+.sb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+.sb-row .sp {
+  flex: 1;
+}
+.sb-say {
   flex: 0 1 auto;
   min-width: 0;
-  margin-right: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink);
+}
+.sb-place {
+  margin-right: 8px;
+  font: 400 11px/16px var(--mono);
+  color: var(--mute);
+}
+/* What just happened and what comes next. Two lines high, so the code below does not jump. */
+.sb-story {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink);
+}
+.sb-story > div {
+  display: flex;
+  gap: 8px;
+}
+.sb-story dt {
+  flex: none;
+  width: 64px;
+  font: 400 11px/20px var(--mono);
+  color: var(--mute);
+}
+.sb-story dd {
+  margin: 0;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 400 12px/16px var(--mono);
-  color: var(--ink);
 }
-.stepbar .sb-say.bad {
+.stepbar code {
+  padding: 0 2px;
+  background: none;
+  font: 500 12px/20px var(--mono);
+  color: var(--accent-fg);
+}
+/* An error is worth the room: its explanation may wrap. So may any words in a narrow window. */
+.sb-story.bad dd {
+  white-space: normal;
+}
+@container stepbar (max-width: 640px) {
+  .sb-story dd {
+    white-space: normal;
+  }
+}
+.sb-story.bad > div:first-child dd,
+.sb-say.bad {
   color: var(--err);
-}
-.stepbar .sp {
-  flex: 1;
 }
 .stepbar .btn {
   flex: none;

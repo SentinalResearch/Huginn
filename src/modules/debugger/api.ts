@@ -22,6 +22,21 @@ export function prepare(root: string, path: string): Promise<Preparation> {
   return invoke<Preparation>("debugger_prepare", { root, path });
 }
 
+/** One line of a file in plain words (an entry of debugger_explain.py's answer). */
+export interface ExplainedLine {
+  /** The line's code. */
+  code: string;
+  /** What it does, with code in `backticks`. */
+  says: string;
+  /** The person's own functions it calls, which stepping can go into. */
+  goes_into: string[];
+}
+
+/** What each line of `path` does, by line number. Runs Python once to read (not run) the file. Rejects when it can't be read. */
+export function explain(root: string, path: string): Promise<Record<string, ExplainedLine>> {
+  return invoke<Record<string, ExplainedLine>>("debugger_explain", { root, path });
+}
+
 /** Connects to the debugpy starting on `port` (waits up to 20 s) and gives the connection's id. Rejects with a sentence. */
 export function connect(port: number): Promise<number> {
   return invoke<number>("debugger_connect", { port });

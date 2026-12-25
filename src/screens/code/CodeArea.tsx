@@ -42,6 +42,8 @@ export interface CodeAreaProps {
   navigation: NavigationHandle;
   /** Stepping through a program: the step bar, and the paused line in the file it is in. */
   debugger: DebuggerHandle;
+  /** Opens the Mentor with a question waiting in its box. */
+  onAskAbout: (question: string) => void;
   /** Font size, tab size and word wrap for the editor. */
   editorSettings: EditorSettings;
 }
@@ -64,7 +66,7 @@ export function CodeArea(props: CodeAreaProps) {
     <section className={`view${active ? " on" : ""}`} id="v-code" aria-hidden={!active}>
       <div className="code">
         <div className="page">
-          <StepBar debugger={props.debugger} />
+          <StepBar debugger={props.debugger} onAsk={props.onAskAbout} />
           <SplitView
             name={EDITOR_VIEW}
             layout={files.groups.layout}
@@ -96,6 +98,14 @@ export function CodeArea(props: CodeAreaProps) {
 /** True while a program is stepped through, so its line is marked; once it has ended nothing is about to run. */
 function isStepping({ phase }: DebuggerHandle): boolean {
   return phase.name === "paused" || phase.name === "running";
+}
+
+/** Longest note after a line of code, in characters; Values shows the rest. */
+const LONGEST_NOTE = 60;
+
+/** What the last line changed, short enough to stand beside it. */
+function shortNote({ line, text }: { line: number; text: string }) {
+  return { line, text: text.length > LONGEST_NOTE ? `${text.slice(0, LONGEST_NOTE - 1)}…` : text };
 }
 
 /** One editor group: its tabs, then the editor for its file in front. */
@@ -132,6 +142,7 @@ function GroupPane(props: CodeAreaProps & { group: EditorGroup; onTabPointerDown
             // Only the focused group scrolls to a revealed line, even when both show the file.
             reveal={focused ? files.reveal : null}
             pausedLine={props.debugger.pause?.path === current.path && isStepping(props.debugger) ? props.debugger.pause.line : null}
+            lineNote={props.debugger.pause?.ran?.path === current.path && isStepping(props.debugger) ? shortNote(props.debugger.pause.ran) : null}
             settings={props.editorSettings}
           />
         ) : (

@@ -29,8 +29,9 @@ Each is useful by itself, and gets its own pull request.
 | Stage | What works at the end | Done when |
 | --- | --- | --- |
 | 1. Step | Step through, the five buttons, the highlighted line, Values | A program with a loop, a function and `input()` can be stepped from first to last line |
+| 1b. Explain (built) | What each line does and just did, in plain words; what an error means; "Explain this" for the Mentor, moved here from stage 3 | A beginner can follow a loop and a `KeyError` by reading the bar |
 | 2. Stop where it matters | Dots, Run on to the next dot, stepping into other files, dots saved per project | Run on pauses at each dot, in any file |
-| 3. Tests and the Mentor | Step through a failing test from the Tests tab; "Explain this moment" sends the line and values to the Mentor | The Mentor's answer uses the real values |
+| 3. Tests | Step through a failing test from the Tests tab | A failing test can be followed to the line that breaks it |
 | 4. Learn mode | Now and then, before a step: "What will `count` be?" Then the answer | Tried with real beginners first; dropped if it annoys |
 
 ## How it works
@@ -65,7 +66,7 @@ Monaco, Values ── useDebugger ── session.ts ── api.ts ══ Tauri �
 | A crash's traceback also shows debugpy's own lines | Their file names are grey in the Terminal, as library code already is. Leaving them out is a job for stage 2 |
 | Another program on the Mac could connect to the port | This Mac only, a random free port, and one connection, which Huginn takes at once |
 | A huge list or DataFrame makes Values slow | Ask for the first 100 items; the rest on a click |
-| Values can hold private data | With a cloud Mentor, sent only by "Explain this moment", which says so |
+| Values can hold private data | With a cloud Mentor, "Explain this" only writes the question; the person reads and sends it |
 | Editing the file while stepping puts lines out of step | Say "Changed since this run" and offer to start again |
 
 ## Left out on purpose

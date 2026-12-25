@@ -5,7 +5,8 @@
  * against a stand-in. Used by useDebugger.ts.
  */
 import { Protocol, StackFrame, Variable, createProtocol } from "./protocol";
-import { MODULE_FRAME, Memory, Value, ValueGroup, groupKey, remember, toValues } from "./values";
+import { MODULE_FRAME, Memory, Value, ValueGroup, groupKey, remember, returnedIn, toValues } from "./values";
+import { whatHappened } from "./words";
 
 /** Where the program is paused, and what it holds. */
 export interface Pause {
@@ -19,6 +20,15 @@ export interface Pause {
   groups: ValueGroup[];
   /** The error's name and message when the program failed here, else null. */
   error: string | null;
+  /** What the last step did, in plain words; "" at the first pause. */
+  just: string;
+  /**
+   * True when a function has just come back to the middle of the line that called it: the rest of
+   * the line (storing the result, say) still has to run, but the function does not run again.
+   */
+  midLine: boolean;
+  /** The line the last step ran, with what it changed ("count = 1"), or null. Shown beside that line. */
+  ran: { path: string; line: number; text: string } | null;
 }
 
 /** The ways to go on from a pause, by debugpy's own names. */
@@ -60,6 +70,8 @@ export function startSession(send: (json: string) => void, start: { path: string
   let memory: Memory = new Map();
   let thread = 1;
   let failed = false;
+  // The pause before this one, to say what changed since. Null at the first.
+  let last: { pause: Pause; depth: number; callerLine: number | null } | null = null;
   let ended = false;
   // debugpy only listens to a stop once it says "initialized"; an earlier one waits until then.
   let ready = false;
@@ -105,16 +117,26 @@ export function startSession(send: (json: string) => void, start: { path: string
       if (stopped.reason === "breakpoint") quietly(protocol.request("setBreakpoints", { source: { path: start.path }, breakpoints: [] }));
       const { stackFrames } = await protocol.request<{ stackFrames: StackFrame[] }>("stackTrace", { threadId: thread, levels: MAX_FRAMES });
       const frame = stackFrames[0];
-      const groups = await readGroups(stackFrames);
+      const { groups, returned } = await readGroups(stackFrames);
       const error = failed ? await readError() : null;
-      events.onPause({ path: frame.source?.path ?? start.path, line: frame.line, functionName: frame.name === MODULE_FRAME ? "" : `${frame.name}()`, groups, error });
+      const depth = stackFrames.length - 1;
+      const functionName = frame.name === MODULE_FRAME ? "" : `${frame.name}()`;
+      const values = groups[0]?.values ?? [];
+      const just = last ? whatHappened({ depthBefore: last.depth, depth, functionBefore: last.pause.functionName, functionName, returned, values }) : "";
+      const changes = values.filter((value) => value.changed).map((value) => `${value.name} = ${value.text}`).join("   ");
+      // Only for a step within one function: after going in or out, the line that ran is elsewhere.
+      const ran = last && last.depth === depth && changes ? { path: last.pause.path, line: last.pause.line, text: changes } : null;
+      const midLine = last !== null && depth < last.depth && last.callerLine === frame.line;
+      const next: Pause = { path: frame.source?.path ?? start.path, line: frame.line, functionName, groups, error, just, midLine, ran };
+      last = { pause: next, depth, callerLine: stackFrames[1]?.line ?? null };
+      events.onPause(next);
     } catch {
       // The program ended while we were reading; "terminated" or `end` says so.
     }
   }
 
   /** The values of the function on top and of the program, with what changed marked. */
-  async function readGroups(frames: StackFrame[]): Promise<ValueGroup[]> {
+  async function readGroups(frames: StackFrame[]) {
     const keys = frames.map((frame, i) => groupKey(frame, frames.length - 1 - i));
     const { scopes } = await protocol.request<{ scopes: { name: string; variablesReference: number }[] }>("scopes", { frameId: frames[0].id });
     const inFunction = frames[0].name !== MODULE_FRAME;
@@ -122,14 +144,17 @@ export function startSession(send: (json: string) => void, start: { path: string
     const wanted = inFunction ? [{ scope: scopes[0], key: keys[0], title: `${frames[0].name}()` }, { scope: scopes[1], key: "program", title: "Program" }] : [{ scope: scopes[0], key: "program", title: "Program" }];
     const shown = new Map<string, Value[]>();
     const groups: ValueGroup[] = [];
+    let returned: ReturnType<typeof returnedIn> = null;
     for (const { scope, key, title } of wanted) {
       if (!scope) continue;
-      const values = toValues(await readVariables(scope.variablesReference), memory.get(key));
+      const variables = await readVariables(scope.variablesReference);
+      returned ??= returnedIn(variables);
+      const values = toValues(variables, memory.get(key));
       shown.set(key, values);
       groups.push({ title, values });
     }
     memory = remember(memory, shown, new Set([...keys, "program"]));
-    return groups;
+    return { groups, returned };
   }
 
   /** The variables behind a reference number. */
@@ -145,8 +170,8 @@ export function startSession(send: (json: string) => void, start: { path: string
   }
 
   quietly(protocol.request("initialize", { adapterID: "huginn", pathFormat: "path", linesStartAt1: true, columnsStartAt1: true, supportsVariableType: true }).then(() => {
-    // justMyCode: stepping goes into the person's own functions, never into a library's.
-    quietly(protocol.request("attach", { justMyCode: true }));
+    // showReturnValue: also says what a finished function gave back. justMyCode: stepping goes into the person's own functions, never into a library's.
+    quietly(protocol.request("attach", { justMyCode: true, showReturnValue: true }));
   }));
 
   return {

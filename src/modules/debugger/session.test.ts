@@ -56,8 +56,26 @@ describe("a session", () => {
     program.variables = { 10: [variable("count", "1")], 20: [variable("total", "0")] };
     say("stopped", { reason: "step", threadId: 7 });
     await settle();
+    expect(pauses.map((pause) => pause.just)).toEqual(["", "Went into `streak()`, with `count` = `0`.", "`count` went from `0` to `1`."]);
+    expect(pauses[2].ran).toEqual({ path: "/p/habits.py", line: 6, text: "count = 1" });
     expect(pauses[2].functionName).toBe("streak()");
     expect(pauses[2].groups.map((g) => [g.title, g.values.map((v) => [v.name, v.changed])])).toEqual([["streak()", [["count", true]]], ["Program", [["total", false]]]]);
+  });
+
+  it("knows a line that is half done, after its function came back", async () => {
+    const { pauses, program, say } = standIn();
+    const caller = program.frames[0];
+    program.frames = [{ id: 2, name: "streak", line: 6, source: { path: "/p/habits.py" } }, caller];
+    say("stopped", { reason: "step" });
+    await settle();
+    program.frames = [caller];
+    say("stopped", { reason: "step" });
+    await settle();
+    expect(pauses.map((pause) => pause.midLine)).toEqual([false, true]);
+    program.frames = [{ ...caller, line: 3 }];
+    say("stopped", { reason: "step" });
+    await settle();
+    expect(pauses[2].midLine).toBe(false);
   });
 
   it("names the error where the program fails, and then only lets it end", async () => {

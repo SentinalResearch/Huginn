@@ -336,6 +336,7 @@ function ProjectCode(props: ProjectCodeProps) {
         onOpenMentor={askMentor}
         navigation={navigation}
         debugger={stepper}
+        onAskAbout={askMentorAbout}
         editorSettings={props.editorSettings}
       />
       <FilesPanel

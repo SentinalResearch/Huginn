@@ -102,6 +102,7 @@ pub fn run() {
             checks::format::checks_format,
             code_map::code_map_build,
             debugger::debugger_prepare,
+            debugger::debugger_explain,
             debugger::debugger_connect,
             debugger::debugger_send,
             debugger::debugger_close,

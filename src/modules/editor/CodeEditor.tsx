@@ -60,6 +60,8 @@ export interface CodeEditorProps {
   reveal?: RevealRequest | null;
   /** Optional: the line (1-based) a paused program is about to run, or null. Kept in view. */
   pausedLine?: number | null;
+  /** Optional: words shown after a line's code, such as "count = 1" after the line that just ran. Not part of the file. */
+  lineNote?: { line: number; text: string } | null;
   /** Font size, tab size and word wrap (editorSettings.ts); the defaults when missing. */
   settings?: EditorSettings;
   /** Optional: the person clicked or tabbed into this editor; gets the cursor's line and column. */
@@ -121,7 +123,7 @@ function optionsFor(settings: EditorSettings): monaco.editor.IStandaloneEditorCo
 }
 
 /** Shows one file in Monaco. */
-export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme, baseText, reveal, pausedLine = null, settings = DEFAULT_EDITOR_SETTINGS, onFocus, focusOnMount = true }: CodeEditorProps) {
+export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme, baseText, reveal, pausedLine = null, lineNote = null, settings = DEFAULT_EDITOR_SETTINGS, onFocus, focusOnMount = true }: CodeEditorProps) {
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   // Monaco mounts a moment after the first render; effects below wait for it through this flag.
   const [mounted, setMounted] = useState(false);
@@ -140,6 +142,7 @@ export function CodeEditor({ path, text, onChange, onSave, onCursorChange, theme
   useReportCursorOnSwitch(editorRef, mounted, path, onCursorRef);
   useReveal(editorRef, mounted, path, reveal ?? null);
   usePausedLine(editorRef, mounted, path, pausedLine);
+  useLineNote(editorRef, mounted, path, lineNote);
 
   const handleMount: OnMount = (editor) => {
     editorRef.current = editor;
@@ -221,6 +224,21 @@ function usePausedLine(editorRef: EditorRef, mounted: boolean, path: string, lin
     editor.revealLineInCenterIfOutsideViewport(line);
     return () => marks.clear();
   }, [editorRef, mounted, path, line]);
+}
+
+/** Shows a note after a line's code. Drawn by Monaco beside the text, so the file never holds it. */
+function useLineNote(editorRef: EditorRef, mounted: boolean, path: string, note: { line: number; text: string } | null) {
+  const { line, text } = note ?? { line: 0, text: "" };
+  useEffect(() => {
+    const editor = editorRef.current;
+    const model = editor?.getModel();
+    if (!editor || !model || !text || line > model.getLineCount()) return;
+    const end = model.getLineMaxColumn(line);
+    const marks = editor.createDecorationsCollection([
+      { range: new monaco.Range(line, end, line, end), options: { showIfCollapsed: true, after: { content: ` ${text} `, inlineClassName: "ed-note" } } },
+    ]);
+    return () => marks.clear();
+  }, [editorRef, mounted, path, line, text]);
 }
 
 /** Scrolls to a requested line, puts the cursor there and highlights it for a moment. */
